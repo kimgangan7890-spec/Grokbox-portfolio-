@@ -1,6 +1,7 @@
 import { useCircuitStore } from '../store/circuitStore';
 import { EXAMPLES } from '../lib/examples';
 import { formatEng, parseEng } from '../lib/units';
+import { ImportExport } from './ImportExport';
 
 export function Toolbar() {
   const loadExample = useCircuitStore((s) => s.loadExample);
@@ -36,6 +37,7 @@ export function Toolbar() {
         </select>
       </label>
       <button onClick={() => clearCircuit()}>새 회로</button>
+      <ImportExport />
 
       <div className="sep" />
 

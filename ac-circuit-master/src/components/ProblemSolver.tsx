@@ -2,7 +2,10 @@ import { useState } from 'react';
 import {
   checkStep,
   DIFFICULTY_LABEL,
+  generateProblem,
   generateProblems,
+  problemToMarkdown,
+  relatedSpecs,
   TOPIC_LABEL,
   type Difficulty,
   type FeedbackResult,
@@ -10,6 +13,7 @@ import {
   type SolutionStep,
   type Topic,
 } from '../lib/problems';
+import { downloadText } from '../lib/download';
 import { GlossaryTerm } from './GlossaryTerm';
 
 const TOPICS: Topic[] = ['rlc-series', 'resonance', 'rc', 'rl'];
@@ -84,10 +88,27 @@ function StepRow({ step, index }: { step: SolutionStep; index: number }) {
   );
 }
 
-function ProblemCard({ problem, index }: { problem: Problem; index: number }) {
+function ProblemCard({
+  problem,
+  index,
+  onAddProblem,
+}: {
+  problem: Problem;
+  index: number;
+  onAddProblem: (p: Problem) => void;
+}) {
   const [showStrategy, setShowStrategy] = useState(true);
   const [solving, setSolving] = useState(false);
   const [showPitfalls, setShowPitfalls] = useState(false);
+  const [showRelated, setShowRelated] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  function saveObsidian() {
+    const md = problemToMarkdown(problem);
+    const name = `AC_${problem.topic}_${problem.id}.md`;
+    downloadText(name, md, 'text/markdown');
+    setSaved(true);
+  }
 
   return (
     <article className="problem-card">
@@ -130,6 +151,15 @@ function ProblemCard({ problem, index }: { problem: Problem; index: number }) {
         >
           💡 오류 분석
         </button>
+        <button
+          className={showRelated ? 'active' : ''}
+          onClick={() => setShowRelated((v) => !v)}
+        >
+          📚 관련 문제
+        </button>
+        <button onClick={saveObsidian} title="풀이·해설을 Obsidian용 .md 파일로 저장">
+          {saved ? '📝 저장됨 ✓' : '📝 Obsidian .md'}
+        </button>
       </div>
 
       {showStrategy && (
@@ -165,6 +195,22 @@ function ProblemCard({ problem, index }: { problem: Problem; index: number }) {
           ))}
         </div>
       )}
+
+      {showRelated && (
+        <div className="related">
+          <div className="strategy-title">📚 이어서 풀어보면 좋은 문제</div>
+          {relatedSpecs(problem).map((spec, i) => (
+            <button
+              key={i}
+              className="related-item"
+              onClick={() => onAddProblem(generateProblem(spec.topic, spec.difficulty))}
+            >
+              + {spec.label}
+            </button>
+          ))}
+          <p className="hint">누르면 아래에 새 문제가 추가돼요.</p>
+        </div>
+      )}
     </article>
   );
 }
@@ -178,6 +224,9 @@ export function ProblemSolver() {
   function generate() {
     setProblems(generateProblems(topic, difficulty, count));
   }
+
+  // 관련 문제 추천에서 새 문제를 목록에 추가
+  const addProblem = (p: Problem) => setProblems((prev) => [...prev, p]);
 
   return (
     <div className="solver">
@@ -234,7 +283,7 @@ export function ProblemSolver() {
       ) : (
         <div className="problem-list">
           {problems.map((p, i) => (
-            <ProblemCard key={p.id} problem={p} index={i} />
+            <ProblemCard key={p.id} problem={p} index={i} onAddProblem={addProblem} />
           ))}
         </div>
       )}

@@ -554,3 +554,91 @@ export function checkStep(
       : `❌ 다시 확인해보세요. 정답: ${step.resultText}`,
   };
 }
+
+// ---------- 관련 문제 추천 (PRD 3.9.6) ----------
+
+const NEXT_DIFF: Record<Difficulty, Difficulty> = {
+  basic: 'intermediate',
+  intermediate: 'advanced',
+  advanced: 'advanced',
+};
+const RELATED_TOPIC: Record<Topic, Topic> = {
+  'rlc-series': 'resonance',
+  resonance: 'rlc-series',
+  rc: 'rl',
+  rl: 'rc',
+};
+
+/** 방금 푼 문제와 이어지는 추천 문제 스펙 3종 */
+export function relatedSpecs(
+  p: Problem,
+): { label: string; topic: Topic; difficulty: Difficulty }[] {
+  return [
+    { label: '비슷한 문제 (같은 유형·난이도)', topic: p.topic, difficulty: p.difficulty },
+    {
+      label: `한 단계 높은 난이도 (${DIFFICULTY_LABEL[NEXT_DIFF[p.difficulty]]})`,
+      topic: p.topic,
+      difficulty: NEXT_DIFF[p.difficulty],
+    },
+    {
+      label: `관련 유형: ${TOPIC_LABEL[RELATED_TOPIC[p.topic]]}`,
+      topic: RELATED_TOPIC[p.topic],
+      difficulty: p.difficulty,
+    },
+  ];
+}
+
+// ---------- Obsidian 내보내기 (PRD 3.3.3) ----------
+
+/**
+ * 문제+풀이+해설을 Obsidian용 Markdown 노트로 변환.
+ * 관련 개념은 [[위키링크]] 로 넣어 Obsidian 백링크가 자동 연결되게 한다.
+ */
+export function problemToMarkdown(p: Problem): string {
+  const date = new Date().toISOString().slice(0, 10);
+  const L: string[] = [];
+  L.push(`# ${TOPIC_LABEL[p.topic]} — ${p.title}`);
+  L.push('');
+  L.push(`> 생성: ${date} · 난이도: ${DIFFICULTY_LABEL[p.difficulty]}`);
+  L.push(`태그: #AC회로 #${p.topic} #${p.difficulty}`);
+  L.push('');
+  L.push('## 📌 문제');
+  L.push(p.statement);
+  L.push('');
+  L.push('**주어진 값**');
+  for (const g of p.given) L.push(`- ${g.label} = ${g.value}`);
+  L.push('');
+  L.push(`**구하는 것:** ${p.ask}`);
+  L.push('');
+  L.push('## 📐 풀이 전략');
+  p.strategy.forEach((s, i) => L.push(`${i + 1}. ${s}`));
+  L.push('');
+  L.push('## 🧮 단계별 풀이');
+  p.steps.forEach((s, i) => {
+    const tags = s.mathTags.map((t) => `\`${t}\``).join(' ');
+    L.push(`### ${i + 1}. ${s.title} ${tags}`);
+    L.push('');
+    L.push('```');
+    L.push(s.formula);
+    L.push(`${s.substitution} = ${s.resultText}`);
+    L.push('```');
+    if (s.warn) L.push(`> ⚠️ ${s.warn}`);
+    if (s.concept) L.push(`> 💡 ${s.concept}`);
+    L.push('');
+  });
+  L.push('## ✅ 최종 답');
+  L.push(p.answer.display);
+  L.push('');
+  L.push('## ⚠️ 흔한 오류');
+  p.pitfalls.forEach((pf) => {
+    L.push(`- ❌ ${pf.wrong}`);
+    L.push(`  - ✅ ${pf.right}`);
+    L.push(`  - → ${pf.why}`);
+  });
+  L.push('');
+  L.push('## 🔄 복습 / 관련 개념');
+  const concepts = [...new Set(p.steps.flatMap((s) => s.mathTags))];
+  L.push(concepts.map((t) => `[[${t}]]`).join(' '));
+  L.push('');
+  return L.join('\n');
+}
