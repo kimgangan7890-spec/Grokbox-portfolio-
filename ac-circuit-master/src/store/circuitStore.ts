@@ -1,0 +1,360 @@
+import { create } from 'zustand';
+import type {
+  BodePoint,
+  Circuit,
+  CircuitComponent,
+  ComponentKind,
+  Rotation,
+  SolveResult,
+} from '../types';
+import { defaultValue } from '../lib/geometry';
+import { solveAC, sweepBode } from '../lib/mna';
+import { buildNetlist } from '../lib/netlist';
+import { EXAMPLES, emptyCircuit } from '../lib/examples';
+
+let idCounter = 0;
+function newId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}_${Date.now().toString(36)}_${idCounter}`;
+}
+
+const LABEL_PREFIX: Record<ComponentKind, string> = {
+  resistor: 'R',
+  inductor: 'L',
+  capacitor: 'C',
+  acsource: 'V',
+  ground: 'GND',
+};
+
+function nextLabel(components: CircuitComponent[], kind: ComponentKind): string {
+  if (kind === 'ground') return 'GND';
+  const prefix = LABEL_PREFIX[kind];
+  let max = 0;
+  for (const c of components) {
+    if (c.kind !== kind) continue;
+    const m = c.label.match(new RegExp(`^${prefix}(\\d+)$`));
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${prefix}${max + 1}`;
+}
+
+interface CircuitState {
+  circuit: Circuit;
+  selectedId: string | null;
+  pendingKind: ComponentKind | null;
+  wiringFrom: string | null;
+
+  analysisFreqHz: number | null; // null = 전원 주파수 사용
+  result: SolveResult | null;
+
+  bode: BodePoint[] | null;
+  bodeOutNode: number | null;
+  bodeInNode: number | null;
+  sweepMin: number;
+  sweepMax: number;
+  sweepPoints: number;
+
+  animRunning: boolean;
+  animSpeed: number; // 화면 표시용 주파수 [Hz]
+
+  // --- 편집 ---
+  setPendingKind: (k: ComponentKind | null) => void;
+  placeAt: (x: number, y: number) => void;
+  moveComponent: (id: string, x: number, y: number) => void;
+  rotateComponent: (id: string) => void;
+  updateComponent: (id: string, patch: Partial<CircuitComponent>) => void;
+  deleteComponent: (id: string) => void;
+  select: (id: string | null) => void;
+  terminalClick: (terminalId: string) => void;
+  cancelWiring: () => void;
+  deleteWire: (id: string) => void;
+
+  // --- 회로 로드 ---
+  loadExample: (id: string) => void;
+  loadCircuit: (c: Circuit, outHint?: string) => void;
+  clearCircuit: () => void;
+
+  // --- 해석 ---
+  setAnalysisFreq: (hz: number | null) => void;
+  run: () => void;
+  runBode: () => void;
+  setBodeNodes: (out: number | null, inn: number | null) => void;
+  setSweepRange: (min: number, max: number, points: number) => void;
+
+  // --- 애니메이션 ---
+  setAnimRunning: (v: boolean) => void;
+  setAnimSpeed: (v: number) => void;
+}
+
+export const useCircuitStore = create<CircuitState>()((set, get) => {
+  /** 회로가 풀 수 있는 상태면 자동으로 다시 계산 */
+  function recompute() {
+    const { circuit, analysisFreqHz } = get();
+    const hasSource = circuit.components.some((c) => c.kind === 'acsource');
+    const hasGround = circuit.components.some((c) => c.kind === 'ground');
+    if (!hasSource || !hasGround) {
+      set({ result: null });
+      return;
+    }
+    try {
+      const result = solveAC(circuit, {
+        frequencyHz: analysisFreqHz ?? undefined,
+      });
+      set({ result });
+    } catch (e) {
+      set({
+        result: {
+          ok: false,
+          error: e instanceof Error ? e.message : String(e),
+          frequencyHz: analysisFreqHz ?? 0,
+          nodeVoltages: new Map(),
+          branchCurrents: new Map(),
+          nodeOfTerminal: new Map(),
+          groundNode: null,
+          nodeCount: 0,
+        },
+      });
+    }
+  }
+
+  return {
+    circuit: emptyCircuit(),
+    selectedId: null,
+    pendingKind: null,
+    wiringFrom: null,
+
+    analysisFreqHz: null,
+    result: null,
+
+    bode: null,
+    bodeOutNode: null,
+    bodeInNode: null,
+    sweepMin: 10,
+    sweepMax: 1e6,
+    sweepPoints: 220,
+
+    animRunning: true,
+    animSpeed: 0.6,
+
+    setPendingKind: (k) => set({ pendingKind: k, wiringFrom: null }),
+
+    placeAt: (x, y) => {
+      const { pendingKind, circuit } = get();
+      if (!pendingKind) return;
+      const c: CircuitComponent = {
+        id: newId(pendingKind),
+        kind: pendingKind,
+        label: nextLabel(circuit.components, pendingKind),
+        x,
+        y,
+        rotation: 0,
+        value: defaultValue(pendingKind),
+        ...(pendingKind === 'acsource'
+          ? { phaseDeg: 0, frequencyHz: 1000 }
+          : {}),
+      };
+      set({
+        circuit: { ...circuit, components: [...circuit.components, c] },
+        selectedId: c.id,
+        pendingKind: null,
+      });
+      recompute();
+    },
+
+    moveComponent: (id, x, y) => {
+      const { circuit } = get();
+      set({
+        circuit: {
+          ...circuit,
+          components: circuit.components.map((c) =>
+            c.id === id ? { ...c, x, y } : c,
+          ),
+        },
+      });
+      recompute();
+    },
+
+    rotateComponent: (id) => {
+      const { circuit } = get();
+      set({
+        circuit: {
+          ...circuit,
+          components: circuit.components.map((c) =>
+            c.id === id
+              ? { ...c, rotation: (((c.rotation + 90) % 360) as Rotation) }
+              : c,
+          ),
+        },
+      });
+      recompute();
+    },
+
+    updateComponent: (id, patch) => {
+      const { circuit } = get();
+      set({
+        circuit: {
+          ...circuit,
+          components: circuit.components.map((c) =>
+            c.id === id ? { ...c, ...patch } : c,
+          ),
+        },
+      });
+      recompute();
+    },
+
+    deleteComponent: (id) => {
+      const { circuit, selectedId } = get();
+      set({
+        circuit: {
+          components: circuit.components.filter((c) => c.id !== id),
+          wires: circuit.wires.filter(
+            (w) => !w.from.startsWith(id + ':') && !w.to.startsWith(id + ':'),
+          ),
+        },
+        selectedId: selectedId === id ? null : selectedId,
+      });
+      recompute();
+    },
+
+    select: (id) => set({ selectedId: id, pendingKind: null }),
+
+    terminalClick: (terminalId) => {
+      const { wiringFrom, circuit } = get();
+      if (!wiringFrom) {
+        set({ wiringFrom: terminalId });
+        return;
+      }
+      if (wiringFrom === terminalId) {
+        set({ wiringFrom: null });
+        return;
+      }
+      // 같은 소자의 두 단자를 잇는 건 무의미하므로 무시
+      const a = wiringFrom.split(':')[0];
+      const b = terminalId.split(':')[0];
+      if (a === b) {
+        set({ wiringFrom: null });
+        return;
+      }
+      const exists = circuit.wires.some(
+        (w) =>
+          (w.from === wiringFrom && w.to === terminalId) ||
+          (w.from === terminalId && w.to === wiringFrom),
+      );
+      if (!exists) {
+        set({
+          circuit: {
+            ...circuit,
+            wires: [
+              ...circuit.wires,
+              { id: newId('w'), from: wiringFrom, to: terminalId },
+            ],
+          },
+        });
+      }
+      set({ wiringFrom: null });
+      recompute();
+    },
+
+    cancelWiring: () => set({ wiringFrom: null }),
+
+    deleteWire: (id) => {
+      const { circuit } = get();
+      set({
+        circuit: { ...circuit, wires: circuit.wires.filter((w) => w.id !== id) },
+      });
+      recompute();
+    },
+
+    loadExample: (id) => {
+      const ex = EXAMPLES.find((e) => e.id === id);
+      if (!ex) return;
+      get().loadCircuit(
+        JSON.parse(JSON.stringify(ex.circuit)) as Circuit,
+        ex.outHint,
+      );
+    },
+
+    loadCircuit: (c, outHint) => {
+      set({
+        circuit: c,
+        selectedId: null,
+        pendingKind: null,
+        wiringFrom: null,
+        analysisFreqHz: null,
+        bode: null,
+      });
+      recompute();
+      // 보드 기본 출력 노드 힌트 적용. 입력 기준은 AC 전원의 + 단자 노드.
+      if (outHint) {
+        const net = buildNetlist(c);
+        const outNode = net.nodeOfTerminal.get(outHint) ?? null;
+        const src = c.components.find((x) => x.kind === 'acsource');
+        const inNode = src
+          ? net.nodeOfTerminal.get(`${src.id}:0`) ?? null
+          : null;
+        set({
+          bodeOutNode: outNode,
+          bodeInNode: inNode !== null && inNode !== net.groundNode ? inNode : null,
+        });
+      } else {
+        set({ bodeOutNode: null, bodeInNode: null });
+      }
+      get().runBode();
+    },
+
+    clearCircuit: () => {
+      set({
+        circuit: emptyCircuit(),
+        selectedId: null,
+        pendingKind: null,
+        wiringFrom: null,
+        result: null,
+        bode: null,
+        bodeOutNode: null,
+        bodeInNode: null,
+      });
+    },
+
+    setAnalysisFreq: (hz) => {
+      set({ analysisFreqHz: hz });
+      recompute();
+    },
+
+    run: () => recompute(),
+
+    runBode: () => {
+      const { circuit, sweepMin, sweepMax, sweepPoints, bodeOutNode, bodeInNode } =
+        get();
+      if (bodeOutNode === null) {
+        set({ bode: null });
+        return;
+      }
+      try {
+        const bode = sweepBode(
+          circuit,
+          sweepMin,
+          sweepMax,
+          sweepPoints,
+          bodeOutNode,
+          bodeInNode ?? undefined,
+        );
+        set({ bode });
+      } catch {
+        set({ bode: null });
+      }
+    },
+
+    setBodeNodes: (out, inn) => {
+      set({ bodeOutNode: out, bodeInNode: inn });
+      get().runBode();
+    },
+
+    setSweepRange: (min, max, points) => {
+      set({ sweepMin: min, sweepMax: max, sweepPoints: points });
+      get().runBode();
+    },
+
+    setAnimRunning: (v) => set({ animRunning: v }),
+    setAnimSpeed: (v) => set({ animSpeed: v }),
+  };
+});

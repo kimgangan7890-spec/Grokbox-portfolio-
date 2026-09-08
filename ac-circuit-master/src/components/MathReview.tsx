@@ -1,0 +1,397 @@
+import { useState } from 'react';
+import { useClock } from '../lib/useClock';
+import { GlossaryTerm } from './GlossaryTerm';
+
+/**
+ * 수학 복습 모듈 (PRD 3.5). AC 회로에 특화된 미분/복소수·페이저/역삼각함수를
+ * 슬라이더로 직접 만져 보며 이해하는 인터랙티브 학습.
+ */
+type Sub = 'complex' | 'arctan' | 'derivative' | 'integral';
+
+const SUBS: { id: Sub; label: string }[] = [
+  { id: 'complex', label: '복소수 & 페이저' },
+  { id: 'arctan', label: '역삼각함수 & 위상각' },
+  { id: 'derivative', label: '미분과 AC' },
+  { id: 'integral', label: '적분과 AC' },
+];
+
+/** y=sin 형태 파형의 SVG path 생성 (x: 0..w, 한 주기 samples 개) */
+function wavePath(
+  w: number,
+  h: number,
+  amp: number,
+  phaseRad: number,
+  cycles = 2,
+  fn: (x: number) => number = Math.sin,
+): string {
+  const mid = h / 2;
+  const n = 240;
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const x = (i / n) * w;
+    const theta = (i / n) * cycles * 2 * Math.PI + phaseRad;
+    const y = mid - amp * fn(theta);
+    d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
+  }
+  return d;
+}
+
+/**
+ * 곡선 아래 "채워진 면적" path (적분 시각화용).
+ * x=0 부터 x=xFrac·w 까지 곡선을 따라간 뒤 기준선으로 내려 닫는다.
+ */
+function areaPath(
+  w: number,
+  h: number,
+  amp: number,
+  phaseRad: number,
+  cycles: number,
+  xFrac: number,
+  fn: (x: number) => number = Math.sin,
+): string {
+  const mid = h / 2;
+  const n = 240;
+  const maxI = Math.max(1, Math.round(n * Math.max(0, Math.min(1, xFrac))));
+  let d = `M0,${mid} `;
+  for (let i = 0; i <= maxI; i++) {
+    const x = (i / n) * w;
+    const theta = (i / n) * cycles * 2 * Math.PI + phaseRad;
+    const y = mid - amp * fn(theta);
+    d += `L${x.toFixed(1)},${y.toFixed(1)} `;
+  }
+  const xEnd = (maxI / n) * w;
+  d += `L${xEnd.toFixed(1)},${mid} Z`;
+  return d;
+}
+
+function ComplexSection() {
+  const [v0, setV0] = useState(6);
+  const [phiDeg, setPhiDeg] = useState(30);
+  const [running, setRunning] = useState(true);
+  const t = useClock(running, 1);
+
+  const phi = (phiDeg * Math.PI) / 180;
+  // 애니메이션이 진행시키는 순간 위상각. 총 각 θ = anim + φ.
+  // 코사인 규약: v(t) = V₀·cos(ωt+φ) 이고 이 값이 복소평면 벡터의 실수축 투영과 같다.
+  const anim = t * 1.6;
+  const theta = anim + phi;
+  const CYCLES = 2;
+
+  const S = 220; // 복소평면 한 변
+  const cx = S / 2;
+  const cy = S / 2;
+  const scale = (S / 2 - 20) / 10; // v0 최대 10 기준
+  // 순간 벡터 끝점
+  const ex = cx + Math.cos(theta) * v0 * scale;
+  const ey = cy - Math.sin(theta) * v0 * scale;
+  // 정지 페이저(위상 φ) 끝점
+  const px = cx + Math.cos(phi) * v0 * scale;
+  const py = cy - Math.sin(phi) * v0 * scale;
+
+  const gw = 300;
+  const gh = 220;
+  const amp = (gh / 2 - 14) * (v0 / 10);
+  // 시간 그래프의 현재 위치 마커 — 반드시 곡선 위에 위치하도록 같은 θ 사용.
+  const frac = ((anim % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); // 0..2π
+  const markX = (frac / (2 * Math.PI)) * (gw / CYCLES); // 첫 주기 구간에 매핑
+  const markY = gh / 2 - amp * Math.cos(theta);
+
+  return (
+    <div className="math-body">
+      <p className="math-intro">
+        AC 신호 <span className="mono">v(t) = V₀·cos(ωt + φ)</span> 는 크기 V₀ 와 위상 φ 두
+        정보를 갖는다. 이를 <GlossaryTerm t="복소수">복소평면</GlossaryTerm>의 벡터{' '}
+        <span className="mono">V₀∠φ</span> 하나로 표현하면 계산이 쉬워진다.
+      </p>
+
+      <div className="math-viz">
+        <div className="viz-box">
+          <div className="viz-cap">시간축 파형 v(t)</div>
+          <svg viewBox={`0 0 ${gw} ${gh}`} className="math-svg">
+            <line x1="0" y1={gh / 2} x2={gw} y2={gh / 2} className="axis" />
+            <path d={wavePath(gw, gh, amp, phi, CYCLES, Math.cos)} className="wave" />
+            <circle cx={markX} cy={markY} r="4.5" className="marker" />
+          </svg>
+        </div>
+
+        <div className="viz-box">
+          <div className="viz-cap">복소평면 V₀∠φ (회전 벡터)</div>
+          <svg viewBox={`0 0 ${S} ${S}`} className="math-svg">
+            <line x1="0" y1={cy} x2={S} y2={cy} className="axis" />
+            <line x1={cx} y1="0" x2={cx} y2={S} className="axis" />
+            {/* 정지 페이저 */}
+            <line x1={cx} y1={cy} x2={px} y2={py} className="phasor-static" />
+            {/* 회전 순간 벡터 */}
+            <line x1={cx} y1={cy} x2={ex} y2={ey} className="phasor-anim" />
+            {/* 실수축 투영 */}
+            <line x1={ex} y1={ey} x2={ex} y2={cy} className="proj" />
+            <circle cx={ex} cy={cy} r="4" className="marker" />
+            <text x={px + 6} y={py - 4} className="svg-label">
+              V₀∠φ
+            </text>
+          </svg>
+        </div>
+      </div>
+
+      <div className="math-controls">
+        <label>
+          V₀ = {v0.toFixed(1)} V
+          <input
+            type="range"
+            min={1}
+            max={10}
+            step={0.5}
+            value={v0}
+            onChange={(e) => setV0(Number(e.target.value))}
+          />
+        </label>
+        <label>
+          φ = {phiDeg}°
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            step={5}
+            value={phiDeg}
+            onChange={(e) => setPhiDeg(Number(e.target.value))}
+          />
+        </label>
+        <button onClick={() => setRunning((v) => !v)}>
+          {running ? '⏸ 정지' : '▶ 재생'}
+        </button>
+      </div>
+      <p className="math-note">
+        회전 벡터의 <b>실수축 투영</b>(아래로 내린 점)이 곧 왼쪽 파형의 순간값이다.
+        이것이 “<GlossaryTerm t="복소수">페이저</GlossaryTerm>가 회전한다”는 말의 의미.
+      </p>
+    </div>
+  );
+}
+
+function ArctanSection() {
+  const [r, setR] = useState(100);
+  const [x, setX] = useState(60);
+  const phiDeg = (Math.atan2(x, r) * 180) / Math.PI;
+  const z = Math.hypot(r, x);
+
+  const S = 260;
+  const ox = 40; // 원점 x
+  const oy = S - 40; // 원점 y (아래)
+  const k = (S - 90) / 200; // 스케일 (max ~200)
+  const bx = ox + r * k;
+  const ty = oy - x * k;
+
+  return (
+    <div className="math-body">
+      <p className="math-intro">
+        임피던스를 직각삼각형으로 보면 밑변 = R, 높이 = X(=X_L−X_C), 빗변 = |Z|.{' '}
+        <GlossaryTerm t="위상각">위상각</GlossaryTerm> φ 는{' '}
+        <GlossaryTerm t="arctan">arctan</GlossaryTerm>(X/R) 로 구한다.
+      </p>
+
+      <div className="math-viz single">
+        <div className="viz-box">
+          <svg viewBox={`0 0 ${S} ${S}`} className="math-svg">
+            <line x1={ox} y1={oy} x2={S - 10} y2={oy} className="axis" />
+            <line x1={ox} y1={oy} x2={ox} y2="10" className="axis" />
+            {/* 삼각형 */}
+            <line x1={ox} y1={oy} x2={bx} y2={oy} className="tri-base" />
+            <line x1={bx} y1={oy} x2={bx} y2={ty} className="tri-height" />
+            <line x1={ox} y1={oy} x2={bx} y2={ty} className="tri-hyp" />
+            <text x={(ox + bx) / 2} y={oy + 16} className="svg-label base">
+              R = {r}Ω
+            </text>
+            <text x={bx + 6} y={(oy + ty) / 2} className="svg-label height">
+              X = {x}Ω
+            </text>
+            <text x={(ox + bx) / 2 - 6} y={(oy + ty) / 2 - 6} className="svg-label hyp">
+              |Z| = {z.toFixed(1)}Ω
+            </text>
+          </svg>
+        </div>
+      </div>
+
+      <div className="math-controls">
+        <label>
+          R = {r} Ω
+          <input
+            type="range"
+            min={10}
+            max={200}
+            step={5}
+            value={r}
+            onChange={(e) => setR(Number(e.target.value))}
+          />
+        </label>
+        <label>
+          X = {x} Ω
+          <input
+            type="range"
+            min={-200}
+            max={200}
+            step={5}
+            value={x}
+            onChange={(e) => setX(Number(e.target.value))}
+          />
+        </label>
+      </div>
+      <p className="math-note mono">
+        φ = arctan({x} / {r}) = {phiDeg.toFixed(2)}°{' '}
+        {x > 0 ? '(유도성 · 전압이 앞섬)' : x < 0 ? '(용량성 · 전압이 뒤짐)' : '(순저항 · 공진)'}
+      </p>
+    </div>
+  );
+}
+
+function DerivativeSection() {
+  const [freq, setFreq] = useState(1);
+  const [running, setRunning] = useState(true);
+  const t = useClock(running, 1);
+  const phase = t * 1.4;
+
+  const gw = 320;
+  const gh = 150;
+  const amp = gh / 2 - 12;
+  // i(t) = sin(ωt), di/dt = ω cos(ωt) → 진폭이 ω(=freq)배
+  const cur = wavePath(gw, gh, amp * 0.7, phase, freq, Math.sin);
+  const der = wavePath(
+    gw,
+    gh,
+    Math.min(amp, amp * 0.7 * freq),
+    phase,
+    freq,
+    Math.cos,
+  );
+
+  return (
+    <div className="math-body">
+      <p className="math-intro">
+        인덕터: <span className="mono">v = L·di/dt</span>, 커패시터:{' '}
+        <span className="mono">i = C·dv/dt</span>. 즉 순간 <b>변화율</b>이 소자의 반응을
+        결정한다. 주파수를 올리면 변화가 빨라져 <GlossaryTerm t="리액턴스">리액턴스</GlossaryTerm>가
+        커진다.
+      </p>
+
+      <div className="math-viz single">
+        <div className="viz-box">
+          <div className="viz-cap">
+            전류 <span className="swatch cur" /> i(t) 와 변화율{' '}
+            <span className="swatch der" /> di/dt
+          </div>
+          <svg viewBox={`0 0 ${gw} ${gh}`} className="math-svg">
+            <line x1="0" y1={gh / 2} x2={gw} y2={gh / 2} className="axis" />
+            <path d={cur} className="wave cur" />
+            <path d={der} className="wave der" />
+          </svg>
+        </div>
+      </div>
+
+      <div className="math-controls">
+        <label>
+          주파수 ω ∝ {freq.toFixed(1)}×
+          <input
+            type="range"
+            min={0.5}
+            max={4}
+            step={0.5}
+            value={freq}
+            onChange={(e) => setFreq(Number(e.target.value))}
+          />
+        </label>
+        <button onClick={() => setRunning((v) => !v)}>
+          {running ? '⏸ 정지' : '▶ 재생'}
+        </button>
+      </div>
+      <p className="math-note">
+        di/dt(초록)는 i(t)(청록)보다 90° 앞서고, 주파수가 오를수록 진폭이 커진다 —
+        그래서 인덕터 전압 <span className="mono">v = L·di/dt</span> 이 커지는 것.
+      </p>
+    </div>
+  );
+}
+
+function IntegralSection() {
+  const [running, setRunning] = useState(true);
+  const t = useClock(running, 1);
+
+  const gw = 340;
+  const gh = 170;
+  const amp = gh / 2 - 14;
+  const CYCLES = 2;
+  const rate = 1.3;
+  // 스윕 진행각 (0..2π·CYCLES 반복)
+  const total = 2 * Math.PI * CYCLES;
+  const swept = (t * rate) % total;
+  const xFrac = swept / total;
+  // 누적 적분값 ∫₀^θ sin dθ' = 1 − cos θ (한 주기 지나면 0으로 복귀)
+  const accum = 1 - Math.cos(swept);
+
+  return (
+    <div className="math-body">
+      <p className="math-intro">
+        <b>적분 = 누적값</b>. 곡선 아래 넓이를 계속 더해 가는 것. AC에서는 전력을 시간에 대해
+        적분하면 <b>에너지</b>, 전류를 적분하면 <b>전하량</b>이 된다.
+      </p>
+
+      <div className="math-viz single">
+        <div className="viz-box">
+          <div className="viz-cap">
+            전류 i(t) = sin(ωt) 아래 넓이(=누적 전하)가 쌓이는 모습
+          </div>
+          <svg viewBox={`0 0 ${gw} ${gh}`} className="math-svg">
+            <line x1="0" y1={gh / 2} x2={gw} y2={gh / 2} className="axis" />
+            <path
+              d={areaPath(gw, gh, amp * 0.8, 0, CYCLES, xFrac)}
+              className="area-fill"
+            />
+            <path d={wavePath(gw, gh, amp * 0.8, 0, CYCLES)} className="wave" />
+            <line
+              x1={xFrac * gw}
+              y1="6"
+              x2={xFrac * gw}
+              y2={gh - 6}
+              className="sweep-line"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <div className="math-controls">
+        <button onClick={() => setRunning((v) => !v)}>
+          {running ? '⏸ 정지' : '▶ 재생'}
+        </button>
+        <span className="mono" style={{ color: 'var(--text-dim)' }}>
+          누적 ∫₀ᶿ sin dθ′ = 1 − cos θ ≈ {accum.toFixed(2)}
+        </span>
+      </div>
+      <p className="math-note">
+        위쪽 넓이(양)와 아래쪽 넓이(음)가 <b>서로 상쇄</b>돼서, 한 주기를 다 돌면 누적값이 다시
+        0이 된다. → <b>이것이 “AC의 평균 전류는 0”인 이유</b>다. (그래서 크기를 말할 땐 평균 대신
+        rms를 쓴다.)
+      </p>
+    </div>
+  );
+}
+
+export function MathReview() {
+  const [sub, setSub] = useState<Sub>('complex');
+  return (
+    <div className="math-review">
+      <div className="math-tabs">
+        {SUBS.map((s) => (
+          <button
+            key={s.id}
+            className={sub === s.id ? 'active' : ''}
+            onClick={() => setSub(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {sub === 'complex' && <ComplexSection />}
+      {sub === 'arctan' && <ArctanSection />}
+      {sub === 'derivative' && <DerivativeSection />}
+      {sub === 'integral' && <IntegralSection />}
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { Toolbar } from './components/Toolbar';
+import { Palette } from './components/Palette';
+import { Canvas } from './components/Canvas';
+import { Inspector } from './components/Inspector';
+import { ResultsPanel } from './components/ResultsPanel';
+import { PhasorDiagram } from './components/PhasorDiagram';
+import { Waveforms } from './components/Waveforms';
+import { BodePlot } from './components/BodePlot';
+import { ProblemSolver } from './components/ProblemSolver';
+import { MathReview } from './components/MathReview';
+import { Calculator } from './components/Calculator';
+import { ReversePractice } from './components/ReversePractice';
+import { useCircuitStore } from './store/circuitStore';
+
+type View = 'simulator' | 'problems' | 'math' | 'calc' | 'reverse';
+
+const TABS: { id: View; label: string }[] = [
+  { id: 'simulator', label: '회로 시뮬레이터' },
+  { id: 'problems', label: '문제 연습' },
+  { id: 'math', label: '수학 기초' },
+  { id: 'calc', label: '공식 계산기' },
+  { id: 'reverse', label: '역해석 연습' },
+];
+
+function SimulatorView() {
+  return (
+    <div className="sim-view">
+      <Toolbar />
+      <div className="workspace">
+        <Palette />
+        <Canvas />
+        <div className="panel right">
+          <Inspector />
+          <ResultsPanel />
+        </div>
+      </div>
+      <div className="viz">
+        <PhasorDiagram />
+        <Waveforms />
+        <BodePlot />
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const [view, setView] = useState<View>('simulator');
+  const loadExample = useCircuitStore((s) => s.loadExample);
+  const hasComponents = useCircuitStore((s) => s.circuit.components.length > 0);
+
+  // 첫 실행 시 예제 하나 로드
+  useEffect(() => {
+    if (!hasComponents) loadExample('rc-lowpass');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="app">
+      <nav className="tabnav">
+        <span className="tabnav-brand">AC Circuit Master</span>
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            className={view === t.id ? 'active' : ''}
+            onClick={() => setView(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </nav>
+
+      {view === 'simulator' && <SimulatorView />}
+      {view === 'problems' && (
+        <div className="view-scroll">
+          <ProblemSolver />
+        </div>
+      )}
+      {view === 'math' && (
+        <div className="view-scroll">
+          <MathReview />
+        </div>
+      )}
+      {view === 'calc' && (
+        <div className="view-scroll">
+          <Calculator />
+        </div>
+      )}
+      {view === 'reverse' && (
+        <div className="view-scroll">
+          <ReversePractice />
+        </div>
+      )}
+    </div>
+  );
+}
