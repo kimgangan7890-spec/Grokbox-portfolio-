@@ -11,11 +11,13 @@ import { ProblemSolver } from './components/ProblemSolver';
 import { MathReview } from './components/MathReview';
 import { Calculator } from './components/Calculator';
 import { ReversePractice } from './components/ReversePractice';
+import { Basics } from './components/Basics';
 import { useCircuitStore } from './store/circuitStore';
 
-type View = 'simulator' | 'problems' | 'math' | 'calc' | 'reverse';
+type View = 'basics' | 'simulator' | 'problems' | 'math' | 'calc' | 'reverse';
 
 const TABS: { id: View; label: string }[] = [
+  { id: 'basics', label: '기초 개념' },
   { id: 'simulator', label: '회로 시뮬레이터' },
   { id: 'problems', label: '문제 연습' },
   { id: 'math', label: '수학 기초' },
@@ -45,7 +47,7 @@ function SimulatorView() {
 }
 
 export function App() {
-  const [view, setView] = useState<View>('simulator');
+  const [view, setView] = useState<View>('basics');
   const loadExample = useCircuitStore((s) => s.loadExample);
   const hasComponents = useCircuitStore((s) => s.circuit.components.length > 0);
 
@@ -70,6 +72,11 @@ export function App() {
         ))}
       </nav>
 
+      {view === 'basics' && (
+        <div className="view-scroll">
+          <Basics onGoto={(v) => setView(v as View)} />
+        </div>
+      )}
       {view === 'simulator' && <SimulatorView />}
       {view === 'problems' && (
         <div className="view-scroll">

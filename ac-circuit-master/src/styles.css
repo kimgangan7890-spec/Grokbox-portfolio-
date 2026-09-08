@@ -993,3 +993,72 @@ table.calc-results td:first-child {
   font-size: 12px;
   margin-top: 6px;
 }
+
+/* ==================================================================
+   기초 개념 (Basics)
+   ================================================================== */
+.basics {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px 20px 60px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.lesson {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.lesson > summary {
+  cursor: pointer;
+  padding: 12px 16px;
+  font-weight: 600;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lesson > summary::-webkit-details-marker {
+  display: none;
+}
+.lesson > summary::before {
+  content: '▸';
+  color: var(--accent);
+  transition: transform 0.15s;
+}
+.lesson[open] > summary::before {
+  transform: rotate(90deg);
+}
+.lesson > summary:hover {
+  color: var(--accent);
+}
+.lesson-body {
+  padding: 0 16px 14px;
+  line-height: 1.65;
+  border-top: 1px solid var(--border);
+}
+.lesson-body ul {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.lesson-body li {
+  margin: 4px 0;
+}
+.lesson-body em {
+  color: var(--text-dim);
+  font-style: normal;
+}
+.lesson-h {
+  margin: 14px 0 4px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.lesson-svg {
+  max-width: 340px;
+  margin: 6px 0;
+}
+.lesson-body .ghost {
+  margin-top: 10px;
+}
