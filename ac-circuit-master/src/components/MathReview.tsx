@@ -6,9 +6,10 @@ import { GlossaryTerm } from './GlossaryTerm';
  * 수학 복습 모듈 (PRD 3.5). AC 회로에 특화된 미분/복소수·페이저/역삼각함수를
  * 슬라이더로 직접 만져 보며 이해하는 인터랙티브 학습.
  */
-type Sub = 'complex' | 'arctan' | 'derivative' | 'integral';
+type Sub = 'phase' | 'complex' | 'arctan' | 'derivative' | 'integral';
 
 const SUBS: { id: Sub; label: string }[] = [
+  { id: 'phase', label: 'R·L·C 위상 관계' },
   { id: 'complex', label: '복소수 & 페이저' },
   { id: 'arctan', label: '역삼각함수 & 위상각' },
   { id: 'derivative', label: '미분과 AC' },
@@ -373,8 +374,100 @@ function IntegralSection() {
   );
 }
 
+function PhaseSection() {
+  const [running, setRunning] = useState(true);
+  const [freq, setFreq] = useState(1);
+  const t = useClock(running, 1);
+  const p = t * 1.4;
+
+  const gw = 240;
+  const gh = 120;
+  const amp = gh / 2 - 12;
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+  // 전류 진폭: 위상이 핵심이지만, 주파수에 따른 크기 변화도 살짝 반영
+  // (R: 무관, L: X_L=ωL 이라 f↑→전류↓, C: X_C=1/ωC 이라 f↑→전류↑)
+  const base = amp * 0.7;
+  const cards = [
+    {
+      key: 'R',
+      title: '저항 R',
+      eq: 'i(t) = (Vmax / R)·sin(ωt)',
+      note: '전류와 전압이 같은 위상 (0°)',
+      shift: 0,
+      iAmp: base,
+    },
+    {
+      key: 'L',
+      title: '인덕터 L (코일)',
+      eq: 'i(t) = (Vmax / ωL)·sin(ωt − 90°)',
+      note: '전류가 전압보다 90° 뒤짐 (지연)',
+      shift: -Math.PI / 2,
+      iAmp: clamp(base / freq, amp * 0.25, amp),
+    },
+    {
+      key: 'C',
+      title: '커패시터 C (콘덴서)',
+      eq: 'i(t) = ωC·Vmax·sin(ωt + 90°)',
+      note: '전류가 전압보다 90° 앞섬 (선행)',
+      shift: Math.PI / 2,
+      iAmp: clamp(base * freq, amp * 0.25, amp),
+    },
+  ];
+
+  return (
+    <div className="math-body">
+      <p className="math-intro">
+        교류에서는 소자 종류에 따라 <b>전류와 전압의 위상 관계</b>가 달라져요.{' '}
+        <span className="v-legend">■</span> 빨강 = 전압 v(t),{' '}
+        <span className="i-legend">■</span> 파랑 = 전류 i(t).
+      </p>
+
+      <div className="phase-grid">
+        {cards.map((c) => (
+          <div className="viz-box" key={c.key}>
+            <div className="viz-cap">{c.title}</div>
+            <svg viewBox={`0 0 ${gw} ${gh}`} className="math-svg">
+              <line x1="0" y1={gh / 2} x2={gw} y2={gh / 2} className="axis" />
+              <path d={wavePath(gw, gh, amp, p, freq, Math.sin)} className="wave vwave" />
+              <path
+                d={wavePath(gw, gh, c.iAmp, p + c.shift, freq, Math.sin)}
+                className="wave iwave"
+              />
+            </svg>
+            <div className="mono phase-eq">{c.eq}</div>
+            <div className="phase-note">{c.note}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="math-controls">
+        <label>
+          주파수 ω ∝ {freq.toFixed(1)}×
+          <input
+            type="range"
+            min={0.5}
+            max={3}
+            step={0.5}
+            value={freq}
+            onChange={(e) => setFreq(Number(e.target.value))}
+          />
+        </label>
+        <button onClick={() => setRunning((v) => !v)}>
+          {running ? '⏸ 정지' : '▶ 재생'}
+        </button>
+      </div>
+      <p className="math-note">
+        주파수를 올리면 <b>L</b>의 전류는 작아지고(X_L = ωL ↑), <b>C</b>의 전류는 커져요(X_C = 1/ωC ↓).
+        하지만 <b>위상차(±90°)는 그대로</b>예요. →{' '}
+        <GlossaryTerm t="리액턴스">리액턴스</GlossaryTerm> 개념과 연결됩니다.
+      </p>
+    </div>
+  );
+}
+
 export function MathReview() {
-  const [sub, setSub] = useState<Sub>('complex');
+  const [sub, setSub] = useState<Sub>('phase');
   return (
     <div className="math-review">
       <div className="math-tabs">
@@ -388,6 +481,7 @@ export function MathReview() {
           </button>
         ))}
       </div>
+      {sub === 'phase' && <PhaseSection />}
       {sub === 'complex' && <ComplexSection />}
       {sub === 'arctan' && <ArctanSection />}
       {sub === 'derivative' && <DerivativeSection />}
