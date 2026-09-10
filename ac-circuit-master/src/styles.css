@@ -120,6 +120,9 @@ select {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* 팝업·넓은 요소가 옆으로 삐져나가도 가로 스크롤 대신 화면 안에 가둔다.
+     용어 팝업은 GlossaryTerm 에서 뷰포트 기준으로 위치 보정된다. */
+  overflow-x: hidden;
 }
 
 /* ---------- Toolbar ---------- */
@@ -671,11 +674,17 @@ button.gterm:hover {
   border-bottom-style: solid;
 }
 .gterm-pop {
-  position: absolute;
-  z-index: 40;
+  /* fixed: 어떤 overflow:hidden 부모에도 갇히지 않고 화면 기준으로 위치.
+     실제 top/left 는 JS가 용어 위치에 맞춰 계산해 넣는다. */
+  position: fixed;
+  z-index: 50;
+  top: 0;
   left: 0;
-  top: calc(100% + 6px);
   width: 300px;
+  max-width: calc(100vw - 24px);
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -687,6 +696,11 @@ button.gterm:hover {
   white-space: normal;
   text-align: left;
   cursor: auto;
+}
+@media (max-width: 560px) {
+  .gterm-pop {
+    width: calc(100vw - 24px);
+  }
 }
 .gterm-title {
   font-weight: 700;
@@ -703,11 +717,73 @@ button.gterm:hover {
 .gterm-row b {
   color: var(--text);
 }
-.gterm-rel {
-  font-size: 11px;
-  color: var(--accent-2);
+.gterm-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gterm-back {
+  flex: none;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 1.7;
+  cursor: pointer;
+}
+.gterm-back:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.gterm-links {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
   border-top: 1px solid var(--border);
-  padding-top: 6px;
+  padding-top: 8px;
+}
+.gterm-links-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-2);
+}
+.gterm-link-row {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.gterm-link-term {
+  background: transparent;
+  border: none;
+  border-bottom: 1px dotted var(--accent-2);
+  border-radius: 0;
+  padding: 0;
+  margin-right: 5px;
+  color: var(--accent-2);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gterm-link-term:hover {
+  border-bottom-style: solid;
+}
+.gterm-demo {
+  align-self: flex-start;
+  margin-top: 2px;
+  background: var(--bg-panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gterm-demo:hover {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* ==================================================================
@@ -1185,4 +1261,139 @@ textarea {
 }
 .related-item:hover {
   border-color: var(--accent-2);
+}
+
+/* ---------- AI 문제풀이 (AiSolver) ---------- */
+.ai-solver {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 18px 20px 60px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.ai-intro h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.ai-intro .hint {
+  max-width: 640px;
+  line-height: 1.6;
+}
+.ai-key-toggle {
+  margin: 14px 0 8px;
+}
+.ai-key-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.ai-note {
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 6px 0 12px;
+}
+.ai-note a {
+  color: var(--accent);
+}
+.ai-key-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+  margin-bottom: 10px;
+  max-width: 420px;
+}
+.ai-key-row input,
+.ai-key-row select {
+  width: 100%;
+}
+.ai-textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ai-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.ai-examples {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+}
+.ai-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  margin: 16px 0;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  display: inline-block;
+  animation: ai-spin 0.8s linear infinite;
+}
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ai-error {
+  margin: 16px 0;
+  padding: 12px 14px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+}
+.ai-error p {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.ai-assume {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-2);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.ai-assume ul {
+  margin: 4px 0 0;
+  padding-left: 22px;
+}
+.ai-assume li {
+  margin: 3px 0;
+  line-height: 1.5;
+}
+.ai-assume .hint {
+  margin-top: 6px;
+}
+.ai-disclaimer {
+  margin-top: 14px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  background: rgba(246, 173, 85, 0.08);
+  border: 1px solid rgba(246, 173, 85, 0.3);
+  border-radius: 8px;
 }

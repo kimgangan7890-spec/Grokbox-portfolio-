@@ -22,9 +22,14 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
           <ul>
             <li><b>전류(I)</b> = 흐르는 전자의 양. <em>물의 흐름</em>. 단위 A(암페어).</li>
             <li><b>전압(V)</b> = 흐르게 미는 힘. <em>물의 높이차(수압)</em>. 단위 V(볼트).</li>
-            <li><b>저항(R)</b> = 흐름을 방해하는 정도. <em>좁은 파이프</em>. 단위 Ω(옴).</li>
+            <li>
+              <b><GlossaryTerm t="저항">저항(R)</GlossaryTerm></b> = 흐름을 방해하는 정도.{' '}
+              <em>좁은 파이프</em>. 단위 Ω(옴).
+            </li>
           </ul>
-          <p className="mono">옴의 법칙: V = I × R (미는 힘 = 흐름 × 방해)</p>
+          <p className="mono">
+            <GlossaryTerm t="옴의법칙">옴의 법칙</GlossaryTerm>: V = I × R (미는 힘 = 흐름 × 방해)
+          </p>
         </div>
       </details>
 
@@ -54,18 +59,22 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
         <summary>3. 소자 3형제 — 저항 R · 인덕터 L · 커패시터 C</summary>
         <div className="lesson-body">
           <ul>
-            <li><b>저항 R</b>: 에너지를 열로 소모. 주파수와 무관하게 똑같이 방해.</li>
             <li>
-              <b>인덕터 L</b>(코일): 전류 <b>변화</b>를 방해. 주파수가 높을수록(=변화가 빠를수록) 더
-              막아요.
+              <b><GlossaryTerm t="저항">저항 R</GlossaryTerm></b>: 에너지를 열로 소모. 주파수와
+              무관하게 똑같이 방해.
             </li>
             <li>
-              <b>커패시터 C</b>: 전하를 저장하는 그릇. 주파수가 높을수록 잘 통과시켜요.
+              <b><GlossaryTerm t="인덕터">인덕터 L</GlossaryTerm></b>(코일): 전류 <b>변화</b>를 방해.
+              주파수가 높을수록(=변화가 빠를수록) 더 막아요.
+            </li>
+            <li>
+              <b><GlossaryTerm t="커패시터">커패시터 C</GlossaryTerm></b>: 전하를 저장하는 그릇.
+              주파수가 높을수록 잘 통과시켜요.
             </li>
           </ul>
           <p>
             R은 에너지를 <b>소모</b>하지만, L·C는 소모하지 않고 <b>저장했다 돌려주기</b>만 해요. 이
-            차이가 교류에서 “위상차”를 만듭니다.
+            차이가 교류에서 “<GlossaryTerm t="위상각">위상차</GlossaryTerm>”를 만듭니다.
           </p>
         </div>
       </details>
@@ -100,9 +109,15 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
             <GlossaryTerm t="위상각">위상각</GlossaryTerm> φ 로 나타냅니다.
           </p>
           <ul>
-            <li>φ &gt; 0 (<b>유도성</b>): 전압이 전류보다 앞섬. 인덕터 영향 큼.</li>
-            <li>φ &lt; 0 (<b>용량성</b>): 전압이 전류보다 뒤짐. 커패시터 영향 큼.</li>
-            <li>φ = 0: 순저항 / 공진.</li>
+            <li>
+              φ &gt; 0 (<b><GlossaryTerm t="유도성">유도성</GlossaryTerm></b>): 전압이 전류보다 앞섬.{' '}
+              <GlossaryTerm t="인덕터">인덕터</GlossaryTerm> 영향 큼.
+            </li>
+            <li>
+              φ &lt; 0 (<b><GlossaryTerm t="용량성">용량성</GlossaryTerm></b>): 전압이 전류보다 뒤짐.{' '}
+              <GlossaryTerm t="커패시터">커패시터</GlossaryTerm> 영향 큼.
+            </li>
+            <li>φ = 0: 순저항 / <GlossaryTerm t="공진">공진</GlossaryTerm>.</li>
           </ul>
           <button className="ghost" onClick={() => onGoto('math')}>
             → 수학 기초 "복소수 & 페이저"에서 체험
@@ -150,7 +165,9 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
             <li><b>위아래 높이</b> = 진폭 (전압·전류의 세기).</li>
             <li><b>한 번 물결치고 반복되는 가로 간격</b> = 주기. 촘촘할수록 주파수가 높음.</li>
             <li>
-              <b>두 곡선이 좌우로 밀린 정도</b> = 위상차. 예: 전류가 전압보다 왼쪽(먼저)이면 용량성.
+              <b>두 곡선이 좌우로 밀린 정도</b> ={' '}
+              <GlossaryTerm t="위상각">위상차</GlossaryTerm>. 예: 전류가 전압보다 왼쪽(먼저)이면{' '}
+              <GlossaryTerm t="용량성">용량성</GlossaryTerm>.
             </li>
           </ul>
 
@@ -183,7 +200,10 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
           <ul>
             <li><b>가로축</b> = 주파수(로그 눈금), <b>세로축</b> = 출력 크기(dB).</li>
             <li>평평한 구간 = 잘 통과, 뚝 떨어지는 구간 = 막힘.</li>
-            <li>꺾이는 <b>−3dB 지점</b>이 차단 주파수 f_c (통과/차단의 경계).</li>
+            <li>
+              꺾이는 <b>−3dB 지점</b>이{' '}
+              <GlossaryTerm t="차단주파수">차단 주파수 f_c</GlossaryTerm> (통과/차단의 경계).
+            </li>
           </ul>
 
           <button className="ghost" onClick={() => onGoto('simulator')}>

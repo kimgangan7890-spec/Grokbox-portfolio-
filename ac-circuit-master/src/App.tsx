@@ -8,18 +8,27 @@ import { PhasorDiagram } from './components/PhasorDiagram';
 import { Waveforms } from './components/Waveforms';
 import { BodePlot } from './components/BodePlot';
 import { ProblemSolver } from './components/ProblemSolver';
+import { AiSolver } from './components/AiSolver';
 import { MathReview } from './components/MathReview';
 import { Calculator } from './components/Calculator';
 import { ReversePractice } from './components/ReversePractice';
 import { Basics } from './components/Basics';
 import { useCircuitStore } from './store/circuitStore';
 
-type View = 'basics' | 'simulator' | 'problems' | 'math' | 'calc' | 'reverse';
+type View =
+  | 'basics'
+  | 'simulator'
+  | 'problems'
+  | 'ai'
+  | 'math'
+  | 'calc'
+  | 'reverse';
 
 const TABS: { id: View; label: string }[] = [
   { id: 'basics', label: '기초 개념' },
   { id: 'simulator', label: '회로 시뮬레이터' },
   { id: 'problems', label: '문제 연습' },
+  { id: 'ai', label: 'AI 문제풀이' },
   { id: 'math', label: '수학 기초' },
   { id: 'calc', label: '공식 계산기' },
   { id: 'reverse', label: '역해석 연습' },
@@ -57,6 +66,16 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 용어 팝업의 "관련 화면에서 해보기" → 해당 탭으로 이동
+  useEffect(() => {
+    function onGoto(e: Event) {
+      const v = (e as CustomEvent).detail as View;
+      if (TABS.some((t) => t.id === v)) setView(v);
+    }
+    window.addEventListener('acm:goto', onGoto);
+    return () => window.removeEventListener('acm:goto', onGoto);
+  }, []);
+
   return (
     <div className="app">
       <nav className="tabnav">
@@ -81,6 +100,11 @@ export function App() {
       {view === 'problems' && (
         <div className="view-scroll">
           <ProblemSolver />
+        </div>
+      )}
+      {view === 'ai' && (
+        <div className="view-scroll">
+          <AiSolver />
         </div>
       )}
       {view === 'math' && (

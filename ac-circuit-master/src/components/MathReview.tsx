@@ -267,7 +267,8 @@ function DerivativeSection() {
   return (
     <div className="math-body">
       <p className="math-intro">
-        인덕터: <span className="mono">v = L·di/dt</span>, 커패시터:{' '}
+        <GlossaryTerm t="인덕터">인덕터</GlossaryTerm>: <span className="mono">v = L·di/dt</span>,{' '}
+        <GlossaryTerm t="커패시터">커패시터</GlossaryTerm>:{' '}
         <span className="mono">i = C·dv/dt</span>. 즉 순간 <b>변화율</b>이 소자의 반응을
         결정한다. 주파수를 올리면 변화가 빨라져 <GlossaryTerm t="리액턴스">리액턴스</GlossaryTerm>가
         커진다.
