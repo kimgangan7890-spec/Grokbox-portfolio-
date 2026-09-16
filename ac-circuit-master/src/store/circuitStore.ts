@@ -57,6 +57,9 @@ interface CircuitState {
   animRunning: boolean;
   animSpeed: number; // 화면 표시용 주파수 [Hz]
 
+  /** 회로가 통째로 새로 로드될 때마다 +1. 캔버스가 이 값을 보고 팬/줌 뷰를 리셋한다. */
+  loadSeq: number;
+
   // --- 편집 ---
   setPendingKind: (k: ComponentKind | null) => void;
   placeAt: (x: number, y: number) => void;
@@ -66,6 +69,8 @@ interface CircuitState {
   deleteComponent: (id: string) => void;
   select: (id: string | null) => void;
   terminalClick: (terminalId: string) => void;
+  /** 드래그로 소자를 가까이 붙였을 때(자석 스냅) 바로 배선 연결 */
+  autoConnect: (from: string, to: string) => void;
   cancelWiring: () => void;
   deleteWire: (id: string) => void;
 
@@ -117,6 +122,23 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
     }
   }
 
+  /** 배선이 없을 때만 추가. terminalClick(클릭 배선)과 autoConnect(자석 스냅)가 공유. */
+  function addWireIfMissing(from: string, to: string) {
+    const { circuit } = get();
+    const exists = circuit.wires.some(
+      (w) => (w.from === from && w.to === to) || (w.from === to && w.to === from),
+    );
+    if (!exists) {
+      set({
+        circuit: {
+          ...circuit,
+          wires: [...circuit.wires, { id: newId('w'), from, to }],
+        },
+      });
+    }
+    recompute();
+  }
+
   return {
     circuit: emptyCircuit(),
     selectedId: null,
@@ -135,6 +157,8 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
 
     animRunning: true,
     animSpeed: 0.6,
+
+    loadSeq: 0,
 
     setPendingKind: (k) => set({ pendingKind: k, wiringFrom: null }),
 
@@ -219,7 +243,7 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
     select: (id) => set({ selectedId: id, pendingKind: null }),
 
     terminalClick: (terminalId) => {
-      const { wiringFrom, circuit } = get();
+      const { wiringFrom } = get();
       if (!wiringFrom) {
         set({ wiringFrom: terminalId });
         return;
@@ -235,24 +259,16 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
         set({ wiringFrom: null });
         return;
       }
-      const exists = circuit.wires.some(
-        (w) =>
-          (w.from === wiringFrom && w.to === terminalId) ||
-          (w.from === terminalId && w.to === wiringFrom),
-      );
-      if (!exists) {
-        set({
-          circuit: {
-            ...circuit,
-            wires: [
-              ...circuit.wires,
-              { id: newId('w'), from: wiringFrom, to: terminalId },
-            ],
-          },
-        });
-      }
+      addWireIfMissing(wiringFrom, terminalId);
       set({ wiringFrom: null });
-      recompute();
+    },
+
+    autoConnect: (from, to) => {
+      if (!from || !to || from === to) return;
+      const a = from.split(':')[0];
+      const b = to.split(':')[0];
+      if (a === b) return;
+      addWireIfMissing(from, to);
     },
 
     cancelWiring: () => set({ wiringFrom: null }),
@@ -282,6 +298,7 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
         wiringFrom: null,
         analysisFreqHz: null,
         bode: null,
+        loadSeq: get().loadSeq + 1,
       });
       recompute();
       // 보드 기본 출력 노드 힌트 적용. 입력 기준은 AC 전원의 + 단자 노드.
@@ -312,6 +329,7 @@ export const useCircuitStore = create<CircuitState>()((set, get) => {
         bode: null,
         bodeOutNode: null,
         bodeInNode: null,
+        loadSeq: get().loadSeq + 1,
       });
     },
 
