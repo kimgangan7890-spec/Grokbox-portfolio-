@@ -1063,6 +1063,14 @@ button.gterm:hover {
   color: #fcd34d;
   margin: 0 0 12px;
 }
+.calc-apply {
+  flex-wrap: wrap;
+  margin: 4px 0 16px;
+}
+.calc-apply .hint {
+  margin: 0;
+  flex: 1 1 260px;
+}
 table.calc-results {
   margin-top: 4px;
 }

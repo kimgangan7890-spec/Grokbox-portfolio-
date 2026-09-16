@@ -11,6 +11,9 @@ import {
   seriesImpedance,
 } from '../lib/formulas';
 import { formatEng, parseEng } from '../lib/units';
+import { seriesRlcCircuit } from '../lib/examples';
+import { gotoTab } from '../lib/nav';
+import { useCircuitStore } from '../store/circuitStore';
 import { GlossaryTerm } from './GlossaryTerm';
 
 /**
@@ -87,6 +90,7 @@ function ResultRow({
 }
 
 export function Calculator() {
+  const loadCircuit = useCircuitStore((s) => s.loadCircuit);
   const [r, setR] = useState('100');
   const [l, setL] = useState('10m');
   const [c, setC] = useState('100n');
@@ -120,6 +124,16 @@ export function Calculator() {
   const fmt = (x: number, unit = '') => (Number.isFinite(x) ? formatEng(x, unit) : '—');
   const deg = (x: number) => (Number.isFinite(x) ? `${x.toFixed(2)} °` : '—');
 
+  /** 지금 입력값 그대로 직렬 V-L-C-R 회로를 만들어 시뮬레이터 탭으로 전환한다. */
+  function applyToSimulator() {
+    if (!ok) return;
+    loadCircuit(
+      seriesRlcCircuit({ r: R, l: L, c: C, freqHz: F, vPeak: V }),
+      'R1:0',
+    );
+    gotoTab('simulator');
+  }
+
   return (
     <div className="math-review">
       <p className="math-intro">
@@ -141,6 +155,16 @@ export function Calculator() {
           ⚠️ 모든 값을 0보다 큰 숫자로 입력하세요.
         </p>
       )}
+
+      <div className="row calc-apply">
+        <button className="primary" onClick={applyToSimulator} disabled={!ok}>
+          ⚡ 이 값으로 시뮬레이터에 적용
+        </button>
+        <span className="hint">
+          R·L·C 직렬 회로로 그대로 불러와 페이저·파형·보드 선도로 확인합니다.
+          (마음에 안 들면 시뮬레이터에서 Ctrl+Z로 되돌리기)
+        </span>
+      </div>
 
       <table className="results calc-results">
         <thead>

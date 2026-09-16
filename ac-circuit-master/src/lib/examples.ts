@@ -62,19 +62,42 @@ const rcLowPass: Example = {
   },
 };
 
-/** 직렬 RLC 공진 회로 */
-const seriesRLC: Example = {
-  id: 'series-rlc',
-  name: '직렬 RLC 공진',
-  description:
-    'L, C, R 직렬. 공진 주파수 f0 = 1/(2π√(LC)) 에서 임피던스 최소 → 전류 최대.',
-  outHint: 'R1:0',
-  circuit: {
+/**
+ * 직렬 V-L-C-R 회로를 만든다. 공식 계산기(Calculator.tsx)의 값을 시뮬레이터에
+ * 그대로 적용("→ 시뮬레이터에 적용")할 때와, 아래 기본 예제 둘 다 이 배치를 쓴다.
+ */
+export function seriesRlcCircuit(params: {
+  r: number;
+  l: number;
+  c: number;
+  freqHz: number;
+  vPeak: number;
+}): Circuit {
+  const { r, l, c, freqHz, vPeak } = params;
+  return {
     components: [
-      comp({ id: 'V1', kind: 'acsource', label: 'V1', x: 120, y: 260, rotation: 90, value: 5, phaseDeg: 0, frequencyHz: 5000 }),
-      comp({ id: 'L1', kind: 'inductor', label: 'L1', x: 220, y: 220, value: 10e-3 }),
-      comp({ id: 'C1', kind: 'capacitor', label: 'C1', x: 340, y: 220, value: 100e-9 }),
-      comp({ id: 'R1', kind: 'resistor', label: 'R1', x: 420, y: 260, rotation: 90, value: 100 }),
+      comp({
+        id: 'V1',
+        kind: 'acsource',
+        label: 'V1',
+        x: 120,
+        y: 260,
+        rotation: 90,
+        value: vPeak,
+        phaseDeg: 0,
+        frequencyHz: freqHz,
+      }),
+      comp({ id: 'L1', kind: 'inductor', label: 'L1', x: 220, y: 220, value: l }),
+      comp({ id: 'C1', kind: 'capacitor', label: 'C1', x: 340, y: 220, value: c }),
+      comp({
+        id: 'R1',
+        kind: 'resistor',
+        label: 'R1',
+        x: 420,
+        y: 260,
+        rotation: 90,
+        value: r,
+      }),
       comp({ id: 'GND1', kind: 'ground', label: 'GND', x: 120, y: 360 }),
     ],
     wires: [
@@ -84,7 +107,17 @@ const seriesRLC: Example = {
       wire('R1:1', 'V1:1'),
       wire('V1:1', 'GND1:0'),
     ],
-  },
+  };
+}
+
+/** 직렬 RLC 공진 회로 */
+const seriesRLC: Example = {
+  id: 'series-rlc',
+  name: '직렬 RLC 공진',
+  description:
+    'L, C, R 직렬. 공진 주파수 f0 = 1/(2π√(LC)) 에서 임피던스 최소 → 전류 최대.',
+  outHint: 'R1:0',
+  circuit: seriesRlcCircuit({ r: 100, l: 10e-3, c: 100e-9, freqHz: 5000, vPeak: 5 }),
 };
 
 /** RL 1차 회로 */

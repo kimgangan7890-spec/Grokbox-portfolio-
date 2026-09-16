@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { findTerm, linksFor } from '../lib/glossary';
+import { gotoTab } from '../lib/nav';
 
 /**
  * 클릭형 용어 설명 (PRD 3.7) + 개념 상호 연결 탐색.
@@ -116,7 +117,7 @@ export function GlossaryTerm({
     setStack((s) => s.slice(0, -1));
   }
   function goDemo(view: string) {
-    window.dispatchEvent(new CustomEvent('acm:goto', { detail: view }));
+    gotoTab(view);
     setOpen(false);
   }
 
