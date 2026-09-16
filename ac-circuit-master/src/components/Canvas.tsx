@@ -693,6 +693,9 @@ export function Canvas() {
                     r={5}
                     onClick={(e) => {
                       e.stopPropagation();
+                      // 접점처럼 몸체가 없어 단자 자체가 클릭 가능한 전부인 소자도
+                      // 선택되게 한다 — 안 그러면 Inspector(삭제 버튼 등)를 띄울 방법이 없다.
+                      select(c.id);
                       terminalClick(tid);
                     }}
                   />
