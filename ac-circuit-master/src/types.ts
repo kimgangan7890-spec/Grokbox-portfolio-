@@ -1,11 +1,13 @@
 import type { Complex } from './lib/complex';
 
-/** 지원 소자 종류 (MVP: 수동소자 + AC 전원 + 접지) */
+/** 지원 소자 종류 (MVP: 수동소자 + AC/DC 전원 + 접지 + 접점) */
 export type ComponentKind =
   | 'resistor'
   | 'inductor'
   | 'capacitor'
   | 'acsource'
+  | 'dcsource'
+  | 'junction'
   | 'ground';
 
 export type Rotation = 0 | 90 | 180 | 270;
@@ -25,6 +27,8 @@ export interface CircuitComponent {
    *  - inductor  : 인덕턴스 [H]
    *  - capacitor : 커패시턴스 [F]
    *  - acsource  : 진폭(peak) [V]
+   *  - dcsource  : 전압 [V]
+   *  - junction  : 사용 안 함(배선 접점)
    *  - ground    : 사용 안 함
    */
   value: number;

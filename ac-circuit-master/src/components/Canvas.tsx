@@ -39,6 +39,10 @@ function clampW(w: number): number {
 function vbHeight(vb: { w: number }): number {
   return vb.w * (BASE_H / BASE_W);
 }
+/** 0..1 범위로 순환시킨다(음수도 안전). DC 전류 애니메이션의 컨베이어 흐름에 쓴다. */
+function wrap01(u: number): number {
+  return ((u % 1) + 1) % 1;
+}
 /** 팬/줌 결과가 항상 유효한(그림에서 너무 멀리 벗어나지 않는) 범위 안에 있도록 자른다 */
 function clampViewBox(next: ViewBox): ViewBox {
   const w = clampW(next.w);
@@ -118,11 +122,14 @@ export function Canvas() {
   const placeAt = useCircuitStore((s) => s.placeAt);
   const select = useCircuitStore((s) => s.select);
   const moveComponent = useCircuitStore((s) => s.moveComponent);
+  const snapshotHistory = useCircuitStore((s) => s.snapshotHistory);
   const terminalClick = useCircuitStore((s) => s.terminalClick);
   const autoConnect = useCircuitStore((s) => s.autoConnect);
   const cancelWiring = useCircuitStore((s) => s.cancelWiring);
   const deleteComponent = useCircuitStore((s) => s.deleteComponent);
   const deleteWire = useCircuitStore((s) => s.deleteWire);
+  const undo = useCircuitStore((s) => s.undo);
+  const redo = useCircuitStore((s) => s.redo);
 
   const [drag, setDrag] = useState<DragState | null>(null);
   const [snapTarget, setSnapTarget] = useState<{ from: string; to: string } | null>(null);
@@ -212,7 +219,7 @@ export function Canvas() {
     setVb({ x: cx - targetW / 2, y: cy - vbHeight({ w: targetW }) / 2, w: targetW });
   }
 
-  // 키보드: Esc(배선 취소), Delete(선택 삭제)
+  // 키보드: Esc(배선 취소), Delete(선택 삭제), Ctrl+Z(되돌리기), Ctrl+Shift+Z/Ctrl+Y(다시하기)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -222,10 +229,19 @@ export function Canvas() {
       if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
         deleteComponent(selectedId);
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, cancelWiring, deleteComponent]);
+  }, [selectedId, cancelWiring, deleteComponent, undo, redo]);
 
   function toSvg(e: { clientX: number; clientY: number }): { x: number; y: number } {
     const svg = svgRef.current;
@@ -258,6 +274,7 @@ export function Canvas() {
 
   function onCompPointerDown(e: ReactPointerEvent, c: CircuitComponent) {
     e.stopPropagation();
+    snapshotHistory(); // 드래그로 위치가 바뀌기 전 상태를 한 번만 스냅샷
     select(c.id);
     const p = toSvg(e);
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -544,11 +561,12 @@ export function Canvas() {
               return idx === 1 ? I : I.neg();
             };
 
-            // A→B 방향 전류: A쪽 소자(접지 제외)에서 나가는 전류가 곧 A→B.
-            // A가 접지면 B에서 나가는 전류(B→A)를 뒤집어 A→B로.
+            // A→B 방향 전류: A쪽 소자(접지·접점 제외)에서 나가는 전류가 곧 A→B.
+            // 접지/접점은 "이 소자를 지나는 전류"라는 개념 자체가 없어(접점은 단자가
+            // 3개 이상 배선에 물릴 수 있음) B쪽 값을 대신 쓴다.
             let Iw: Complex | null = null;
-            if (ca.kind !== 'ground') Iw = outOf(aId, Number(aIdx));
-            if (!Iw && cb.kind !== 'ground') {
+            if (ca.kind !== 'ground' && ca.kind !== 'junction') Iw = outOf(aId, Number(aIdx));
+            if (!Iw && cb.kind !== 'ground' && cb.kind !== 'junction') {
               const outB = outOf(bId, Number(bIdx));
               Iw = outB ? outB.neg() : null;
             }
@@ -556,9 +574,10 @@ export function Canvas() {
 
             const pa = worldTerminal(ca, Number(aIdx));
             const pb = worldTerminal(cb, Number(bIdx));
+            const isDc = result.frequencyHz === 0;
             const arg = 2 * Math.PI * animSpeed * clock + Iw.phase;
-            const inst = Math.cos(arg); // 순시 전류 (색/부호)
-            const slosh = Math.sin(arg); // 전하 변위 (∫cos)
+            const inst = isDc ? Math.sign(Math.cos(Iw.phase)) || 1 : Math.cos(arg); // 순시 전류 (색/부호)
+            const slosh = Math.sin(arg); // AC: 전하 변위 (∫cos)
             const rel = Iw.mag / iMax;
             const gain = 0.28 * rel;
             const midX = (pa.x + pb.x) / 2;
@@ -573,12 +592,14 @@ export function Canvas() {
               const uu = Math.max(0, Math.min(1, u));
               return { x: pa.x + (pb.x - pa.x) * uu, y: pa.y + (pb.y - pa.y) * uu };
             };
+            // DC: 컨베이어처럼 한 방향으로 계속 흘러가며 끝에서 다시 처음으로(wrap)
+            const drift = wrap01(inst * animSpeed * clock * 0.5);
 
             return (
               <g key={`iw_${w.id}`} opacity={opacity}>
                 {Array.from({ length: n }, (_, k) => {
                   const base = (k + 0.5) / n; // 배선 위 균등 배치
-                  const p = at(base + gain * slosh);
+                  const p = at(isDc ? wrap01(base + drift) : base + gain * slosh);
                   return (
                     <circle
                       key={k}
@@ -624,7 +645,7 @@ export function Canvas() {
                 onPointerDown={(e) => onCompPointerDown(e, c)}
               />
               <CircuitSymbol kind={c.kind} />
-              {c.kind !== 'ground' && (
+              {c.kind !== 'ground' && c.kind !== 'junction' && (
                 <>
                   <text
                     className="comp-label"
@@ -653,7 +674,7 @@ export function Canvas() {
               {/* 단자 */}
               {Array.from({ length: terminalCount(c.kind) }).map((_, i) => {
                 const locals =
-                  c.kind === 'ground'
+                  c.kind === 'ground' || c.kind === 'junction'
                     ? [{ x: 0, y: 0 }]
                     : [
                         { x: -40, y: 0 },
@@ -681,18 +702,20 @@ export function Canvas() {
           );
         })}
 
-        {/* 전류 흐름 애니메이션 (AC = 전하가 앞뒤로 진동) */}
+        {/* 전류 흐름 애니메이션 (AC = 전하가 앞뒤로 진동, DC = 한 방향으로 꾸준히 흐름) */}
         {result?.ok &&
           circuit.components.map((c) => {
-            if (c.kind === 'ground') return null;
+            if (c.kind === 'ground' || c.kind === 'junction') return null;
             const I = result.branchCurrents.get(c.id);
             if (!I || I.mag < iMax * 0.02) return null;
             const t0 = worldTerminal(c, 0);
             const t1 = worldTerminal(c, 1);
             const center = { x: c.x, y: c.y };
+            const isDc = result.frequencyHz === 0;
+            // DC는 위상이 흔들리지 않으니(0° 또는 180°) 순시전류가 곧 방향 부호로 고정된다.
             const arg = 2 * Math.PI * animSpeed * clock + I.phase;
-            const inst = Math.cos(arg); // 순시 전류 (자기 peak 대비)
-            const slosh = Math.sin(arg); // ∫cos — 전하 변위
+            const inst = isDc ? Math.sign(Math.cos(I.phase)) || 1 : Math.cos(arg);
+            const slosh = Math.sin(arg); // AC: ∫cos — 전하 변위(제자리 진동)
             const rel = I.mag / iMax;
             const gain = 0.32 * rel;
             const color = flowColor(center.x, center.y, t1.x - t0.x, t1.y - t0.y, inst);
@@ -714,10 +737,14 @@ export function Canvas() {
               };
             };
 
+            // DC: 컨베이어처럼 한 방향으로 계속 흘러가며 끝에서 다시 처음으로(wrap)
+            const drift = wrap01(inst * animSpeed * clock * 0.5);
+
             return (
               <g key={`i_${c.id}`} opacity={opacity}>
                 {[0.2, 0.4, 0.6, 0.8].map((base, k) => {
-                  const p = pointAt(base + gain * slosh);
+                  const u = isDc ? wrap01(base + drift) : base + gain * slosh;
+                  const p = pointAt(u);
                   return (
                     <circle
                       key={k}

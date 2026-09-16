@@ -11,7 +11,8 @@ export function ResultsPanel() {
       <>
         <h3>해석 결과</h3>
         <p className="hint">
-          AC 전원과 접지를 포함한 닫힌 회로를 만들면 자동으로 계산됩니다.
+          AC 전원(또는 DC 전원)과 접지를 포함한 닫힌 회로를 만들면 자동으로
+          계산됩니다.
         </p>
       </>
     );
@@ -58,7 +59,9 @@ export function ResultsPanel() {
   const netX = XLsum - XCsum;
 
   // 전원이 보는 임피던스 |Z|, 위상각 크기 (V/I)
-  const src = circuit.components.find((c) => c.kind === 'acsource');
+  const src = circuit.components.find(
+    (c) => c.kind === 'acsource' || c.kind === 'dcsource',
+  );
   let Zmag: number | null = null;
   let phiMag = 0;
   if (src) {
@@ -76,7 +79,10 @@ export function ResultsPanel() {
   const phi = netX > 0 ? phiMag : netX < 0 ? -phiMag : 0;
 
   let verdict: string;
-  if (nL === 0 && nC === 0) {
+  if (f === 0) {
+    verdict =
+      'DC 정상상태 — 인덕터는 거의 단락(0Ω), 커패시터는 완전 개방(∞Ω)으로 동작해 결국 저항만 전류를 결정합니다.';
+  } else if (nL === 0 && nC === 0) {
     verdict = '순저항 회로 — 전압과 전류가 같은 위상(φ≈0°)입니다. 리액턴스가 없어요.';
   } else if (phiMag < 5) {
     verdict =
@@ -129,7 +135,7 @@ export function ResultsPanel() {
         </thead>
         <tbody>
           {circuit.components
-            .filter((c) => c.kind !== 'ground')
+            .filter((c) => c.kind !== 'ground' && c.kind !== 'junction')
             .map((c) => {
               const I = result.branchCurrents.get(c.id) ?? Complex.ZERO;
               // 단자 전압차로 |Z| 추정

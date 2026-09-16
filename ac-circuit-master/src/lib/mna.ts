@@ -37,12 +37,18 @@ export interface MnaOptions {
  */
 export function solveAC(circuit: Circuit, opts: MnaOptions = {}): SolveResult {
   const net = buildNetlist(circuit);
-  const sources = circuit.components.filter((c) => c.kind === 'acsource');
+  const acSources = circuit.components.filter((c) => c.kind === 'acsource');
+  const dcSources = circuit.components.filter((c) => c.kind === 'dcsource');
+  // DC 전원은 "주파수 0인 전원"과 수학적으로 같다(인덕터=거의 단락, 커패시터=완전 개방).
+  // AC 전원이 있으면 그 주파수를 쓰고(기존과 동일), DC 전원만 있으면 무조건 0Hz로 푼다.
+  const sources = [...acSources, ...dcSources];
 
   const freq =
-    opts.frequencyHz ??
-    sources.find((s) => s.frequencyHz && s.frequencyHz > 0)?.frequencyHz ??
-    1000;
+    acSources.length > 0
+      ? (opts.frequencyHz ??
+        acSources.find((s) => s.frequencyHz && s.frequencyHz > 0)?.frequencyHz ??
+        1000)
+      : 0;
   const omega = 2 * Math.PI * freq;
 
   const empty: SolveResult = {
@@ -56,8 +62,15 @@ export function solveAC(circuit: Circuit, opts: MnaOptions = {}): SolveResult {
   };
 
   if (net.error) return { ...empty, error: net.error };
+  if (acSources.length > 0 && dcSources.length > 0) {
+    return {
+      ...empty,
+      error:
+        'AC 전원과 DC 전원을 한 회로에 같이 쓸 수 없습니다(중첩의 원리는 이 앱에서 다루지 않아요). 한 종류만 남기고 지워주세요.',
+    };
+  }
   if (sources.length === 0) {
-    return { ...empty, error: 'AC 전원이 없습니다. AC 전원을 하나 배치하세요.' };
+    return { ...empty, error: '전원이 없습니다. AC 전원이나 DC 전원을 하나 배치하세요.' };
   }
   if (net.groundNode === null) {
     return { ...empty, error: '접지(GND)가 없습니다.' };
@@ -144,7 +157,7 @@ export function solveAC(circuit: Circuit, opts: MnaOptions = {}): SolveResult {
   const branchCurrents = new Map<string, Complex>();
   for (const c of circuit.components) {
     if (c.kind === 'ground') continue;
-    if (c.kind === 'acsource') {
+    if (c.kind === 'acsource' || c.kind === 'dcsource') {
       const k = sources.indexOf(c);
       // 내부 p->n 전류가 x[N+k]. 외부 회로 기준 "단자0 -> 단자1" 로 흐르는 전류는 그 반대.
       branchCurrents.set(c.id, x[N + k].neg());

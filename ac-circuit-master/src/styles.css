@@ -303,6 +303,13 @@ select {
 .comp.selected .comp-body {
   stroke: var(--accent);
 }
+.comp-junction {
+  fill: var(--text);
+  stroke: none;
+}
+.comp.selected .comp-junction {
+  fill: var(--accent);
+}
 .comp-label {
   fill: var(--text-dim);
   font-size: 11px;

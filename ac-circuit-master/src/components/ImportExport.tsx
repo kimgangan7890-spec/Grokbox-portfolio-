@@ -11,7 +11,15 @@ import type { Circuit } from '../types';
  * 모두 브라우저 안에서 동작 — 서버/백엔드 불필요.
  */
 
-const KINDS = new Set(['resistor', 'inductor', 'capacitor', 'acsource', 'ground']);
+const KINDS = new Set([
+  'resistor',
+  'inductor',
+  'capacitor',
+  'acsource',
+  'dcsource',
+  'junction',
+  'ground',
+]);
 
 /** 붙여넣은 JSON이 올바른 회로인지 검사 */
 function validateCircuit(

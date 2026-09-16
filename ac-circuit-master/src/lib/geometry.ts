@@ -10,7 +10,8 @@ export function snap(v: number): number {
 
 /** 회전 전, 소자 로컬 좌표계에서의 단자 위치 */
 export function localTerminals(kind: ComponentKind): Array<{ x: number; y: number }> {
-  if (kind === 'ground') {
+  if (kind === 'ground' || kind === 'junction') {
+    // 접지·접점은 1단자, 소자 중심이 곧 단자 위치
     return [{ x: 0, y: 0 }];
   }
   // 2단자 소자는 모두 수평 배치. 회전은 rotation 으로 처리.
@@ -51,7 +52,7 @@ export function parseTerminalId(tid: string): { componentId: string; index: numb
 }
 
 export function terminalCount(kind: ComponentKind): number {
-  return kind === 'ground' ? 1 : 2;
+  return kind === 'ground' || kind === 'junction' ? 1 : 2;
 }
 
 export const KIND_LABEL: Record<ComponentKind, string> = {
@@ -59,6 +60,8 @@ export const KIND_LABEL: Record<ComponentKind, string> = {
   inductor: '인덕터 L',
   capacitor: '커패시터 C',
   acsource: 'AC 전원 V',
+  dcsource: 'DC 전원 V',
+  junction: '접점',
   ground: '접지 GND',
 };
 
@@ -68,6 +71,8 @@ export const KIND_UNIT: Record<ComponentKind, string> = {
   inductor: 'H',
   capacitor: 'F',
   acsource: 'V',
+  dcsource: 'V',
+  junction: '',
   ground: '',
 };
 
@@ -82,6 +87,8 @@ export function defaultValue(kind: ComponentKind): number {
       return 100e-9; // 100 nF
     case 'acsource':
       return 5; // 5 V peak
+    case 'dcsource':
+      return 5; // 5 V
     default:
       return 0;
   }

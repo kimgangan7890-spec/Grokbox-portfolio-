@@ -36,10 +36,14 @@ export function Inspector() {
         </div>
       )}
 
-      {c.kind !== 'ground' && (
+      {c.kind !== 'ground' && c.kind !== 'junction' && (
         <div className="field">
           <label>
-            {isSource ? '진폭 (Vpeak)' : `값 (${KIND_UNIT[c.kind]})`}
+            {isSource
+              ? '진폭 (Vpeak)'
+              : c.kind === 'dcsource'
+                ? '전압 (V)'
+                : `값 (${KIND_UNIT[c.kind]})`}
           </label>
           <input
             defaultValue={formatEng(c.value)}

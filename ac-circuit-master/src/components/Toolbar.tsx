@@ -6,6 +6,10 @@ import { ImportExport } from './ImportExport';
 export function Toolbar() {
   const loadExample = useCircuitStore((s) => s.loadExample);
   const clearCircuit = useCircuitStore((s) => s.clearCircuit);
+  const undoStack = useCircuitStore((s) => s.undoStack);
+  const redoStack = useCircuitStore((s) => s.redoStack);
+  const undo = useCircuitStore((s) => s.undo);
+  const redo = useCircuitStore((s) => s.redo);
   const analysisFreqHz = useCircuitStore((s) => s.analysisFreqHz);
   const setAnalysisFreq = useCircuitStore((s) => s.setAnalysisFreq);
   const result = useCircuitStore((s) => s.result);
@@ -38,6 +42,15 @@ export function Toolbar() {
       </label>
       <button onClick={() => clearCircuit()}>새 회로</button>
       <ImportExport />
+
+      <div className="sep" />
+
+      <button onClick={undo} disabled={undoStack.length === 0} title="Ctrl+Z">
+        ↶ 되돌리기
+      </button>
+      <button onClick={redo} disabled={redoStack.length === 0} title="Ctrl+Shift+Z">
+        ↷ 다시하기
+      </button>
 
       <div className="sep" />
 

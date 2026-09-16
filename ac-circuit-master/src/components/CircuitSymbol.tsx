@@ -50,6 +50,22 @@ export function CircuitSymbol({ kind }: { kind: ComponentKind }) {
           </text>
         </>
       );
+    case 'dcsource':
+      // 배터리 기호: 긴 선(+) · 짧은 선(−). 파형이 없어서 AC(원+물결)와 한눈에 구분됨.
+      return (
+        <>
+          <line x1={-LEAD} y1={0} x2={-8} y2={0} className="comp-body" />
+          <line x1={-8} y1={-14} x2={-8} y2={14} className="comp-body" />
+          <line x1={4} y1={-7} x2={4} y2={7} className="comp-body" />
+          <line x1={4} y1={0} x2={LEAD} y2={0} className="comp-body" />
+          <text x={-18} y={-18} className="comp-value">
+            +
+          </text>
+        </>
+      );
+    case 'junction':
+      // 접점: 배선 여러 개가 만나는 점. 리드 없이 점 하나뿐.
+      return <circle cx={0} cy={0} r={4.5} className="comp-junction" />;
     case 'ground':
       return (
         <>
