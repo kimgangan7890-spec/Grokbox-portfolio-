@@ -7,7 +7,7 @@ import {
   type Chapter,
   type McQuestion,
 } from '../lib/chapters';
-import { gotoMath, gotoProblems, gotoTab } from '../lib/nav';
+import { clearPending, gotoBasics, gotoMath, gotoProblems, peekPending } from '../lib/nav';
 import { TOPIC_LABEL } from '../lib/problems';
 import { formatQty } from '../lib/units';
 import { loadNotes, saveNotes, upsertWrong, type WrongNote } from '../lib/wrongNotes';
@@ -113,9 +113,12 @@ function formatValue(x: number, unit: string, angle?: boolean): string {
 }
 
 export function ChapterPractice() {
-  const init = snapshot;
+  // 기초 개념 등에서 gotoChapter(id)로 들어오면 그 장을 새로 연다(직전 화면 상태는 버림)
+  const pendingCh = peekPending('chapters');
+  const jump = pendingCh && CHAPTERS.some((c) => c.id === pendingCh) ? pendingCh : null;
+  const init = jump ? null : snapshot;
   const [view, setView] = useState<'chapter' | 'notes'>(init?.view ?? 'chapter');
-  const [chId, setChId] = useState(init?.chId ?? loadLastChapter());
+  const [chId, setChId] = useState(jump ?? init?.chId ?? loadLastChapter());
   const ch = CHAPTERS.find((c) => c.id === chId) ?? CHAPTERS[0];
   const [mode, setMode] = useState<Mode>(init?.mode ?? 'mix');
   const [question, setQuestion] = useState<Question>(() => init?.question ?? nextQuestion(ch, 'mix'));
@@ -127,6 +130,10 @@ export function ChapterPractice() {
   const [noteId, setNoteId] = useState<string | null>(init?.noteId ?? null);
   const [scores, setScores] = useState<Record<string, Score>>(loadScores);
   const [notes, setNotes] = useState<WrongNote[]>(loadNotes);
+
+  useEffect(() => {
+    clearPending('chapters');
+  }, []);
 
   useEffect(() => {
     snapshot = { view, chId, mode, question, picked, input, verdict, revealed, scored, noteId };
@@ -261,8 +268,8 @@ export function ChapterPractice() {
 
             <div className="chap-links">
               <span className="hint">함께 보기</span>
-              <button type="button" className="ghost" onClick={() => gotoTab('basics')}>
-                📖 기초 개념 {ch.no}절
+              <button type="button" className="ghost" onClick={() => gotoBasics(ch.label ?? String(ch.no))}>
+                📖 기초 개념 {ch.label ?? ch.no}절
               </button>
               {ch.math?.map((m) => (
                 <button key={m.sub} type="button" className="ghost" onClick={() => gotoMath(m.sub)}>

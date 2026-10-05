@@ -411,6 +411,20 @@ export const GLOSSARY: GlossaryEntry[] = [
     demo: { view: 'math', sub: 'rms', label: '수학 기초 “최대값 & 실효값”에서 체험' },
   },
   {
+    term: '어드미턴스',
+    aliases: ['admittance', 'Y', '컨덕턴스', '서셉턴스', 'G', 'B', '지멘스', 'S'],
+    definition: '임피던스의 역수 Y = 1/Z = G + jB. "전류가 얼마나 잘 흐르나". G 는 컨덕턴스, B 는 서셉턴스, 단위는 S(지멘스).',
+    usage:
+      '병렬 회로에서 쓰면 편하다 — 병렬 소자의 어드미턴스는 그냥 더하면 된다: Y = 1/R + j(1/X_C − 1/X_L). 역수라 j 부호가 임피던스와 반대(인덕터 −j, 커패시터 +j).',
+    example: 'R = 4 Ω ‖ X_L = 4 Ω → Y = 0.25 − j0.25 S, |Y| ≈ 0.354 S, |Z| = 1/|Y| ≈ 2.83 Ω',
+    links: [
+      { term: '임피던스', why: '서로 역수 관계. 직렬은 임피던스를, 병렬은 어드미턴스를 더하는 게 쉽다.' },
+      { term: '역률', why: '병렬 회로의 역률은 cosθ = G/Y — 직렬의 R/|Z| 와 같은 꼴을 어드미턴스로 쓴 것.' },
+      { term: '공진', why: '병렬 공진은 서셉턴스 B = 0 일 때. 이때 어드미턴스가 최소라 임피던스는 최대가 된다.' },
+    ],
+    demo: { view: 'chapters', sub: 'parallel', label: '목차별 문제 6-2 병렬 회로에서 풀어보기' },
+  },
+  {
     term: '파고율',
     aliases: ['crest factor', '파고률'],
     definition: '최대값 ÷ 실효값. 파형이 평소 크기(실효값)에 비해 얼마나 뾰족하게 솟는지를 나타낸다.',

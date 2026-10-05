@@ -1775,6 +1775,42 @@ table.calc-results td:first-child {
 .lesson-body .ghost {
   margin-top: 10px;
 }
+.lesson > summary .lesson-no {
+  min-width: 30px;
+  font-family: ui-monospace, monospace;
+  color: var(--accent);
+}
+.lesson-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.lesson-links .ghost {
+  margin-top: 0;
+}
+.lesson-table {
+  width: 100%;
+  margin: 8px 0;
+  font-size: 12.5px;
+}
+.lesson-table td,
+.lesson-table th {
+  overflow-wrap: anywhere;
+}
+.lesson-memo {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.lesson-trap {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent-2);
+  background: var(--bg-panel-2);
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
 
 /* ==================================================================
    가져오기/내보내기 모달 (ImportExport)

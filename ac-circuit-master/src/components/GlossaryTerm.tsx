@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { findTerm, linksFor } from '../lib/glossary';
-import { gotoMath, gotoTab } from '../lib/nav';
+import { gotoChapter, gotoMath, gotoTab } from '../lib/nav';
 
 /**
  * 클릭형 용어 설명 (PRD 3.7) + 개념 상호 연결 탐색.
@@ -118,6 +118,7 @@ export function GlossaryTerm({
   }
   function goDemo(demo: { view: string; sub?: string }) {
     if (demo.view === 'math' && demo.sub) gotoMath(demo.sub);
+    else if (demo.view === 'chapters' && demo.sub) gotoChapter(demo.sub);
     else gotoTab(demo.view);
     setOpen(false);
   }

@@ -30,3 +30,15 @@ export function gotoProblems(topic: string): void {
   pending.set('problems', topic);
   gotoTab('problems');
 }
+
+/** "기초 개념" 탭을 특정 절(목차 번호, 예: '6-2')을 펼친 채로 열기 */
+export function gotoBasics(section: string): void {
+  pending.set('basics', section);
+  gotoTab('basics');
+}
+
+/** "목차별 문제" 탭을 특정 장(chapter id)으로 열기 */
+export function gotoChapter(chapterId: string): void {
+  pending.set('chapters', chapterId);
+  gotoTab('chapters');
+}
