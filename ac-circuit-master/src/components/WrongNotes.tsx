@@ -60,7 +60,7 @@ export function WrongNotes({ notes, onChange }: { notes: WrongNote[]; onChange: 
           <option value="all">전체 장</option>
           {CHAPTERS.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.no}. {c.title.split(' — ')[0]} ({notes.filter((n) => n.chapterId === c.id).length})
+              {c.label ?? c.no}. {c.title.split(' — ')[0]} ({notes.filter((n) => n.chapterId === c.id).length})
             </option>
           ))}
         </select>

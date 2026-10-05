@@ -84,7 +84,7 @@ export function upsertWrong(
 
 export function chapterLabel(id: string): string {
   const c = CHAPTERS.find((x) => x.id === id);
-  return c ? `${c.no}장 ${c.title.split(' — ')[0]}` : id;
+  return c ? `${c.label ?? c.no}장 ${c.title.split(' — ')[0]}` : id;
 }
 
 export function noteQuestionText(n: WrongNote): string {
@@ -110,7 +110,7 @@ export function notesToMarkdown(notes: WrongNote[]): string {
   for (const c of CHAPTERS) {
     const list = notes.filter((n) => n.chapterId === c.id);
     if (list.length === 0) continue;
-    L.push(`## ${c.no}. ${c.title}`, '');
+    L.push(`## ${c.label ?? c.no}. ${c.title}`, '');
     for (const n of list) {
       L.push(`### ${n.resolved ? '✅' : '❌'} ${noteQuestionText(n)}`);
       if (n.kind === 'calc' && n.calc?.figure) L.push(`- (그림 있는 문제 — 앱에서 다시 보기)`);

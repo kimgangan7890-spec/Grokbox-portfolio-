@@ -223,7 +223,7 @@ export function ChapterPractice() {
               className={`chap-item${view === 'chapter' && c.id === ch.id ? ' active' : ''}`}
               onClick={() => selectChapter(c.id)}
             >
-              <span className="chap-no">{c.no}</span>
+              <span className="chap-no">{c.label ?? c.no}</span>
               <span className="chap-name">{c.title.split(' — ')[0]}</span>
               {s && s.total > 0 && (
                 <span className="chap-score">
@@ -255,7 +255,7 @@ export function ChapterPractice() {
         ) : (
           <>
             <h2 className="chap-title">
-              {ch.no}. {ch.title}
+              {ch.label ?? ch.no}. {ch.title}
             </h2>
             <p className="math-intro">{ch.summary}</p>
 

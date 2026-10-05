@@ -14,6 +14,14 @@ export interface WaveTrace {
   shape?: 'sin' | 'abs' | 'dc';
 }
 
+/** 한 주기 안의 한 구간: ramp = 0 에서 amp 까지 직선(톱니), flat = amp 로 일정, zero = 0 */
+export interface PwSeg {
+  from: number;
+  to: number;
+  shape: 'ramp' | 'flat' | 'zero';
+  amp: number;
+}
+
 export interface PhasorVec {
   mag: number;
   deg: number;
@@ -44,6 +52,19 @@ export type Figure =
       yStep: number;
       yUnit: string;
       traces: WaveTrace[];
+      caption?: string;
+    }
+  | {
+      /** 구간별로 이어 붙인 파형(구형 펄스·톱니 조각 등). 한 주기를 xMax 까지 반복해 그린다 */
+      type: 'pwave';
+      period: number;
+      xMax: number;
+      xStep: number;
+      xUnit: string;
+      yMax: number;
+      yStep: number;
+      yUnit: string;
+      segs: PwSeg[];
       caption?: string;
     }
   | {

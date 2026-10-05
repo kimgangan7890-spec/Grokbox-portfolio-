@@ -15,6 +15,9 @@ export function ProblemFigure({ figure }: { figure: Figure }) {
     case 'wave':
       body = <WaveFigure f={figure} />;
       break;
+    case 'pwave':
+      body = <PwaveFigure f={figure} />;
+      break;
     case 'phasor':
       body = <PhasorFigure f={figure} />;
       break;
@@ -156,6 +159,63 @@ function WaveFigure({ f }: { f: WaveF }) {
       {f.traces.map((t, i) => (
         <path key={i} d={path(t.amp, t.phaseDeg, t.shape)} className={`wave ${t.tone === 'v' ? 'vwave' : 'iwave'}`} />
       ))}
+    </svg>
+  );
+}
+
+// ─────────────────────────── 구간별 파형 (펄스·톱니 조각)
+type PwaveF = Extract<Figure, { type: 'pwave' }>;
+
+function PwaveFigure({ f }: { f: PwaveF }) {
+  const W = 380;
+  const H = 200;
+  const L = 40;
+  const R = 10;
+  const T = 14;
+  const B = 26;
+  const pw = W - L - R;
+  const ph = H - T - B;
+  const X = (x: number) => L + (x / f.xMax) * pw;
+  const Y = (y: number) => T + ph - (y / f.yMax) * ph;
+  const xs: number[] = [];
+  for (let x = 0; x <= f.xMax + 1e-9; x += f.xStep) xs.push(x);
+  const ys: number[] = [];
+  for (let y = 0; y <= f.yMax + 1e-9; y += f.yStep) ys.push(y);
+  const pts: [number, number][] = [];
+  for (let base = 0; base < f.xMax - 1e-9; base += f.period) {
+    for (const s of f.segs) {
+      const a = base + s.from;
+      const b = Math.min(base + s.to, f.xMax);
+      if (a >= f.xMax) break;
+      const y0 = s.shape === 'flat' ? s.amp : 0;
+      const y1 = s.shape === 'zero' ? 0 : s.amp;
+      const yEnd = s.shape === 'ramp' ? y0 + ((y1 - y0) * (b - a)) / (s.to - s.from) : y1;
+      pts.push([X(a), Y(y0)], [X(b), Y(yEnd)]);
+    }
+  }
+  const d = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="math-svg">
+      {xs.map((x) => (
+        <line key={`gx${x}`} x1={X(x)} y1={T} x2={X(x)} y2={T + ph} className="pfig-grid" />
+      ))}
+      {ys.map((y) => (
+        <line key={`gy${y}`} x1={L} y1={Y(y)} x2={L + pw} y2={Y(y)} className={`pfig-grid${y === 0 ? ' zero' : ''}`} />
+      ))}
+      {xs.map((x) => (
+        <text key={`lx${x}`} x={X(x)} y={H - 8} textAnchor="middle" className="svg-label">
+          {Number(x.toFixed(2))}
+        </text>
+      ))}
+      {ys.map((y) => (
+        <text key={`ly${y}`} x={L - 5} y={Y(y) + 4} textAnchor="end" className="svg-label">
+          {Number(y.toFixed(2))}
+        </text>
+      ))}
+      <text x={W - R - 2} y={T - 2} textAnchor="end" className="svg-label pfig-axisname">
+        가로축: 시간 [{f.xUnit}] · 세로축 [{f.yUnit}]
+      </text>
+      <path d={d} className="wave vwave" />
     </svg>
   );
 }

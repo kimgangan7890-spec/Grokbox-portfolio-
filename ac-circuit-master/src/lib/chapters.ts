@@ -5,6 +5,7 @@
  * reverse: true 인 객관식은 "결과 → 원인" 문항이라 역해석 연습 탭에도 나온다.
  */
 import { ladder } from './circuits';
+import { Complex } from './complex';
 import { bodeMagDb, circuitFigure, degWave, type Figure } from './figures';
 import { approxEqual } from './formulas';
 import type { Topic } from './problems';
@@ -43,6 +44,8 @@ export interface CalcGenerator {
 export interface Chapter {
   id: string;
   no: number;
+  /** 목차에 보일 번호 (같은 절을 나눌 때 '3-1' 처럼). 없으면 no */
+  label?: string;
   title: string;
   summary: string;
   mc: McQuestion[];
@@ -447,48 +450,30 @@ const CH2: Chapter = {
 };
 
 // ─────────────────────────────────────────────────────────────
-// 3. 사인파 읽기
+// 3. 사인파 읽기 — 교재 2장(정현파 교류)이 커서 3-1 · 3-2 · 3-3 으로 나눈다
 // ─────────────────────────────────────────────────────────────
 const RAD_FRACTIONS = [30, 45, 60, 90, 120, 135, 150, 180, 270] as const;
 
+/** 위상 각도를 식에 쓰는 라디안 분수로: −30 → "− π/6", 0 → "" */
+function radTerm(deg: number): string {
+  if (deg === 0) return '';
+  return ` ${deg < 0 ? '−' : '+'} ${piFraction(Math.abs(deg))}`;
+}
+
+// ── 3-1
 const CH3: Chapter = {
   id: 'sine',
   no: 3,
-  title: '사인파 읽기 — 각도·주기·실효값·위상·극형식',
+  label: '3-1',
+  title: '사인파 읽기 — 각도·주기·위상',
   summary:
-    'v(t) = Vm·sin(ωt + θ) 하나에 최대값 Vm, 각속도 ω = 2πf, 위상 θ 가 다 들어 있어요. 같은 사인파를 V∠θ(극형식), a + jb 로도 적어요.',
+    'v(t) = Vm·sin(ωt + θ) 에서 ω = 2πf, T = 1/f, θ 는 출발 각도. 위상은 주파수가 같은 파형끼리만 비교하고, cos 은 sin 보다 90° 앞서요.',
   math: [
     { sub: 'radian', label: '호도법' },
     { sub: 'period', label: '주기·각속도' },
-    { sub: 'rms', label: '최대값·실효값' },
     { sub: 'leadlag', label: '앞섬·뒤짐' },
-    { sub: 'forms', label: '표시법' },
-    { sub: 'polarops', label: '극형식 계산' },
   ],
   mc: [
-    {
-      id: 'inst-rms',
-      given: 'v(t) = 100√2 · sin(ωt + 30°) [V] 의 실효값은?',
-      options: [
-        { text: '100 V', correct: true },
-        { text: '141.4 V', correct: false },
-        { text: '70.7 V', correct: false },
-        { text: '200 V', correct: false },
-      ],
-      explain: 'sin 앞의 숫자 100√2 ≈ 141.4 V 는 최대값이에요. 실효값 = 최대값 / √2 = 100 V.',
-      concept: '관련 개념: Vm = √2 · V',
-    },
-    {
-      id: 'outlet-220',
-      given: '가정용 콘센트의 "220 V" 는 무엇을 말할까?',
-      options: [
-        { text: '실효값 (실제로는 약 ±311 V 를 오간다)', correct: true },
-        { text: '최대값', correct: false },
-        { text: '평균값', correct: false },
-        { text: '피크-피크 값', correct: false },
-      ],
-      explain: '전기 제품의 전압은 실효값으로 표기해요. 최대값은 220 × √2 ≈ 311 V.',
-    },
     {
       id: 'lead-compare',
       given: 'v₁ = Vm·sin(ωt + 30°), v₂ = Vm·sin(ωt − 20°) 일 때 맞는 것은?',
@@ -499,17 +484,6 @@ const CH3: Chapter = {
         { text: '둘은 같은 위상이다', correct: false },
       ],
       explain: '위상차 = 30° − (−20°) = 50°. 괄호 안 각도가 더 큰 v₁ 이 먼저 출발하므로 v₁ 이 50° 앞섭니다.',
-    },
-    {
-      id: 'polar-add',
-      given: '극형식(V∠θ) 그대로는 바로 계산할 수 없어서 직각좌표형(a + jb)으로 바꿔야 하는 연산은?',
-      options: [
-        { text: '덧셈·뺄셈', correct: true },
-        { text: '곱셈', correct: false },
-        { text: '나눗셈', correct: false },
-      ],
-      explain:
-        '곱셈·나눗셈은 극형식에서 크기는 곱하고/나누고, 각도는 더하고/빼면 끝. 덧셈·뺄셈은 화살표를 이어 붙이는 거라 실수부끼리·허수부끼리 더해야 해요.',
     },
     {
       id: 'half-pi',
@@ -544,27 +518,6 @@ const CH3: Chapter = {
       explain: 'ω 는 1초에 도는 각도를 라디안으로 잰 값이라 rad/s. 주파수 f 의 단위가 Hz 예요.',
     },
     {
-      id: 'avg-zero',
-      given: '사인파를 한 주기 전체로 평균하면 0 이 된다. 이유는?',
-      options: [
-        { text: '위쪽(+) 넓이와 아래쪽(−) 넓이가 똑같아서 서로 상쇄된다', correct: true },
-        { text: '사인파는 대부분의 시간 동안 0 이라서', correct: false },
-        { text: '측정 장비가 평균을 못 재서', correct: false },
-      ],
-      explain: '그래서 교류의 "크기"는 평균 대신 실효값(같은 열을 내는 직류값)이나 반주기 평균으로 말해요.',
-    },
-    {
-      id: 'quadrant',
-      given: '복소수 −3 + j4 를 극형식으로 바꿀 때 각도는 어느 범위일까?',
-      options: [
-        { text: '90° ~ 180° (2사분면)', correct: true },
-        { text: '0° ~ 90° (1사분면)', correct: false },
-        { text: '−90° ~ 0° (4사분면)', correct: false },
-      ],
-      explain:
-        '실수부 −3(왼쪽), 허수부 +4(위쪽) → 2사분면. 계산기로 arctan(4/−3) 하면 −53.1° 가 나오는데, 실수부가 음수라 180° 를 더해 126.9° 가 맞아요.',
-    },
-    {
       id: 'g-lead-mc',
       given: '그래프는 같은 회로의 전압(빨강)과 전류(파랑)다. 맞는 설명은?',
       options: [
@@ -584,25 +537,70 @@ const CH3: Chapter = {
       ),
     },
     {
-      id: 'g-amp-mc',
-      given: '그래프 전압의 최대값과 실효값으로 맞는 것은?',
+      id: 'cos-vs-sin',
+      given: 'i₁ = Im·sin ωt, i₂ = Im·cos ωt 일 때 두 전류의 관계는? (그래프: 빨강 i₁, 파랑 i₂)',
       options: [
-        { text: '최대값 100 V, 실효값 약 70.7 V', correct: true },
-        { text: '최대값 200 V, 실효값 100 V', correct: false },
-        { text: '최대값 70.7 V, 실효값 100 V', correct: false },
+        { text: 'i₂ 가 i₁ 보다 90° 앞선다 — cos ωt = sin(ωt + 90°)', correct: true },
+        { text: 'i₂ 가 i₁ 보다 90° 뒤진다', correct: false },
+        { text: '같은 위상이다 (모양이 같으니까)', correct: false },
+        { text: '180° 반대다', correct: false },
       ],
-      explain: '꼭대기 높이가 100 V 이니 최대값 100 V. 실효값 = 100 / √2 ≈ 70.7 V. 위아래 폭(200 V)은 피크-피크 값이에요.',
-      figure: {
-        type: 'wave',
-        xUnit: 'ms',
-        periodX: 20,
-        xMax: 40,
-        xStep: 5,
-        yMax: 150,
-        yStep: 50,
-        yUnit: 'V',
-        traces: [{ amp: 100, phaseDeg: 0, label: 'v', tone: 'v' }],
-      },
+      explain:
+        'cos 은 sin 을 90° 왼쪽으로 민 모양이라 cos ωt = sin(ωt + 90°). 그래서 cos 쪽이 90° 앞서요. 한쪽이 cos 으로 주어지면 sin 으로 바꾼 뒤 각도를 비교하세요.',
+      figure: degWave(
+        [
+          { amp: 100, phaseDeg: 0, label: 'i₁', tone: 'v' },
+          { amp: 70, phaseDeg: 90, label: 'i₂', tone: 'i' },
+        ],
+        100,
+        50,
+      ),
+    },
+    {
+      id: 'diff-freq',
+      given: 'v₁ = 100·sin(314t + 30°), v₂ = 100·sin(942t + 30°) 의 위상 관계로 맞는 것은?',
+      options: [
+        { text: '주파수가 달라서(50 Hz, 150 Hz) 위상을 비교하는 것 자체가 의미가 없다', correct: true },
+        { text: '괄호 안 각도가 같으니 같은 위상이다', correct: false },
+        { text: 'v₂ 가 3배 빠르니 v₂ 가 앞선다', correct: false },
+      ],
+      explain:
+        '위상(앞섬·뒤짐)은 "같은 박자로 도는 두 파형의 출발 시점 차이"예요. 주파수가 다르면 간격이 계속 변해서 위상차를 하나로 정할 수 없어요. 위상 비교는 주파수가 같을 때만 의미가 있어요.',
+    },
+    {
+      id: 'two-wave-read',
+      given: 'v₁ = 50·sin(314t + π/3) [V], v₂ = 50√2·sin(314t + π/6) [V] 에 대해 옳은 것은?',
+      options: [
+        { text: '두 전압 모두 주기가 1/50 초다', correct: true },
+        { text: '두 전압의 주파수는 314 Hz 다', correct: false },
+        { text: '두 전압은 같은 위상이다', correct: false },
+        { text: '실효값은 v₁ = 50 V, v₂ = 50√2 V 다', correct: false },
+      ],
+      explain:
+        'ω = 314 rad/s 는 각속도이고 f = 314/2π ≈ 50 Hz, T = 1/50 s. 위상은 π/3 = 60°, π/6 = 30° 라 v₁ 이 30° 앞서요. sin 앞 숫자는 최대값이라 실효값은 v₁ = 50/√2 ≈ 35.4 V, v₂ = 50 V.',
+    },
+    {
+      id: 'half-rising',
+      given: 'Vm·sin θ 의 값이 Vm/2 이고 그 순간 값이 커지는 중이다. θ 는? (0° ~ 360°)',
+      options: [
+        { text: '30°', correct: true },
+        { text: '150°', correct: false },
+        { text: '60°', correct: false },
+        { text: '210°', correct: false },
+      ],
+      explain:
+        'sin θ = 1/2 인 각은 30° 와 150° 두 개예요. 30° 에서는 파형이 올라가는 중, 150° 에서는 내려가는 중이에요. "커지는 중" 이라는 조건으로 30° 를 골라요.',
+    },
+    {
+      id: 'rad-deg-trap',
+      given: 'v = 10·sin(377t + 30°) 에 t = 2 ms 를 넣어 계산할 때 가장 중요한 주의점은?',
+      options: [
+        { text: '377t 는 라디안, 30° 는 도라서 단위를 하나로 맞춘 뒤 더해야 한다', correct: true },
+        { text: '377 을 60 으로 바꿔 넣어야 한다', correct: false },
+        { text: 't 를 초 대신 ms 그대로 넣어야 한다', correct: false },
+      ],
+      explain:
+        '377 × 0.002 = 0.754 는 라디안이에요. 도로 바꾸면 0.754 × 180/π ≈ 43.2° 이고, 여기에 30° 를 더해 73.2° → v = 10·sin 73.2° ≈ 9.57 V. 단위를 안 맞추고 0.754 + 30 을 하면 완전히 틀려요.',
     },
   ],
   calc: [
@@ -647,6 +645,23 @@ const CH3: Chapter = {
       },
     },
     {
+      id: 'omega2f',
+      make: () => {
+        const w = pick([314, 377, 628, 2513, 6283]);
+        const f = w / TWO_PI;
+        return {
+          prompt: `i(t) = 20√2·sin(${w}t − π/6) [A] 의 주파수 f 는?`,
+          unit: 'Hz',
+          answer: f,
+          steps: [
+            `t 앞의 숫자 ${w} 가 각속도 ω [rad/s] (주파수가 아님!)`,
+            `f = ω / 2π = ${w} / 2π ≈ ${n(f, 4)} Hz`,
+            '외워 두면 편한 값: ω ≈ 314 → 50 Hz, ω ≈ 377 → 60 Hz',
+          ],
+        };
+      },
+    },
+    {
       id: 'period',
       make: () => {
         const f = pick([50, 60, 100, 200, 1000]);
@@ -657,61 +672,6 @@ const CH3: Chapter = {
           answer: T,
           inputHint: '예: 0.0167 또는 16.7m',
           steps: ['T = 1 / f', `T = 1 / ${f} = ${e(T, 's')}`],
-        };
-      },
-    },
-    {
-      id: 'rms2peak',
-      make: () => {
-        const V = pick([100, 110, 220, 380]);
-        return {
-          prompt: `실효값 ${V} V 인 사인파 교류의 최대값 Vm 은?`,
-          unit: 'V',
-          answer: V * Math.SQRT2,
-          steps: ['Vm = √2 · V', `Vm = √2 × ${V} ≈ ${n(V * Math.SQRT2, 4)} V`],
-        };
-      },
-    },
-    {
-      id: 'peak2rms',
-      make: () => {
-        const Vm = pick([100, 141.4, 200, 311]);
-        return {
-          prompt: `최대값 ${Vm} V 인 사인파 교류의 실효값 V 는?`,
-          unit: 'V',
-          answer: Vm / Math.SQRT2,
-          steps: ['V = Vm / √2 ≈ 0.707 · Vm', `V = ${Vm} / √2 ≈ ${n(Vm / Math.SQRT2, 4)} V`],
-        };
-      },
-    },
-    {
-      id: 'avg-value',
-      make: () => {
-        const Vm = pick([100, 157, 200, 314]);
-        const avg = (2 * Vm) / Math.PI;
-        return {
-          prompt: `최대값 ${Vm} V 인 사인파의 평균값(반주기 평균) Vav 는?`,
-          unit: 'V',
-          answer: avg,
-          steps: ['한 주기 평균은 0 이라, 위쪽 반주기만 평균: Vav = 2·Vm / π ≈ 0.637 · Vm', `2 × ${Vm} / π ≈ ${n(avg, 4)} V`],
-        };
-      },
-    },
-    {
-      id: 'inst2rms',
-      make: () => {
-        const V = pick([50, 100, 220]);
-        const Vm = V * Math.SQRT2;
-        const th = pick([0, 30, 45, 60, -30]);
-        return {
-          prompt: `v(t) = ${n(Vm, 4)} · sin(${signedDegTerm(th)}) [V] 를 극형식 V∠θ 로 쓸 때 크기 V(실효값)는?`,
-          unit: 'V',
-          answer: V,
-          steps: [
-            `sin 앞 숫자 ${n(Vm, 4)} V 는 최대값 Vm`,
-            `극형식의 크기는 실효값: V = Vm / √2 = ${n(Vm, 4)} / √2 ≈ ${V} V`,
-            `→ ${V} ∠ ${th}°`,
-          ],
         };
       },
     },
@@ -738,83 +698,87 @@ const CH3: Chapter = {
       },
     },
     {
-      id: 'polar-muldiv',
+      id: 'cos-sin-diff',
       make: () => {
-        const op = pick(['mul', 'div'] as const);
-        const ask = pick(['mag', 'ang'] as const);
-        const bm = pick([2, 4, 5]);
-        const am = op === 'div' ? bm * pick([2, 3, 4, 5]) : pick([2, 3, 4, 5, 10]);
-        const aa = pick([0, 30, 45, 60, 90, -30]);
-        const ba = pick([0, 30, 45, 60, -45, -60]);
-        const sym = op === 'mul' ? '×' : '÷';
-        const mag = op === 'mul' ? am * bm : am / bm;
-        const raw = op === 'mul' ? aa + ba : aa - ba;
-        const ang = normDeg(raw);
+        const a = pick([0, 30, -30, 60]);
+        const b = pick([0, 30, -30, -60]);
+        const d = normDeg(b + 90 - a);
         return {
-          prompt: `A = ${am} ∠ ${aa}°, B = ${bm} ∠ ${ba}° 일 때 A ${sym} B 의 ${ask === 'mag' ? '크기' : '각도(°)'}는?`,
-          unit: ask === 'mag' ? '' : '°',
-          answer: ask === 'mag' ? mag : ang,
-          check: ask === 'ang' ? 'angle' : undefined,
+          prompt: `i₁ = Im·sin(${signedDegTerm(a)}), i₂ = Im·cos(${signedDegTerm(b)}). i₂ 는 i₁ 보다 몇 도 앞서는가? (뒤지면 음수, −180° ~ 180°)`,
+          unit: '°',
+          answer: d,
+          check: 'angle',
           steps: [
-            op === 'mul'
-              ? `곱셈: 크기는 곱한다 ${am} × ${bm} = ${n(mag)}, 각도는 더한다 ${aa}° + (${ba}°) = ${raw}°`
-              : `나눗셈: 크기는 나눈다 ${am} ÷ ${bm} = ${n(mag)}, 각도는 뺀다 ${aa}° − (${ba}°) = ${raw}°`,
-            `→ A ${sym} B = ${n(mag)} ∠ ${ang}°`,
+            'cos 을 sin 으로 바꾼다: cos x = sin(x + 90°)',
+            `i₂ = Im·sin(${signedDegTerm(b + 90)})`,
+            `위상차 = (${b + 90}°) − (${a}°) = ${b + 90 - a}°${normDeg(b + 90 - a) !== b + 90 - a ? ` → ${d}°` : ''}`,
           ],
         };
       },
     },
     {
-      id: 'polar-addmag',
+      id: 'phase2time',
       make: () => {
-        const [a, b, c] = pick(TRIPLES);
+        const f = pick([50, 60, 100, 1000]);
+        const dth = pick([30, 45, 60, 90, 120, 180]);
+        const dt = dth / (360 * f);
+        const den = (360 * f) / dth;
         return {
-          prompt: `A = ${a} ∠ 0°, B = ${b} ∠ 90° 일 때 A + B 의 크기는?`,
-          unit: '',
-          answer: c,
+          prompt: `주파수 ${e(f, 'Hz')} 인 두 사인파의 위상차가 ${dth}° 다. 이 위상차를 시간으로 나타내면?`,
+          unit: 's',
+          answer: dt,
+          inputHint: '예: 4.17m (m = 1/1000)',
           steps: [
-            `직각좌표형으로: A = ${a} + j0, B = 0 + j${b}`,
-            `A + B = ${a} + j${b}`,
-            `크기 = √(${a}² + ${b}²) = ${c}  (크기끼리 ${a} + ${b} = ${a + b} 로 더하면 틀려요)`,
+            `한 주기 T = 1/f = 1/${f} s 가 360° 에 해당`,
+            `${dth}° 는 한 주기의 ${dth}/360 = 1/${n(360 / dth)}`,
+            `Δt = T × ${dth}/360 = ${Number.isInteger(den) ? `1/${den} s ≈ ` : ''}${e(dt, 's')}`,
           ],
         };
       },
     },
     {
-      id: 'rect2mag',
+      id: 'write-phase',
       make: () => {
-        const [a, b0, c] = pick(TRIPLES);
-        const b = pick([1, -1]) * b0;
+        const base = pick([-30, -45, 30, 60, 0]);
+        const dd = pick([30, 45, 60, 90]);
+        const lead = pick([true, false]);
+        const th = normDeg(base + (lead ? dd : -dd));
         return {
-          prompt: `복소수 ${a} ${b < 0 ? '−' : '+'} j${Math.abs(b)} 의 크기(극형식의 V)는?`,
-          unit: '',
-          answer: c,
-          steps: ['크기 = √(a² + b²)', `√(${a}² + ${Math.abs(b)}²) = √${a * a + b * b} = ${c}`],
+          prompt: `전류 i = 10√2·sin(377t${radTerm(base)}) [A] 와 주파수가 같고 위상이 ${dd}° ${lead ? '앞선' : '뒤진'} 전압을 v = Vm·sin(377t + θ) 로 쓸 때 θ 는 몇 도?`,
+          unit: '°',
+          answer: th,
+          check: 'angle',
+          steps: [
+            `전류의 위상: ${base === 0 ? '0' : piFraction(base)} = ${base}°`,
+            `${lead ? '앞서면 더하고' : '뒤지면 빼고'}: ${base}° ${lead ? '+' : '−'} ${dd}° = ${base + (lead ? dd : -dd)}°`,
+            `θ = ${th}°${Number.isInteger(th) && th !== 0 ? ` (= ${piFraction(th)} rad)` : ''}`,
+          ],
         };
       },
     },
     {
-      id: 'g-peak-rms',
+      id: 'inst-at-t',
       make: () => {
-        const amp = pick([100, 150, 200, 300]);
-        const yStep = amp === 300 ? 100 : 50;
+        const Vm = pick([10, 20, 100]);
+        const start = pick([
+          { ratio: 0.5, th: 30, txt: 'Vm/2' },
+          { ratio: Math.SQRT1_2, th: 45, txt: 'Vm/√2' },
+          { ratio: Math.sqrt(3) / 2, th: 60, txt: '√3·Vm/2' },
+        ] as const);
+        const tms = pick([1, 2, 3]);
+        const wtDeg = 360 * 60 * (tms / 1000);
+        const total = wtDeg + start.th;
+        const v = Vm * Math.sin(rad(total));
         return {
-          prompt: '그래프는 어떤 교류 전압이다. 최대값을 읽고 실효값을 구하라.',
+          prompt: `최대값 ${Vm} V, 60 Hz 사인파 전압이 t = 0 에서 ${n(Vm * start.ratio, 4)} V 이고 그 순간 커지는 중이다. t = ${tms} ms 일 때의 순시값은?`,
           unit: 'V',
-          answer: amp / Math.SQRT2,
-          tolPct: 3,
-          steps: [`그래프 꼭대기 = 최대값 Vm = ${amp} V`, `실효값 V = Vm / √2 = ${amp} / √2 ≈ ${n(amp / Math.SQRT2, 4)} V`],
-          figure: {
-            type: 'wave',
-            xUnit: 'ms',
-            periodX: 20,
-            xMax: 40,
-            xStep: 5,
-            yMax: amp + yStep,
-            yStep,
-            yUnit: 'V',
-            traces: [{ amp, phaseDeg: 0, label: 'v', tone: 'v' }],
-          },
+          answer: v,
+          steps: [
+            `t = 0: Vm·sin θ = ${n(Vm * start.ratio, 4)} → sin θ = ${n(start.ratio, 4)} (${start.txt}) → 커지는 중이므로 θ = ${start.th}°`,
+            `식: v = ${Vm}·sin(377t + ${start.th}°)`,
+            `377t 는 라디안: 377 × ${tms / 1000} = ${n(377 * (tms / 1000), 3)} rad = ${n(wtDeg, 3)}° (× 180/π)`,
+            `v = ${Vm}·sin(${n(wtDeg, 3)}° + ${start.th}°) = ${Vm}·sin ${n(total, 3)}° ≈ ${n(v, 4)} V`,
+          ],
         };
       },
     },
@@ -894,6 +858,645 @@ const CH3: Chapter = {
             `θ = −(${start > 180 ? start - 360 : start}°) = ${th}°`,
           ],
           figure: degWave([{ amp: 100, phaseDeg: th, label: 'v', tone: 'v' }]),
+        };
+      },
+    },
+  ],
+};
+
+// ── 3-2
+interface WaveKind {
+  name: string;
+  rms: number;
+  avg: number;
+  rmsS: string;
+  avgS: string;
+  crestS: string;
+  formS: string;
+}
+
+/** 진폭 Vm = 1 기준. 평균값은 교재 관례(대칭 파형은 반주기, 반파 파형은 한 주기 전체) */
+const WAVE_KINDS: WaveKind[] = [
+  { name: '정현파(사인파)', rms: 1 / Math.SQRT2, avg: 2 / Math.PI, rmsS: 'Vm/√2', avgS: '2Vm/π', crestS: '√2', formS: 'π/(2√2)' },
+  { name: '반파 정류 사인파', rms: 0.5, avg: 1 / Math.PI, rmsS: 'Vm/2', avgS: 'Vm/π', crestS: '2', formS: 'π/2' },
+  { name: '구형파', rms: 1, avg: 1, rmsS: 'Vm', avgS: 'Vm', crestS: '1', formS: '1' },
+  { name: '반파 구형파', rms: Math.SQRT1_2, avg: 0.5, rmsS: 'Vm/√2', avgS: 'Vm/2', crestS: '√2', formS: '√2' },
+  { name: '삼각파(톱니파)', rms: 1 / Math.sqrt(3), avg: 0.5, rmsS: 'Vm/√3', avgS: 'Vm/2', crestS: '√3', formS: '2/√3' },
+];
+
+const SINE_FORM = Math.PI / (2 * Math.SQRT2);
+
+const CH3B: Chapter = {
+  id: 'sine-factor',
+  no: 3,
+  label: '3-2',
+  title: '평균값·실효값·파고율·파형률',
+  summary:
+    '실효값 = 최대값/√2(사인파), 파고율 = 최대값 ÷ 실효값, 파형률 = 실효값 ÷ 평균값. 파형마다 값이 정해져 있고, 일부 구간만 있는 파형은 √(차지하는 비율) 을 곱해요.',
+  math: [
+    { sub: 'rms', label: '최대값·실효값' },
+    { sub: 'factors', label: '파형별 평균·실효값' },
+  ],
+  mc: [
+    {
+      id: 'inst-rms',
+      given: 'v(t) = 100√2 · sin(ωt + 30°) [V] 의 실효값은?',
+      options: [
+        { text: '100 V', correct: true },
+        { text: '141.4 V', correct: false },
+        { text: '70.7 V', correct: false },
+        { text: '200 V', correct: false },
+      ],
+      explain: 'sin 앞의 숫자 100√2 ≈ 141.4 V 는 최대값이에요. 실효값 = 최대값 / √2 = 100 V.',
+      concept: '관련 개념: Vm = √2 · V',
+    },
+    {
+      id: 'outlet-220',
+      given: '가정용 콘센트의 "220 V" 는 무엇을 말할까?',
+      options: [
+        { text: '실효값 (실제로는 약 ±311 V 를 오간다)', correct: true },
+        { text: '최대값', correct: false },
+        { text: '평균값', correct: false },
+        { text: '피크-피크 값', correct: false },
+      ],
+      explain: '전기 제품의 전압은 실효값으로 표기해요. 최대값은 220 × √2 ≈ 311 V.',
+    },
+    {
+      id: 'avg-zero',
+      given: '사인파를 한 주기 전체로 평균하면 0 이 된다. 이유는?',
+      options: [
+        { text: '위쪽(+) 넓이와 아래쪽(−) 넓이가 똑같아서 서로 상쇄된다', correct: true },
+        { text: '사인파는 대부분의 시간 동안 0 이라서', correct: false },
+        { text: '측정 장비가 평균을 못 재서', correct: false },
+      ],
+      explain: '그래서 사인파의 평균값은 반주기(위쪽 절반)만 평균한 2Vm/π ≈ 0.637·Vm 를 써요.',
+    },
+    {
+      id: 'g-amp-mc',
+      given: '그래프 전압의 최대값과 실효값으로 맞는 것은?',
+      options: [
+        { text: '최대값 100 V, 실효값 약 70.7 V', correct: true },
+        { text: '최대값 200 V, 실효값 100 V', correct: false },
+        { text: '최대값 70.7 V, 실효값 100 V', correct: false },
+      ],
+      explain: '꼭대기 높이가 100 V 이니 최대값 100 V. 실효값 = 100 / √2 ≈ 70.7 V. 위아래 폭(200 V)은 피크-피크 값이에요.',
+      figure: {
+        type: 'wave',
+        xUnit: 'ms',
+        periodX: 20,
+        xMax: 40,
+        xStep: 5,
+        yMax: 150,
+        yStep: 50,
+        yUnit: 'V',
+        traces: [{ amp: 100, phaseDeg: 0, label: 'v', tone: 'v' }],
+      },
+    },
+    {
+      id: 'crest-def',
+      given: '파고율의 정의는?',
+      options: [
+        { text: '최대값 ÷ 실효값', correct: true },
+        { text: '실효값 ÷ 평균값', correct: false },
+        { text: '평균값 ÷ 최대값', correct: false },
+        { text: '최대값 ÷ 평균값', correct: false },
+      ],
+      explain: '파고율은 "꼭대기(파고)가 실효값의 몇 배로 솟았나" 예요. 실효값 ÷ 평균값은 파형률이에요.',
+    },
+    {
+      id: 'form-def',
+      given: '파형률의 정의는?',
+      options: [
+        { text: '실효값 ÷ 평균값', correct: true },
+        { text: '최대값 ÷ 실효값', correct: false },
+        { text: '평균값 ÷ 실효값', correct: false },
+      ],
+      explain: '파형률 = 실효값 / 평균값. 사인파는 π/(2√2) ≈ 1.11 이라 "평균값 × 1.11 = 실효값" 으로 쓸 수 있어요.',
+    },
+    {
+      id: 'rms-formula-wrong',
+      given: '사인파 교류의 실효값을 구하는 식으로 틀린 것은?',
+      options: [
+        { text: '파고율 × 평균값', correct: true },
+        { text: '√( (1/T)·∫₀ᵀ v² dt )', correct: false },
+        { text: '최대값 / √2', correct: false },
+        { text: '파형률 × 평균값', correct: false },
+      ],
+      explain:
+        '실효값은 정의(제곱 평균의 제곱근), 최대값/√2, 파형률 × 평균값 으로 구해요. 파고율은 최대값 ÷ 실효값이라 평균값에 곱해도 실효값이 안 나와요.',
+    },
+    {
+      id: 'square-crest',
+      given: '구형파(+Vm 과 −Vm 을 번갈아 유지)의 파고율은?',
+      options: [
+        { text: '1', correct: true },
+        { text: '√2', correct: false },
+        { text: '2', correct: false },
+        { text: '√3', correct: false },
+      ],
+      explain: '구형파는 늘 Vm 크기라 실효값도 Vm. 파고율 = Vm ÷ Vm = 1. (파형률도 1)',
+    },
+    {
+      id: 'halfsine-crest',
+      given: '반파 정류 사인파의 파고율은?',
+      options: [
+        { text: '2', correct: true },
+        { text: '√2', correct: false },
+        { text: '1', correct: false },
+        { text: 'π/2', correct: false },
+      ],
+      explain: '반파 정류파의 실효값은 Vm/2 라서 파고율 = Vm ÷ (Vm/2) = 2. 파형률은 π/2 ≈ 1.57.',
+    },
+    {
+      id: 'sawtooth-form',
+      given: '톱니파의 파형률은?',
+      options: [
+        { text: '2/√3 ≈ 1.155', correct: true },
+        { text: 'π/(2√2) ≈ 1.11', correct: false },
+        { text: '√2 ≈ 1.414', correct: false },
+        { text: '1', correct: false },
+      ],
+      explain: '톱니파와 삼각파는 실효값 Vm/√3, 평균값 Vm/2 로 같아요. 파형률 = (Vm/√3) ÷ (Vm/2) = 2/√3 ≈ 1.155, 파고율은 √3.',
+    },
+    {
+      id: 'fullwave-same',
+      given: '전파 정류파(사인파의 아래쪽을 위로 뒤집은 파형)의 실효값·평균값·파형률은 어떤 파형과 같을까?',
+      options: [
+        { text: '정현파(사인파)와 같다', correct: true },
+        { text: '반파 정류파와 같다', correct: false },
+        { text: '구형파와 같다', correct: false },
+      ],
+      explain: '아래쪽을 뒤집어도 크기(절댓값)는 그대로라 제곱 평균·반주기 평균이 사인파와 똑같아요. 파형률 1.11, 파고율 √2.',
+    },
+    {
+      id: 'rms-to-avg-factor',
+      given: '사인파의 실효값에 어떤 수를 곱하면 평균값이 될까?',
+      options: [
+        { text: '2√2/π (≈ 0.9) — 파형률의 역수', correct: true },
+        { text: 'π/(2√2) (≈ 1.11)', correct: false },
+        { text: '√2', correct: false },
+        { text: '2/π', correct: false },
+      ],
+      explain: '파형률 = 실효 ÷ 평균 = π/(2√2) 이므로 평균 = 실효 × 2√2/π ≈ 실효 × 0.9.',
+    },
+  ],
+  calc: [
+    {
+      id: 'rms2peak',
+      make: () => {
+        const V = pick([100, 110, 220, 380]);
+        return {
+          prompt: `실효값 ${V} V 인 사인파 교류의 최대값 Vm 은?`,
+          unit: 'V',
+          answer: V * Math.SQRT2,
+          steps: ['Vm = √2 · V', `Vm = √2 × ${V} ≈ ${n(V * Math.SQRT2, 4)} V`],
+        };
+      },
+    },
+    {
+      id: 'peak2rms',
+      make: () => {
+        const Vm = pick([100, 141.4, 200, 311]);
+        return {
+          prompt: `최대값 ${Vm} V 인 사인파 교류의 실효값 V 는?`,
+          unit: 'V',
+          answer: Vm / Math.SQRT2,
+          steps: ['V = Vm / √2 ≈ 0.707 · Vm', `V = ${Vm} / √2 ≈ ${n(Vm / Math.SQRT2, 4)} V`],
+        };
+      },
+    },
+    {
+      id: 'avg-value',
+      make: () => {
+        const Vm = pick([100, 157, 200, 314]);
+        const avg = (2 * Vm) / Math.PI;
+        return {
+          prompt: `최대값 ${Vm} V 인 사인파의 평균값(반주기 평균) Vav 는?`,
+          unit: 'V',
+          answer: avg,
+          steps: ['한 주기 평균은 0 이라, 위쪽 반주기만 평균: Vav = 2·Vm / π ≈ 0.637 · Vm', `2 × ${Vm} / π ≈ ${n(avg, 4)} V`],
+        };
+      },
+    },
+    {
+      id: 'rms2avg',
+      make: () => {
+        const V = pick([100, 111, 220, 314]);
+        const avg = V / SINE_FORM;
+        return {
+          prompt: `실효값이 ${V} V 인 사인파 교류의 평균값은?`,
+          unit: 'V',
+          answer: avg,
+          steps: [
+            '파형률 = 실효값 ÷ 평균값, 사인파는 π/(2√2) ≈ 1.11',
+            `평균값 = 실효값 ÷ 파형률 = ${V} ÷ 1.11 ≈ ${n(avg, 4)} V`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'avg2rms',
+      make: () => {
+        const avg = pick([90, 100, 198, 283]);
+        const V = avg * SINE_FORM;
+        return {
+          prompt: `평균값이 ${avg} V 인 사인파 교류의 실효값은?`,
+          unit: 'V',
+          answer: V,
+          steps: ['실효값 = 평균값 × 파형률', `${avg} × π/(2√2) = ${avg} × 1.11 ≈ ${n(V, 4)} V`],
+        };
+      },
+    },
+    {
+      id: 'factor-table',
+      make: () => {
+        const w = pick(WAVE_KINDS);
+        const ask = pick(['crest', 'form'] as const);
+        const val = ask === 'crest' ? 1 / w.rms : w.rms / w.avg;
+        return {
+          prompt: `${w.name}의 ${ask === 'crest' ? '파고율' : '파형률'}은? (소수로)`,
+          unit: '',
+          answer: val,
+          inputHint: '예: 1.414',
+          steps: [
+            `${w.name}: 실효값 ${w.rmsS}, 평균값 ${w.avgS}`,
+            ask === 'crest'
+              ? `파고율 = 최대값 ÷ 실효값 = Vm ÷ ${w.rmsS} = ${w.crestS} ≈ ${n(val, 4)}`
+              : `파형률 = 실효값 ÷ 평균값 = (${w.rmsS}) ÷ (${w.avgS}) = ${w.formS} ≈ ${n(val, 4)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'wave-rms-avg',
+      make: () => {
+        const w = pick(WAVE_KINDS);
+        const Vm = pick([10, 20, 100]);
+        const ask = pick(['rms', 'avg'] as const);
+        const val = Vm * (ask === 'rms' ? w.rms : w.avg);
+        return {
+          prompt: `최대값 ${Vm} V 인 ${w.name}의 ${ask === 'rms' ? '실효값' : '평균값'}은?`,
+          unit: 'V',
+          answer: val,
+          steps: [
+            ask === 'rms' ? `${w.name}의 실효값 = ${w.rmsS}` : `${w.name}의 평균값 = ${w.avgS} (대칭 파형은 반주기, 반파 파형은 한 주기 전체 평균)`,
+            `= ${n(val, 4)} V`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'g-pulse',
+      make: () => {
+        const nSlot = pick([2, 4, 5]);
+        const k = nSlot === 2 ? 1 : pick([1, 2, 3].filter((x) => x < nSlot));
+        const Vm = pick([10, 20]);
+        const ask = pick(['rms', 'avg'] as const);
+        const ratio = k / nSlot;
+        const val = ask === 'rms' ? Vm * Math.sqrt(ratio) : Vm * ratio;
+        return {
+          prompt: `그래프는 한 주기 중 일부 동안만 일정한 전압이 걸리는 펄스 파형이다. 이 파형의 ${ask === 'rms' ? '실효값' : '평균값'}은?`,
+          unit: 'V',
+          answer: val,
+          tolPct: 3,
+          steps: [
+            `그래프: 최대값 ${Vm} V 가 한 주기 ${nSlot} 칸 중 ${k} 칸 동안 → 비율 ${k}/${nSlot}`,
+            ask === 'rms'
+              ? `실효값 = (계속 있을 때 실효값 ${Vm}) × √(${k}/${nSlot}) = ${n(val, 4)} V  (제곱 평균이라 비율에 √)`
+              : `평균값 = ${Vm} × ${k}/${nSlot} = ${n(val, 4)} V  (넓이 평균이라 비율 그대로)`,
+          ],
+          figure: {
+            type: 'pwave',
+            period: nSlot,
+            xMax: 2 * nSlot,
+            xStep: 1,
+            xUnit: 's',
+            yMax: Vm * 1.5,
+            yStep: Vm / 2,
+            yUnit: 'V',
+            segs: [
+              { from: 0, to: k, shape: 'flat', amp: Vm },
+              { from: k, to: nSlot, shape: 'zero', amp: 0 },
+            ],
+          },
+        };
+      },
+    },
+    {
+      id: 'g-composite-rms',
+      make: () => {
+        const nSlot = pick([3, 4]);
+        const Vm = pick([6, 10, 12]);
+        const triRms = Vm / Math.sqrt(3) / Math.sqrt(nSlot);
+        const sqRms = Vm / Math.sqrt(nSlot);
+        const total = Math.sqrt(triRms ** 2 + sqRms ** 2);
+        return {
+          prompt: `그래프는 한 주기(${nSlot} s) 중 첫 1 s 는 톱니 모양으로 올라가고, 다음 1 s 는 ${Vm} V 로 일정하고, 나머지는 0 인 전압이다. 이 파형의 실효값은?`,
+          unit: 'V',
+          answer: total,
+          tolPct: 3,
+          steps: [
+            `톱니 조각: 실효값 Vm/√3 = ${n(Vm / Math.sqrt(3), 4)} V 가 ${nSlot} 칸 중 1 칸 → × √(1/${nSlot}) = ${n(triRms, 4)} V`,
+            `일정 조각: 실효값 Vm = ${Vm} V 가 ${nSlot} 칸 중 1 칸 → × √(1/${nSlot}) = ${n(sqRms, 4)} V`,
+            `이어 붙인 파형: √(${n(triRms, 4)}² + ${n(sqRms, 4)}²) ≈ ${n(total, 4)} V  (실효값끼리는 제곱해서 더하고 √)`,
+          ],
+          figure: {
+            type: 'pwave',
+            period: nSlot,
+            xMax: 2 * nSlot,
+            xStep: 1,
+            xUnit: 's',
+            yMax: Vm * 1.5,
+            yStep: Vm / 2,
+            yUnit: 'V',
+            segs: [
+              { from: 0, to: 1, shape: 'ramp', amp: Vm },
+              { from: 1, to: 2, shape: 'flat', amp: Vm },
+              { from: 2, to: nSlot, shape: 'zero', amp: 0 },
+            ],
+          },
+        };
+      },
+    },
+    {
+      id: 'g-peak-rms',
+      make: () => {
+        const amp = pick([100, 150, 200, 300]);
+        const yStep = amp === 300 ? 100 : 50;
+        return {
+          prompt: '그래프는 어떤 교류 전압이다. 최대값을 읽고 실효값을 구하라.',
+          unit: 'V',
+          answer: amp / Math.SQRT2,
+          tolPct: 3,
+          steps: [`그래프 꼭대기 = 최대값 Vm = ${amp} V`, `실효값 V = Vm / √2 = ${amp} / √2 ≈ ${n(amp / Math.SQRT2, 4)} V`],
+          figure: {
+            type: 'wave',
+            xUnit: 'ms',
+            periodX: 20,
+            xMax: 40,
+            xStep: 5,
+            yMax: amp + yStep,
+            yStep,
+            yUnit: 'V',
+            traces: [{ amp, phaseDeg: 0, label: 'v', tone: 'v' }],
+          },
+        };
+      },
+    },
+  ],
+};
+
+// ── 3-3
+function rectText(z: Complex): string {
+  return `${n(z.re, 4)} ${z.im < 0 ? '−' : '+'} j${n(Math.abs(z.im), 4)}`;
+}
+
+/** 극형식 두 개의 뺄셈 문제 숫자 (결과가 0 에 가깝지 않게) */
+function polarPair(): { a: number; ta: number; b: number; tb: number; A: Complex; B: Complex; D: Complex } {
+  for (;;) {
+    const a = pick([4, 6, 8, 10, 200]);
+    const b = a === 200 ? 200 : pick([4, 6, 8, 10]);
+    const ta = pick([0, 30, 60]);
+    const tb = pick([-90, -60, -30, 0, 90]);
+    const A = Complex.polar(a, rad(ta));
+    const B = Complex.polar(b, rad(tb));
+    const D = A.sub(B);
+    if (D.mag > 1) return { a, ta, b, tb, A, B, D };
+  }
+}
+
+const CH3C: Chapter = {
+  id: 'sine-complex',
+  no: 3,
+  label: '3-3',
+  title: '페이저와 복소수 계산',
+  summary:
+    '사인파를 실효값 V 와 각도 θ 로 V∠θ = V(cosθ + j·sinθ) = a + jb 로 적어요. 곱·나눗셈은 극형식, 덧셈·뺄셈은 a + jb 로 계산해요.',
+  math: [
+    { sub: 'forms', label: '표시법' },
+    { sub: 'polarops', label: '극형식 계산' },
+  ],
+  mc: [
+    {
+      id: 'polar-add',
+      given: '극형식(V∠θ) 그대로는 바로 계산할 수 없어서 직각좌표형(a + jb)으로 바꿔야 하는 연산은?',
+      options: [
+        { text: '덧셈·뺄셈', correct: true },
+        { text: '곱셈', correct: false },
+        { text: '나눗셈', correct: false },
+      ],
+      explain:
+        '곱셈·나눗셈은 극형식에서 크기는 곱하고/나누고, 각도는 더하고/빼면 끝. 덧셈·뺄셈은 화살표를 이어 붙이는 거라 실수부끼리·허수부끼리 더해야 해요.',
+    },
+    {
+      id: 'quadrant',
+      given: '복소수 −3 + j4 를 극형식으로 바꿀 때 각도는 어느 범위일까?',
+      options: [
+        { text: '90° ~ 180° (2사분면)', correct: true },
+        { text: '0° ~ 90° (1사분면)', correct: false },
+        { text: '−90° ~ 0° (4사분면)', correct: false },
+      ],
+      explain:
+        '실수부 −3(왼쪽), 허수부 +4(위쪽) → 2사분면. 계산기로 arctan(4/−3) 하면 −53.1° 가 나오는데, 실수부가 음수라 180° 를 더해 126.9° 가 맞아요.',
+    },
+    {
+      id: 'polar-mag-rms',
+      given: 'v = 50√2·sin(ωt + π/3) [V] 를 극형식으로 바르게 쓴 것은?',
+      options: [
+        { text: '50 ∠ 60°', correct: true },
+        { text: '50√2 ∠ 60°', correct: false },
+        { text: '70.7 ∠ π/3 (최대값 그대로)', correct: false },
+        { text: '50 ∠ −60°', correct: false },
+      ],
+      explain: '극형식의 크기는 실효값이에요: 50√2 / √2 = 50. 각도는 π/3 = 60° 그대로. → 50∠60°',
+    },
+    {
+      id: 'exp-j90',
+      given: 'e^(jπ/2) 를 직각좌표형으로 나타내면?',
+      options: [
+        { text: 'j  (= 0 + j1)', correct: true },
+        { text: '1', correct: false },
+        { text: '−1', correct: false },
+        { text: '−j', correct: false },
+      ],
+      explain: 'e^(jθ) = cosθ + j·sinθ. θ = 90° 이면 cos90° = 0, sin90° = 1 → j.',
+    },
+    {
+      id: 'j-rotate',
+      given: '어떤 페이저에 j 를 곱하면 어떻게 될까?',
+      options: [
+        { text: '크기는 그대로, 90° 앞으로(반시계) 회전', correct: true },
+        { text: '크기가 2배가 된다', correct: false },
+        { text: '90° 뒤로(시계) 회전', correct: false },
+        { text: '방향이 반대로 뒤집힌다', correct: false },
+      ],
+      explain: 'j = 1∠90° 이라서 곱하면 크기는 ×1, 각도는 +90°. −j 를 곱하면 90° 뒤로, j² = −1 은 180° 뒤집기예요.',
+    },
+  ],
+  calc: [
+    {
+      id: 'inst2rms',
+      make: () => {
+        const V = pick([50, 100, 220]);
+        const Vm = V * Math.SQRT2;
+        const th = pick([0, 30, 45, 60, -30]);
+        return {
+          prompt: `v(t) = ${n(Vm, 4)} · sin(${signedDegTerm(th)}) [V] 를 극형식 V∠θ 로 쓸 때 크기 V(실효값)는?`,
+          unit: 'V',
+          answer: V,
+          steps: [
+            `sin 앞 숫자 ${n(Vm, 4)} V 는 최대값 Vm`,
+            `극형식의 크기는 실효값: V = Vm / √2 = ${n(Vm, 4)} / √2 ≈ ${V} V`,
+            `→ ${V} ∠ ${th}°`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'polar2rect',
+      make: () => {
+        const Im = pick([10, 20, 100]);
+        const th = pick([30, 45, 60, -30, -45, -60]);
+        const ask = pick(['re', 'im'] as const);
+        const I = Im / Math.SQRT2;
+        const z = Complex.polar(I, rad(th));
+        return {
+          prompt: `i(t) = ${Im}·sin(ωt${radTerm(th)}) [A] 를 실효값 기준 복소수 a + jb 로 나타낼 때 ${ask === 're' ? '실수부 a' : '허수부 b (음수면 − 붙여서)'} 는?`,
+          unit: 'A',
+          answer: ask === 're' ? z.re : z.im,
+          steps: [
+            `극형식: 실효값 ${Im}/√2 ≈ ${n(I, 4)}, 각도 ${th}° → ${n(I, 4)} ∠ ${th}°`,
+            `a = ${n(I, 4)}·cos(${th}°) = ${n(z.re, 4)},  b = ${n(I, 4)}·sin(${th}°) = ${n(z.im, 4)}`,
+            `→ ${rectText(z)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'exp2rect',
+      make: () => {
+        const mag = pick([1, 2, 10]);
+        const deg = pick([30, 45, 60, 120, 135, 150, 180, -60, -90]);
+        const ask = pick(['re', 'im'] as const);
+        const z = Complex.polar(mag, rad(deg));
+        const val = ask === 're' ? z.re : z.im;
+        return {
+          prompt: `${mag === 1 ? '' : mag}e^(j${piFraction(deg)}) 를 a + jb 로 바꿀 때 ${ask === 're' ? '실수부 a' : '허수부 b'} 는? (소수로)`,
+          unit: '',
+          answer: Math.abs(val) < 1e-12 ? 0 : val,
+          inputHint: '예: -0.5',
+          steps: [
+            `e^(jθ) = cosθ + j·sinθ, θ = ${piFraction(deg)} = ${deg}°`,
+            `${mag === 1 ? '' : `${mag} × `}(cos ${deg}° + j·sin ${deg}°) = ${rectText(z)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'vec-sum-345',
+      make: () => {
+        const mag = pick([5, 10, 15, 20]);
+        const k = mag / 5;
+        const ask = pick(['re', 'mag'] as const);
+        const sum = new Complex(7 * k, 7 * k);
+        return {
+          prompt: `I₁ = ${mag} ∠ θ₁ (tan θ₁ = 4/3), I₂ = ${mag} ∠ θ₂ (tan θ₂ = 3/4) 일 때 I₁ + I₂ 의 ${ask === 're' ? '실수부' : '크기'}는?`,
+          unit: 'A',
+          answer: ask === 're' ? sum.re : sum.mag,
+          steps: [
+            `tan = 높이/밑변 → 3·4·5 직각삼각형. 크기 ${mag} 는 5 의 ${k}배`,
+            `I₁ = ${3 * k} + j${4 * k}, I₂ = ${4 * k} + j${3 * k}`,
+            `I₁ + I₂ = ${7 * k} + j${7 * k}${ask === 'mag' ? ` → 크기 √(${7 * k}² + ${7 * k}²) = ${n(sum.mag, 4)}` : ''}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'polar-sub-mag',
+      make: () => {
+        const { a, ta, b, tb, A, B, D } = polarPair();
+        return {
+          prompt: `E₁ = ${a} ∠ ${ta}°, E₂ = ${b} ∠ ${tb}° 일 때 E₁ − E₂ 의 크기는?`,
+          unit: '',
+          answer: D.mag,
+          steps: [
+            `E₁ = ${rectText(A)},  E₂ = ${rectText(B)}`,
+            `E₁ − E₂ = ${rectText(D)}  (실수부끼리, 허수부끼리 빼기)`,
+            `크기 = √(${n(D.re, 4)}² + ${n(D.im, 4)}²) ≈ ${n(D.mag, 4)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'polar-sub-rect',
+      make: () => {
+        const { a, ta, b, tb, A, B, D } = polarPair();
+        const ask = pick(['re', 'im'] as const);
+        return {
+          prompt: `V₁ = ${a} ∠ ${ta}°, V₂ = ${b} ∠ ${tb}° 일 때 V₁ − V₂ 를 a + jb 로 쓰면 ${ask === 're' ? '실수부' : '허수부'}는?`,
+          unit: '',
+          answer: ask === 're' ? D.re : D.im,
+          steps: [
+            `V₁ = ${a}(cos ${ta}° + j·sin ${ta}°) = ${rectText(A)}`,
+            `V₂ = ${b}(cos ${tb}° + j·sin ${tb}°) = ${rectText(B)}`,
+            `V₁ − V₂ = ${rectText(D)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'polar-muldiv',
+      make: () => {
+        const op = pick(['mul', 'div'] as const);
+        const ask = pick(['mag', 'ang'] as const);
+        const bm = pick([2, 4, 5]);
+        const am = op === 'div' ? bm * pick([2, 3, 4, 5]) : pick([2, 3, 4, 5, 10]);
+        const aa = pick([0, 30, 45, 60, 90, -30]);
+        const ba = pick([0, 30, 45, 60, -45, -60]);
+        const sym = op === 'mul' ? '×' : '÷';
+        const mag = op === 'mul' ? am * bm : am / bm;
+        const raw = op === 'mul' ? aa + ba : aa - ba;
+        const ang = normDeg(raw);
+        return {
+          prompt: `A = ${am} ∠ ${aa}°, B = ${bm} ∠ ${ba}° 일 때 A ${sym} B 의 ${ask === 'mag' ? '크기' : '각도(°)'}는?`,
+          unit: ask === 'mag' ? '' : '°',
+          answer: ask === 'mag' ? mag : ang,
+          check: ask === 'ang' ? 'angle' : undefined,
+          steps: [
+            op === 'mul'
+              ? `곱셈: 크기는 곱한다 ${am} × ${bm} = ${n(mag)}, 각도는 더한다 ${aa}° + (${ba}°) = ${raw}°`
+              : `나눗셈: 크기는 나눈다 ${am} ÷ ${bm} = ${n(mag)}, 각도는 뺀다 ${aa}° − (${ba}°) = ${raw}°`,
+            `→ A ${sym} B = ${n(mag)} ∠ ${ang}°`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'polar-addmag',
+      make: () => {
+        const [a, b, c] = pick(TRIPLES);
+        return {
+          prompt: `A = ${a} ∠ 0°, B = ${b} ∠ 90° 일 때 A + B 의 크기는?`,
+          unit: '',
+          answer: c,
+          steps: [
+            `직각좌표형으로: A = ${a} + j0, B = 0 + j${b}`,
+            `A + B = ${a} + j${b}`,
+            `크기 = √(${a}² + ${b}²) = ${c}  (크기끼리 ${a} + ${b} = ${a + b} 로 더하면 틀려요)`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'rect2mag',
+      make: () => {
+        const [a, b0, c] = pick(TRIPLES);
+        const b = pick([1, -1]) * b0;
+        return {
+          prompt: `복소수 ${a} ${b < 0 ? '−' : '+'} j${Math.abs(b)} 의 크기(극형식의 V)는?`,
+          unit: '',
+          answer: c,
+          steps: ['크기 = √(a² + b²)', `√(${a}² + ${Math.abs(b)}²) = √${a * a + b * b} = ${c}`],
         };
       },
     },
@@ -2144,7 +2747,7 @@ const CH8: Chapter = {
   ],
 };
 
-export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH4, CH5, CH6, CH7, CH8];
+export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH3B, CH3C, CH4, CH5, CH6, CH7, CH8];
 
 /** 역해석 연습 탭용: 결과 → 원인 문항만 */
 export function reverseScenarios(): McQuestion[] {
