@@ -1975,3 +1975,428 @@ textarea {
   border: 1px solid rgba(246, 173, 85, 0.3);
   border-radius: 8px;
 }
+
+/* ==================================================================
+   파형별 평균·실효값 (WaveFactors) — 오실로스코프 눈금 레일
+   색 규칙: 실효값 = 주황(--accent-2), 평균값 = 보라(--wf-avg), 파형 = 청록(--accent)
+   ================================================================== */
+.wf {
+  --wf-avg: #a78bfa;
+  --wf-num: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+.wf .wf-c-rms,
+.wf .rms {
+  color: var(--accent-2);
+}
+.wf .wf-c-avg,
+.wf .avg {
+  color: var(--wf-avg);
+}
+.wf .wf-h {
+  margin: 22px 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+.wf .wf-h-lg {
+  margin-top: 28px;
+  font-size: 15px;
+  color: var(--text);
+}
+
+/* 정의 3칸 */
+.wf-defs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.wf-def {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--text-dim);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.wf-def.avg {
+  border-top-color: var(--wf-avg);
+}
+.wf-def.rms {
+  border-top-color: var(--accent-2);
+}
+.wf-def-name {
+  font-weight: 700;
+  font-size: 13px;
+}
+.wf-def.avg .wf-def-name {
+  color: var(--wf-avg);
+}
+.wf-def.rms .wf-def-name {
+  color: var(--accent-2);
+}
+.wf .wf-def {
+  color: var(--text);
+}
+.wf-def-eq {
+  margin: 6px 0;
+  font-size: 15px;
+  font-family: var(--wf-num);
+}
+.wf-def p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* 파형 카드 */
+.wf-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.wf-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  text-align: left;
+  padding: 10px;
+  margin: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.wf-card:hover {
+  border-color: var(--text-dim);
+}
+.wf-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.wf-card.on {
+  border-color: var(--accent);
+  background: var(--bg-panel-2);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.wf-card-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1.3;
+  min-height: 2.6em; /* 이름이 한 줄/두 줄이어도 아래 값 줄이 카드끼리 맞도록 */
+}
+.wf-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+.wf-card dt {
+  color: var(--text-dim);
+}
+.wf-card dd {
+  margin: 0;
+  font-family: var(--wf-num);
+  text-align: right;
+  white-space: nowrap;
+}
+.wf-card dd small {
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+.wf-mini {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+.wf-mini path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.wf-mini .wf-zero {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.wf-card:not(.on) .wf-mini path {
+  stroke: var(--text-dim);
+}
+
+/* 그래프 + 수치 */
+.wf-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.wf-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.wf-panel-cap {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+.wf-vm {
+  margin-bottom: 8px;
+}
+
+/* 오실로스코프 그래프 */
+.wf-scope {
+  display: block;
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  margin: 0 auto;
+  background: var(--bg);
+  border-radius: 8px;
+  font-family: var(--wf-num);
+}
+.wf-scope .wf-grid {
+  stroke: var(--grid-line);
+  stroke-width: 1;
+}
+.wf-scope .wf-zero {
+  stroke: var(--border);
+  stroke-width: 1.4;
+}
+.wf-scope .wf-tick {
+  fill: var(--text-dim);
+  font-size: 12.5px;
+}
+.wf-scope .wf-wave {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.wf-scope .wf-level {
+  stroke-width: 1.3;
+  stroke-dasharray: 5 4;
+}
+.wf-scope .wf-level.max {
+  stroke: var(--text-dim);
+}
+.wf-scope .wf-level.rms {
+  stroke: var(--accent-2);
+}
+.wf-scope .wf-level.avg {
+  stroke: var(--wf-avg);
+}
+.wf-scope .wf-leader {
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.wf-scope .wf-tag.max {
+  fill: var(--text-dim);
+  stroke: var(--text-dim);
+}
+.wf-scope .wf-tag.rms {
+  fill: var(--accent-2);
+  stroke: var(--accent-2);
+}
+.wf-scope .wf-tag.avg {
+  fill: var(--wf-avg);
+  stroke: var(--wf-avg);
+}
+.wf-scope .wf-tag text {
+  stroke: none;
+}
+.wf-scope .wf-tag-name {
+  font-size: 13px;
+  font-weight: 700;
+  font-family: -apple-system, 'Segoe UI', 'Noto Sans KR', sans-serif;
+}
+.wf-scope .wf-tag-val {
+  font-size: 12px;
+  fill: var(--text);
+}
+
+/* 수치표 */
+.wf-readout {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.wf-readout th,
+.wf-readout td {
+  padding: 7px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+.wf-readout thead th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.wf-readout tbody th {
+  text-align: left;
+  font-weight: 600;
+}
+.wf-readout tr > :first-child {
+  text-align: left;
+}
+.wf-readout .mono {
+  font-family: var(--wf-num);
+}
+.wf-val {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 14px;
+}
+.wf-check {
+  color: var(--text-dim);
+  font-size: 11.5px;
+}
+.wf-foot {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  line-height: 1.55;
+}
+
+/* 외우는 요령 + 시험 함정 */
+.wf-memo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.wf-memo > div {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.wf-memo > .wf-trap {
+  border-left-color: var(--pos);
+}
+.wf-memo ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  line-height: 1.65;
+}
+.wf-trap .mono {
+  font-family: var(--wf-num);
+  font-size: 12px;
+}
+
+/* 요령 ①② */
+.wf-tricks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* 요령 그래프는 옆 설명과 나란히: 좁은 칸에 넣으면 라벨이 너무 작아져서 넓은 화면에서도 1열 유지 */
+.wf-trick .wf-scope {
+  max-width: 560px;
+  margin: 0;
+}
+.wf-trick {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px 12px 12px;
+  min-width: 0;
+}
+.wf-trick .wf-h {
+  margin: 10px 0 6px;
+  color: var(--text);
+}
+.wf-rule {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.wf-ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-bottom: 10px;
+}
+.wf-ctrl > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.wf-calc {
+  margin: 10px 0 0;
+  font-family: var(--wf-num);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.wf-steps {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+.wf-steps li {
+  margin-bottom: 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+.wf-steps .wf-eq {
+  display: block;
+  font-family: var(--wf-num);
+  color: var(--text);
+  font-size: 12.5px;
+  white-space: nowrap; /* 식 중간(예: 4/ | √6)에서 줄이 끊기지 않게 */
+  overflow-x: auto;
+}
+.wf-steps b {
+  color: var(--accent-2);
+}
+
+/* 연습문제 문항 */
+.wf-q {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wf-q .wf-mini {
+  width: 96px;
+  flex: none;
+  background: var(--bg-panel);
+  border-radius: 6px;
+}
+.wf-q p {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .wf-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .wf-split,
+  .wf-memo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .wf-defs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wf-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-card {
+    transition: none;
+  }
+}
