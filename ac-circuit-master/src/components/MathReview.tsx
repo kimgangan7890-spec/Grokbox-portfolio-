@@ -1,14 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useClock } from '../lib/useClock';
+import { clearPending, peekPending } from '../lib/nav';
+import { wavePath } from '../lib/wave';
 import { GlossaryTerm } from './GlossaryTerm';
+import {
+  FormsSection,
+  LeadLagSection,
+  PeriodSection,
+  PolarOpsSection,
+  RadianSection,
+  RmsSection,
+} from './SineLessons';
 
 /**
- * 수학 복습 모듈 (PRD 3.5). AC 회로에 특화된 미분/복소수·페이저/역삼각함수를
- * 슬라이더로 직접 만져 보며 이해하는 인터랙티브 학습.
+ * 수학 복습 모듈 (PRD 3.5). 정현파 기초(호도법·주기·실효값·위상·표시법·극형식 계산)와
+ * AC 회로에 특화된 미분/복소수·페이저/역삼각함수를 슬라이더로 직접 만져 보며 이해하는 인터랙티브 학습.
  */
-type Sub = 'phase' | 'complex' | 'arctan' | 'derivative' | 'integral';
+type Sub =
+  | 'radian'
+  | 'period'
+  | 'rms'
+  | 'leadlag'
+  | 'forms'
+  | 'polarops'
+  | 'phase'
+  | 'complex'
+  | 'arctan'
+  | 'derivative'
+  | 'integral';
 
 const SUBS: { id: Sub; label: string }[] = [
+  { id: 'radian', label: '호도법 & 삼각함수' },
+  { id: 'period', label: '주기·주파수·각속도' },
+  { id: 'rms', label: '최대값 & 실효값' },
+  { id: 'leadlag', label: '위상 앞섬·뒤짐' },
+  { id: 'forms', label: '정현파 표시법' },
+  { id: 'polarops', label: '극형식 사칙연산' },
   { id: 'phase', label: 'R·L·C 위상 관계' },
   { id: 'complex', label: '복소수 & 페이저' },
   { id: 'arctan', label: '역삼각함수 & 위상각' },
@@ -16,25 +43,8 @@ const SUBS: { id: Sub; label: string }[] = [
   { id: 'integral', label: '적분과 AC' },
 ];
 
-/** y=sin 형태 파형의 SVG path 생성 (x: 0..w, 한 주기 samples 개) */
-function wavePath(
-  w: number,
-  h: number,
-  amp: number,
-  phaseRad: number,
-  cycles = 2,
-  fn: (x: number) => number = Math.sin,
-): string {
-  const mid = h / 2;
-  const n = 240;
-  let d = '';
-  for (let i = 0; i <= n; i++) {
-    const x = (i / n) * w;
-    const theta = (i / n) * cycles * 2 * Math.PI + phaseRad;
-    const y = mid - amp * fn(theta);
-    d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
-  }
-  return d;
+function asSub(v: string | null): Sub | null {
+  return SUBS.some((s) => s.id === v) ? (v as Sub) : null;
 }
 
 /**
@@ -103,6 +113,11 @@ function ComplexSection() {
         AC 신호 <span className="mono">v(t) = V₀·cos(ωt + φ)</span> 는 크기 V₀ 와 위상 φ 두
         정보를 갖는다. 이를 <GlossaryTerm t="복소수">복소평면</GlossaryTerm>의 벡터{' '}
         <span className="mono">V₀∠φ</span> 하나로 표현하면 계산이 쉬워진다.
+      </p>
+      <p className="math-note">
+        ※ 이 화면은 공학에서 흔한 <b>cos 기준</b>(실수축 투영 = 순시값)이에요. 국내 회로이론 교재는{' '}
+        <b>sin 기준</b>(v = Vm·sin(ωt + θ))이라 같은 φ 라도 파형이 90° 밀려 보입니다. 페이저 V₀∠φ 자체와
+        위상차는 어느 기준이든 같아요. sin 기준 표기는 "정현파 표시법" 탭에서.
       </p>
 
       <div className="math-viz">
@@ -468,7 +483,19 @@ function PhaseSection() {
 }
 
 export function MathReview() {
-  const [sub, setSub] = useState<Sub>('phase');
+  const [sub, setSub] = useState<Sub>(() => asSub(peekPending('math')) ?? 'radian');
+
+  // 다른 화면에서 gotoMath(sub)로 들어온 경우: 마운트 때 소비, 이미 열려 있으면 이벤트로 전환
+  useEffect(() => {
+    clearPending('math');
+    function onSub(e: Event) {
+      const s = asSub((e as CustomEvent).detail as string);
+      if (s) setSub(s);
+      clearPending('math');
+    }
+    window.addEventListener('acm:math-sub', onSub);
+    return () => window.removeEventListener('acm:math-sub', onSub);
+  }, []);
   return (
     <div className="math-review">
       <div className="math-tabs">
@@ -482,6 +509,12 @@ export function MathReview() {
           </button>
         ))}
       </div>
+      {sub === 'radian' && <RadianSection />}
+      {sub === 'period' && <PeriodSection />}
+      {sub === 'rms' && <RmsSection />}
+      {sub === 'leadlag' && <LeadLagSection />}
+      {sub === 'forms' && <FormsSection />}
+      {sub === 'polarops' && <PolarOpsSection />}
       {sub === 'phase' && <PhaseSection />}
       {sub === 'complex' && <ComplexSection />}
       {sub === 'arctan' && <ArctanSection />}

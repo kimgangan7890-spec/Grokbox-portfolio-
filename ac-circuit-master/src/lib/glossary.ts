@@ -26,8 +26,8 @@ export interface GlossaryEntry {
   example?: string;
   /** 연결된 개념 + 이유 */
   links?: ConceptLink[];
-  /** 관련 화면 딥링크 */
-  demo?: { view: string; label: string };
+  /** 관련 화면 딥링크 (view='math' 면 sub 로 하위 탭 지정) */
+  demo?: { view: string; sub?: string; label: string };
 }
 
 export const GLOSSARY: GlossaryEntry[] = [
@@ -88,7 +88,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: '인덕터가 반응하는 대상은 “전류가 얼마나 빨리 변하나”이고, 그 빠르기가 곧 ω라서 X_L 에 ω가 직접 곱해진다.',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “미분과 AC”에서 체험' },
+    demo: { view: 'math', sub: 'derivative', label: '수학 기초 “미분과 AC”에서 체험' },
   },
   {
     term: '커패시터',
@@ -129,7 +129,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: 'RC 저역통과에서 주파수가 오르며 X_C 가 줄다 R 과 같아지는 지점이 출력이 −3 dB 로 꺾이는 f_c = 1/(2πRC).',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “미분과 AC”에서 체험' },
+    demo: { view: 'math', sub: 'derivative', label: '수학 기초 “미분과 AC”에서 체험' },
   },
   {
     term: '리액턴스',
@@ -153,7 +153,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: '리액턴스가 R 보다 클수록 전류가 전압에서 더 많이 밀려나므로 위상각 φ = arctan(X/R) 이 커진다.',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “미분과 AC”에서 체험' },
+    demo: { view: 'math', sub: 'derivative', label: '수학 기초 “미분과 AC”에서 체험' },
   },
   {
     term: '임피던스',
@@ -180,7 +180,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: 'X_L 과 X_C 가 상쇄되면 허수부가 0 이 되어 임피던스가 실수 R 만 남고 최소가 된다 → 전류 최대.',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “복소수 & 페이저”에서 체험' },
+    demo: { view: 'math', sub: 'complex', label: '수학 기초 “복소수 & 페이저”에서 체험' },
   },
   {
     term: '위상각',
@@ -207,7 +207,7 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: '커패시터가 전류를 앞세워 전류가 전압보다 앞서면 φ 가 음수 → 이 상태를 용량성이라 부른다.',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “복소수 & 페이저”에서 체험' },
+    demo: { view: 'math', sub: 'complex', label: '수학 기초 “복소수 & 페이저”에서 체험' },
   },
   {
     term: 'arctan',
@@ -333,7 +333,84 @@ export const GLOSSARY: GlossaryEntry[] = [
         why: 'a+jb 를 크기·각도로 바꾸는 다리가 a = r·cosθ, b = r·sinθ.',
       },
     ],
-    demo: { view: 'math', label: '수학 기초 “복소수 & 페이저”에서 체험' },
+    demo: { view: 'math', sub: 'complex', label: '수학 기초 “복소수 & 페이저”에서 체험' },
+  },
+  {
+    term: '라디안',
+    aliases: ['rad', 'radian', '호도법'],
+    definition: '반지름 1인 원에서 그 각도만큼의 호(둘레) 길이로 잰 각도. 한 바퀴 360° = 2π rad.',
+    usage:
+      'ω = 2πf 의 2π 가 바로 “한 바퀴 = 2π rad”. 계산기·프로그램의 sin/cos/arctan 은 라디안을 쓰니 도(°)와 바꿀 때 주의.',
+    example: '60° = π/3 ≈ 1.047 rad · 도→라디안 ×π/180 · 라디안→도 ×180/π',
+    links: [
+      {
+        term: '각속도',
+        why: '각속도는 1초에 도는 각도를 라디안으로 잰 값이라, 한 바퀴(2π rad) × 1초에 도는 바퀴 수(f) = 2πf 가 된다.',
+      },
+      {
+        term: '삼각함수',
+        why: 'sin·cos 에 넣는 각도를 라디안으로 쓰면 미분·적분 공식이 깔끔해져서 공학 계산은 라디안이 기본이다.',
+      },
+    ],
+    demo: { view: 'math', sub: 'radian', label: '수학 기초 “호도법 & 삼각함수”에서 체험' },
+  },
+  {
+    term: '주기',
+    aliases: ['T', 'period', '주파수', 'f', 'Hz', '헤르츠'],
+    definition:
+      '파형이 한 번 반복되는 데 걸리는 시간 T [s]. 1초에 반복하는 횟수가 주파수 f [Hz] 이고 T = 1/f.',
+    usage: 'ω = 2πf = 2π/T 로 각속도와 이어진다. 한국 전기는 60 Hz → T ≈ 16.7 ms.',
+    example: 'f = 60 Hz → T = 1/60 ≈ 16.7 ms, ω = 120π ≈ 377 rad/s',
+    links: [
+      {
+        term: '각속도',
+        why: '한 주기 동안 정확히 한 바퀴(2π rad)를 돌기 때문에 ω = 2π/T 가 된다.',
+      },
+      {
+        term: '리액턴스',
+        why: '주파수가 높을수록(주기가 짧을수록) 전류가 빨리 바뀌어 인덕터는 더 막고(X_L↑) 커패시터는 더 잘 통과시킨다(X_C↓).',
+      },
+    ],
+    demo: { view: 'math', sub: 'period', label: '수학 기초 “주기·주파수·각속도”에서 체험' },
+  },
+  {
+    term: '실효값',
+    aliases: ['rms', 'RMS', 'Vrms', 'V_rms', '최대값', 'peak', 'Vm', '평균값'],
+    definition:
+      '같은 저항에 연결했을 때 똑같은 열을 내는 직류 값. 사인파는 실효값 = 최대값/√2 ≈ 0.707 × 최대값.',
+    usage:
+      '시험 문제에서 그냥 주어진 전압·전류(예: 100 V, V∠θ)는 실효값. 순시값 식 Vm·sin(ωt+θ) 의 Vm 만 최대값. 이 앱의 시뮬레이터·문제 연습 입력은 최대값(peak) 기준.',
+    example: '가정용 220 V(실효값) → 최대값 = 220 × √2 ≈ 311 V',
+    links: [
+      {
+        term: '극형식',
+        why: '국내 교재는 극형식 V∠θ 의 크기를 실효값으로 적어서, 순시값 식으로 바꿀 때 √2 를 곱한다.',
+      },
+      {
+        term: '옴의법칙',
+        why: 'V = I·Z 는 양쪽을 같은 기준(둘 다 실효값 또는 둘 다 최대값)으로 맞추면 그대로 성립한다. 섞으면 √2 배 틀린다.',
+      },
+    ],
+    demo: { view: 'math', sub: 'rms', label: '수학 기초 “최대값 & 실효값”에서 체험' },
+  },
+  {
+    term: '극형식',
+    aliases: ['polar', 'V∠θ', '직각좌표형', '지수형', '삼각함수형', '정현파 표시법', '순시값'],
+    definition:
+      '크기와 각도로 적는 복소수 표기 V∠θ. 같은 값을 직각좌표형 a+jb, 삼각함수형 V(cosθ+j·sinθ), 지수형 V·e^(jθ) 로도 쓴다.',
+    usage: '곱셈·나눗셈은 극형식(크기는 곱/나눔, 각도는 합/차), 덧셈·뺄셈은 직각좌표형으로 바꿔 계산한다.',
+    example: '10∠60° × 5∠30° = 50∠90° · 10∠60° ÷ 5∠30° = 2∠30°',
+    links: [
+      {
+        term: '복소수',
+        why: '극형식은 복소평면의 화살표를 “길이 + 방향”으로, a+jb 는 같은 화살표를 “가로 + 세로”로 읽은 것이다.',
+      },
+      {
+        term: '삼각함수',
+        why: '두 표기를 오가는 다리가 a = V·cosθ, b = V·sinθ.',
+      },
+    ],
+    demo: { view: 'math', sub: 'forms', label: '수학 기초 “정현파 표시법”에서 체험' },
   },
   {
     term: '차단주파수',

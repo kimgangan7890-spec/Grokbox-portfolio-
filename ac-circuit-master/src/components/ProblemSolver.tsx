@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { clearPending, peekPending } from '../lib/nav';
 import {
   checkStep,
   DIFFICULTY_LABEL,
@@ -215,11 +216,21 @@ function ProblemCard({
   );
 }
 
+function asTopic(v: string | null): Topic | null {
+  return TOPICS.includes(v as Topic) ? (v as Topic) : null;
+}
+
 export function ProblemSolver() {
-  const [topic, setTopic] = useState<Topic>('rlc-series');
+  // 목차별 문제 탭에서 gotoProblems(topic)로 들어오면 그 주제 문제 하나를 바로 띄운다
+  const [topic, setTopic] = useState<Topic>(() => asTopic(peekPending('problems')) ?? 'rlc-series');
   const [difficulty, setDifficulty] = useState<Difficulty>('intermediate');
   const [count, setCount] = useState(1);
-  const [problems, setProblems] = useState<Problem[]>([]);
+  const [problems, setProblems] = useState<Problem[]>(() => {
+    const t = asTopic(peekPending('problems'));
+    return t ? generateProblems(t, 'intermediate', 1) : [];
+  });
+
+  useEffect(() => clearPending('problems'), []);
 
   function generate() {
     setProblems(generateProblems(topic, difficulty, count));

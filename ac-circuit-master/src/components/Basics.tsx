@@ -1,3 +1,4 @@
+import { gotoMath } from '../lib/nav';
 import { GlossaryTerm } from './GlossaryTerm';
 
 /**
@@ -58,9 +59,62 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
         </div>
       </details>
 
-      {/* 3. R L C */}
+      {/* 3. 사인파 읽기 */}
       <details className="lesson">
-        <summary>3. 소자 3형제 — 저항 R · 인덕터 L · 커패시터 C</summary>
+        <summary>3. 사인파 읽기 — 각도 · 주기 · 실효값 · 위상</summary>
+        <div className="lesson-body">
+          <p>
+            교류는 <b>사인(sin) 곡선</b> 모양으로 오르내려서 "정현파 교류"라고 불러요. 교재의 식{' '}
+            <span className="mono">v(t) = Vm · sin(ωt + θ)</span> 하나에 필요한 게 다 들어 있어요.
+          </p>
+          <ul>
+            <li>
+              <b>Vm</b> = 꼭대기 높이(최대값). 콘센트 220 V 는{' '}
+              <GlossaryTerm t="실효값">실효값</GlossaryTerm>이고 최대값은 220 × √2 ≈ 311 V.
+            </li>
+            <li>
+              <b>ω</b> = <GlossaryTerm t="각속도">각속도</GlossaryTerm>, 1초에 도는 각도.{' '}
+              <span className="mono">ω = 2πf</span>, 한국 60 Hz 면 약 377 rad/s. 한 번 반복하는 시간이{' '}
+              <GlossaryTerm t="주기">주기</GlossaryTerm> T = 1/f.
+            </li>
+            <li>
+              각도는 도(°) 대신 <GlossaryTerm t="라디안">라디안</GlossaryTerm>으로도 써요. 360° = 2π, 90° = π/2.
+            </li>
+            <li>
+              <b>θ</b> = 위상. <span className="mono">+θ</span> 면 기준보다 먼저 출발(앞섬),{' '}
+              <span className="mono">−θ</span> 면 늦게 출발(뒤짐).
+            </li>
+            <li>
+              같은 사인파를 <span className="mono">V∠θ</span>(<GlossaryTerm t="극형식">극형식</GlossaryTerm>),{' '}
+              <span className="mono">a + jb</span>(복소수)로도 적어요. 계산이 훨씬 쉬워져서요.
+            </li>
+          </ul>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button className="ghost" onClick={() => gotoMath('radian')}>
+              → 호도법 & 삼각함수
+            </button>
+            <button className="ghost" onClick={() => gotoMath('period')}>
+              → 주기·각속도
+            </button>
+            <button className="ghost" onClick={() => gotoMath('rms')}>
+              → 최대값 & 실효값
+            </button>
+            <button className="ghost" onClick={() => gotoMath('leadlag')}>
+              → 앞섬·뒤짐
+            </button>
+            <button className="ghost" onClick={() => gotoMath('forms')}>
+              → 표시법 변환
+            </button>
+            <button className="ghost" onClick={() => gotoMath('polarops')}>
+              → 극형식 계산
+            </button>
+          </div>
+        </div>
+      </details>
+
+      {/* 4. R L C */}
+      <details className="lesson">
+        <summary>4. 소자 3형제 — 저항 R · 인덕터 L · 커패시터 C</summary>
         <div className="lesson-body">
           <ul>
             <li>
@@ -83,9 +137,9 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
         </div>
       </details>
 
-      {/* 4. 리액턴스 */}
+      {/* 5. 리액턴스 */}
       <details className="lesson">
-        <summary>4. 리액턴스 — 주파수에 따라 변하는 저항</summary>
+        <summary>5. 리액턴스 — 주파수에 따라 변하는 저항</summary>
         <div className="lesson-body">
           <p>
             L과 C가 교류에서 보이는 “저항 비슷한 값”을{' '}
@@ -96,15 +150,15 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
             <li className="mono">X_L = 2πfL — 주파수↑ 이면 커짐 (인덕터가 더 막음)</li>
             <li className="mono">X_C = 1/(2πfC) — 주파수↑ 이면 작아짐 (커패시터가 더 통함)</li>
           </ul>
-          <button className="ghost" onClick={() => onGoto('math')}>
+          <button className="ghost" onClick={() => gotoMath('derivative')}>
             → 수학 기초 "미분과 AC"에서 체험
           </button>
         </div>
       </details>
 
-      {/* 5. 임피던스 & 위상 */}
+      {/* 6. 임피던스 & 위상 */}
       <details className="lesson">
-        <summary>5. 임피던스와 위상각 — 크기 + 시간차</summary>
+        <summary>6. 임피던스와 위상각 — 크기 + 시간차</summary>
         <div className="lesson-body">
           <p>
             저항 R과 리액턴스 X를 합친 “총 저항”이{' '}
@@ -123,15 +177,15 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
             </li>
             <li>φ = 0: 순저항 / <GlossaryTerm t="공진">공진</GlossaryTerm>.</li>
           </ul>
-          <button className="ghost" onClick={() => onGoto('math')}>
+          <button className="ghost" onClick={() => gotoMath('complex')}>
             → 수학 기초 "복소수 & 페이저"에서 체험
           </button>
         </div>
       </details>
 
-      {/* 6. 공진 */}
+      {/* 7. 공진 */}
       <details className="lesson">
-        <summary>6. 공진 — L과 C가 서로 상쇄되는 순간</summary>
+        <summary>7. 공진 — L과 C가 서로 상쇄되는 순간</summary>
         <div className="lesson-body">
           <p>
             특정 주파수에서 <span className="mono">X_L = X_C</span> 가 되면 둘이 정확히 상쇄돼요. 그럼
@@ -145,9 +199,9 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
         </div>
       </details>
 
-      {/* 7. 그래프 읽는 법 */}
+      {/* 8. 그래프 읽는 법 */}
       <details className="lesson" open>
-        <summary>📊 7. 그래프 읽는 법 (제일 궁금해하신 부분)</summary>
+        <summary>📊 8. 그래프 읽는 법 (제일 궁금해하신 부분)</summary>
         <div className="lesson-body">
           {/* 시간영역 파형 */}
           <h4 className="lesson-h">① 시간영역 파형 v(t)</h4>

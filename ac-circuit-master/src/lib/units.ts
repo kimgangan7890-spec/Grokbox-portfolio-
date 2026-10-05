@@ -61,6 +61,11 @@ export function formatEng(value: number, unit = '', digits = 3): string {
   return `${num}${chosen[1]}${unit ? ' ' + unit : ''}`;
 }
 
+/** formatEng 와 같지만 접두어를 단위에 붙여 읽기 쉽게: "50 mH", "4.7 kΩ" */
+export function formatQty(value: number, unit: string, digits = 3): string {
+  return formatEng(value, unit, digits).replace(/^(\S+?)([pnµmkMG]) (\S+)$/u, '$1 $2$3');
+}
+
 /** 각도를 항상 -180..180 범위로 정규화 */
 export function wrapDeg(deg: number): number {
   let d = deg % 360;

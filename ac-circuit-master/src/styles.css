@@ -1023,6 +1023,306 @@ button.gterm:hover {
   background: #34d399;
 }
 
+/* 정현파 기초 하위 탭 (SineLessons) */
+@media (max-width: 720px) {
+  .math-viz {
+    grid-template-columns: 1fr;
+  }
+}
+.seg-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.seg-btns button.active {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+.math-list {
+  line-height: 1.7;
+  font-size: 13px;
+  padding-left: 20px;
+  margin: 10px 0;
+}
+.math-svg .unit-circle {
+  fill: none;
+  stroke: var(--grid-line);
+  stroke-width: 1.5;
+}
+.math-svg .arc-hl {
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+table.special-table td,
+table.special-table th {
+  text-align: center;
+}
+table.special-table tr.active td {
+  color: var(--accent);
+  font-weight: 600;
+}
+button.cell-btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+table.special-table tr.active button.cell-btn {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.math-svg .wave.ref {
+  stroke: var(--text-dim);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.lg-ref {
+  color: var(--text-dim);
+}
+.math-svg .rise {
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.math-svg .rise.ref {
+  stroke: var(--text-dim);
+}
+.math-svg .rise.pos {
+  stroke: var(--pos);
+}
+.math-svg .rise.neg {
+  stroke: var(--neg);
+}
+.math-svg .rise-dot.ref {
+  fill: var(--text-dim);
+}
+.math-svg .rise-dot.pos {
+  fill: var(--pos);
+}
+.math-svg .rise-dot.neg {
+  fill: var(--neg);
+}
+.math-svg .level {
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.math-svg .level.max {
+  stroke: var(--text-dim);
+}
+.math-svg .level.rms {
+  stroke: var(--accent-2);
+}
+.math-svg .level.avg {
+  stroke: #a78bfa;
+}
+.math-svg .svg-label.lv-rms {
+  fill: var(--accent-2);
+}
+.math-svg .svg-label.lv-avg {
+  fill: #a78bfa;
+}
+.math-svg .vec {
+  stroke-width: 2.5;
+}
+.math-svg .vec.dashed {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.math-svg .vec.va {
+  stroke: var(--accent);
+}
+.math-svg .vec.vb {
+  stroke: var(--accent-2);
+}
+.math-svg .vec.vr {
+  stroke: var(--text);
+}
+.math-svg .vec-dot.va,
+.math-svg .svg-label.va {
+  fill: var(--accent);
+}
+.math-svg .vec-dot.vb,
+.math-svg .svg-label.vb {
+  fill: var(--accent-2);
+}
+.math-svg .vec-dot.vr,
+.math-svg .svg-label.vr {
+  fill: var(--text);
+}
+.lg-va {
+  color: var(--accent);
+}
+.lg-vb {
+  color: var(--accent-2);
+}
+.lg-vr {
+  color: var(--text);
+}
+table.forms-table td {
+  vertical-align: top;
+  padding: 6px;
+}
+table.forms-table td.calc-val {
+  text-align: left;
+  word-break: break-word;
+}
+table.forms-table .calc-formula {
+  font-size: 11px;
+  margin-top: 2px;
+}
+.ops-steps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.final-line {
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+.practice-box {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.calc-basis {
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+}
+.calc-basis .hint {
+  margin: 0;
+}
+
+/* 목차별 문제 (ChapterPractice) */
+.chap {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 18px 20px 60px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chap-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  align-self: start;
+}
+.chap-toc-title {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+}
+button.chap-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 8px 10px;
+}
+button.chap-item.active {
+  border-color: var(--accent);
+  background: rgba(79, 209, 197, 0.12);
+  color: var(--text);
+}
+.chap-no {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-panel-2);
+  font-size: 12px;
+}
+button.chap-item.active .chap-no {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.chap-name {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.chap-score {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: ui-monospace, monospace;
+}
+button.chap-reset {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.chap-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.chap-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.chap-links .hint {
+  margin: 0;
+}
+.chap-modes {
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.chap-modes .hint {
+  margin: 0;
+}
+.chap-qtype {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.chap-answer {
+  flex-wrap: wrap;
+}
+.chap-answer input {
+  width: 170px;
+}
+.chap-answer .hint {
+  margin: 0;
+}
+.chap-inhint {
+  margin: 2px 0 0;
+}
+.chap-steps {
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  .chap {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 16px 50px;
+  }
+  .chap-toc {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .chap-toc-title {
+    display: none;
+  }
+  button.chap-item {
+    flex: none;
+  }
+  .chap-name {
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 720px) {
   .math-viz {
     grid-template-columns: 1fr;

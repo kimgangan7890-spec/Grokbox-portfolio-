@@ -96,12 +96,14 @@ export function Calculator() {
   const [c, setC] = useState('100n');
   const [f, setF] = useState('1k');
   const [v, setV] = useState('10');
+  const [vBasis, setVBasis] = useState<'peak' | 'rms'>('peak');
 
   const R = parseEng(r);
   const L = parseEng(l);
   const C = parseEng(c);
   const F = parseEng(f);
-  const V = parseEng(v);
+  // 계산 엔진은 peak 기준이라 실효값 입력은 ×√2 로 바꿔 넣는다
+  const V = vBasis === 'rms' ? parseEng(v) * Math.SQRT2 : parseEng(v);
 
   // 하나라도 잘못되면 계산 불가 표시
   const ok =
@@ -147,7 +149,29 @@ export function Calculator() {
         <InputField label="인덕턴스 L" unit="H" value={l} onChange={setL} range={[1e-9, 100]} />
         <InputField label="커패시턴스 C" unit="F" value={c} onChange={setC} range={[1e-15, 1]} />
         <InputField label="주파수 f" unit="Hz" value={f} onChange={setF} range={[0.01, 1e9]} />
-        <InputField label="전압 V(peak)" unit="V" value={v} onChange={setV} range={[1e-3, 1e5]} />
+        <InputField
+          label={vBasis === 'rms' ? '전압 V(실효값)' : '전압 V(peak)'}
+          unit="V"
+          value={v}
+          onChange={setV}
+          range={[1e-3, 1e5]}
+        />
+      </div>
+
+      <div className="row calc-basis">
+        <span className="hint">전압 입력 기준</span>
+        <div className="seg-btns">
+          <button type="button" className={vBasis === 'peak' ? 'active' : ''} onClick={() => setVBasis('peak')}>
+            최대값(peak)
+          </button>
+          <button type="button" className={vBasis === 'rms' ? 'active' : ''} onClick={() => setVBasis('rms')}>
+            실효값
+          </button>
+        </div>
+        <span className="hint">
+          시험 문제의 "100V" 처럼 그냥 주어진 전압은 보통 <GlossaryTerm t="실효값">실효값</GlossaryTerm>이에요.
+          {vBasis === 'rms' && Number.isFinite(V) && ` → 최대값 ${formatEng(V, 'V')} 로 바꿔 계산합니다.`}
+        </span>
       </div>
 
       {!ok && (
@@ -201,6 +225,7 @@ export function Calculator() {
             value={deg(phi)}
           />
           <ResultRow name="전류 I(peak)" formula="V/|Z|" value={fmt(Ip, 'A')} />
+          <ResultRow name="전류 I(실효값)" term="실효값" formula="I(peak)/√2" value={fmt(Ip / Math.SQRT2, 'A')} />
           <ResultRow name="유효전력 P" formula="V_rms·I_rms·cosφ" value={fmt(P, 'W')} />
           <ResultRow name="무효전력 Q" formula="V_rms·I_rms·sinφ" value={fmt(Qr, 'VAR')} />
           <ResultRow
