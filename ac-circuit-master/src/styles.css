@@ -84,6 +84,17 @@ select {
   background: var(--bg-panel-2);
   border-bottom: 1px solid var(--border);
   flex: none;
+  /* 좁은 화면: 줄바꿈 대신 탭 줄 자체를 가로 스크롤 (페이지는 넘치지 않음) */
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.tabnav-brand,
+.tabnav button {
+  flex: none;
+  white-space: nowrap;
 }
 .tabnav-brand {
   font-weight: 700;
@@ -105,6 +116,18 @@ select {
   background: var(--accent);
   color: var(--on-accent);
   border-color: var(--accent);
+}
+@media (max-width: 560px) {
+  .tabnav {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .tabnav-brand {
+    margin-right: 4px;
+  }
+  .tabnav button {
+    padding: 5px 9px;
+  }
 }
 
 /* simulator 뷰: 툴바 / 작업영역 / 시각화 3행 */
