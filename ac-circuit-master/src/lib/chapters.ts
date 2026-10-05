@@ -2419,7 +2419,7 @@ const CH6: Chapter = {
   no: 6,
   title: '임피던스와 위상각 — 크기 + 시간차',
   summary:
-    'Z = R + jX. 크기 |Z| = √(R² + X²), 위상각 φ = arctan(X/R). X > 0 이면 유도성(전압이 앞섬), X < 0 이면 용량성.',
+    'Z = R + jX. 크기 |Z| = √(R² + X²), 위상각 φ = arctan(X/R). X > 0 이면 유도성(전압이 앞섬), X < 0 이면 용량성. 역률 cosθ = R/|Z| = V_R/V, 소자 전압은 벡터로 더한다.',
   math: [
     { sub: 'arctan', label: '역삼각함수 & 위상각' },
     { sub: 'complex', label: '복소수 & 페이저' },
@@ -2513,6 +2513,44 @@ const CH6: Chapter = {
         { text: '−90°', correct: false },
       ],
       explain: 'φ = arctan(0/R) = 0°. X_L 과 X_C 가 상쇄된 이 상태가 다음 장의 공진이에요.',
+    },
+    {
+      id: 'pf-def',
+      given: '직렬 회로의 역률 cosθ 를 나타낸 식으로 옳은 것은? (θ = 전압과 전류의 위상차)',
+      options: [
+        { text: 'cosθ = R / |Z| = V_R / V', correct: true },
+        { text: 'cosθ = |Z| / R = V / V_R', correct: false },
+        { text: 'cosθ = X / R = V_X / V_R', correct: false },
+        { text: 'cosθ = X / |Z|', correct: false },
+      ],
+      explain:
+        '역률은 전압·전류 위상차의 코사인. 임피던스 삼각형(R, X, |Z|)과 전압 삼각형(V_R, V_X, V)은 닮은꼴이라 cosθ = 밑변/빗변 = R/|Z| = V_R/V 예요. 빗변이 항상 더 기니 역률은 1 이하. (X/R 은 tanθ, X/|Z| 는 sinθ)',
+      concept: '관련 개념: 직렬이면 전류가 같으니 V_R = IR, V = I|Z| → V_R/V = R/|Z|',
+    },
+    {
+      id: 'pf-lead-lag',
+      given: 'R–C 직렬 회로에서 전류와 전압의 관계로 옳은 것은?',
+      options: [
+        { text: '전류가 전압보다 θ 만큼 앞선다(진상)', correct: true },
+        { text: '전류가 전압보다 θ 만큼 뒤진다(지상)', correct: false },
+        { text: '항상 같은 위상이다', correct: false },
+      ],
+      explain:
+        'R–L 직렬은 인덕터 때문에 전류가 뒤지고(지상), R–C 직렬은 커패시터 때문에 전류가 앞서요(진상). R–L–C 는 X_L > X_C 면 지상, X_L < X_C 면 진상.',
+    },
+    {
+      id: 'v-vector-sum',
+      given:
+        'R = 3 Ω, X_L = 8 Ω, X_C = 4 Ω 직렬 회로에 전류 2 A 가 흐른다. 각 소자 전압은 V_R = 6 V, V_L = 16 V, V_C = 8 V. 전원 전압은?',
+      options: [
+        { text: '10 V', correct: true },
+        { text: '30 V', correct: false },
+        { text: '14 V', correct: false },
+        { text: '18 V', correct: false },
+      ],
+      explain:
+        '교류에서 소자 전압은 방향(위상)이 달라 벡터로 더해요. V_L(+j16)과 V_C(−j8)는 반대 방향이라 상쇄되어 j8 이 남고, V = √(6² + 8²) = 10 V. 숫자만 더한 30 V 는 함정이에요. 검산: |Z| = √(3² + 4²) = 5 Ω, V = 2 × 5 = 10 V.',
+      concept: '관련 개념: V = V_R + V_L + V_C 는 벡터합 → |V| = √(V_R² + (V_L − V_C)²)',
     },
   ],
   calc: [
@@ -2652,6 +2690,95 @@ const CH6: Chapter = {
         };
       },
     },
+    {
+      id: 'pf',
+      make: () => {
+        const [R, X0, Z] = pick(TRIPLES);
+        const X = pick([1, -1]) * X0;
+        const theta = (Math.atan2(X0, R) * 180) / Math.PI;
+        return {
+          prompt: `그림의 직렬 회로(R = ${R} Ω, ${X < 0 ? `X_C = ${-X} Ω` : `X_L = ${X} Ω`})의 역률 cosθ 는?`,
+          unit: '',
+          answer: R / Z,
+          inputHint: '0 ~ 1 사이 소수. 예: 0.6',
+          steps: [
+            `|Z| = √(${R}² + ${X0}²) = ${Z} Ω`,
+            `cosθ = R / |Z| = ${R} / ${Z} = ${n(R / Z)}`,
+            `θ = ${n(theta)}° — ${X < 0 ? '용량성이라 전류가 앞선다(진상)' : '유도성이라 전류가 뒤진다(지상)'}`,
+          ],
+          figure: rxCircuit(R, X),
+        };
+      },
+    },
+    {
+      id: 'v-split',
+      make: () => {
+        const [R, X, Z] = pick(TRIPLES);
+        const XC = pick([2, 3, 4, 5]) * (X >= 10 ? 10 : 1);
+        const XL = X + XC;
+        const I = pick([1, 2, 5]);
+        const V = I * Z;
+        const ask = pick(['VR', 'VL', 'VC'] as const);
+        const val = { VR: I * R, VL: I * XL, VC: I * XC }[ask];
+        const name = { VR: 'V_R(저항 전압)', VL: 'V_L(인덕터 전압)', VC: 'V_C(커패시터 전압)' }[ask];
+        return {
+          prompt: `그림의 직렬 RLC 회로(R = ${R} Ω, X_L = ${XL} Ω, X_C = ${XC} Ω)에 실효값 ${V} V 를 걸었다. ${name} 는?`,
+          unit: 'V',
+          answer: val,
+          steps: [
+            `X = X_L − X_C = ${XL} − ${XC} = ${X} Ω → |Z| = √(${R}² + ${X}²) = ${Z} Ω`,
+            `직렬이라 전류는 모두 같다: I = V / |Z| = ${V} / ${Z} = ${I} A`,
+            `V_R = ${I} × ${R} = ${I * R} V, V_L = ${I} × ${XL} = ${I * XL} V, V_C = ${I} × ${XC} = ${I * XC} V`,
+            `검산(벡터합): √(${I * R}² + (${I * XL} − ${I * XC})²) = ${V} V — 숫자 합 ${I * (R + XL + XC)} V 가 아니다`,
+          ],
+          figure: circuitFigure(
+            ladder({
+              source: { kind: 'acsource', value: V * Math.SQRT2, freqHz: 60, text: `${V} V(실효) · 60 Hz` },
+              series: [
+                { kind: 'inductor', value: lFor(XL, 60), text: `X_L = ${XL} Ω` },
+                { kind: 'capacitor', value: cFor(XC, 60), text: `X_C = ${XC} Ω` },
+              ],
+              shunt: [{ kind: 'resistor', value: R, text: `${R} Ω` }],
+            }),
+          ),
+        };
+      },
+    },
+    {
+      id: 'g-v-triangle',
+      make: () => {
+        const [VR, VX, V] = pick([
+          [6, 8, 10],
+          [8, 6, 10],
+          [5, 5 * Math.sqrt(3), 10],
+          [5 * Math.sqrt(3), 5, 10],
+        ] as const);
+        const sign = pick([1, -1]);
+        const theta = (Math.atan2(VX, VR) * 180) / Math.PI;
+        return {
+          prompt: '페이저도는 직렬 회로의 저항 전압 V_R(전류와 같은 방향)과 전원 전압 V 다. 이 회로의 역률 cosθ 는?',
+          unit: '',
+          answer: VR / V,
+          tolPct: 4,
+          inputHint: '눈금(원 간격 5 V)으로 길이를 읽어요. 예: 0.8',
+          steps: [
+            `V_R ≈ ${n(VR)} V, V ≈ ${V} V (원 눈금으로 읽기)`,
+            `cosθ = V_R / V = ${n(VR)} / ${V} = ${n(VR / V)}`,
+            `θ = ${n(theta)}° — V 가 V_R(=전류)보다 ${sign > 0 ? '앞서니 유도성(전류 지상)' : '뒤지니 용량성(전류 진상)'}`,
+          ],
+          figure: {
+            type: 'phasor',
+            maxMag: 10,
+            ringStep: 5,
+            unit: 'V',
+            vecs: [
+              { mag: VR, deg: 0, label: 'V_R', tone: 'v' },
+              { mag: V, deg: sign * theta, label: 'V', tone: 'v' },
+            ],
+          },
+        };
+      },
+    },
   ],
 };
 
@@ -2676,7 +2803,7 @@ const CH7: Chapter = {
   id: 'resonance',
   no: 7,
   title: '공진 — L 과 C 가 서로 상쇄되는 순간',
-  summary: 'X_L = X_C 가 되는 주파수 f₀ = 1/(2π√(LC)) 에서 리액턴스가 사라져 Z = R(최소), 전류는 최대.',
+  summary: 'X_L = X_C 가 되는 주파수 f₀ = 1/(2π√(LC)) 에서 리액턴스가 사라져 Z = R(최소), 전류는 최대. 이때 L·C 전압은 전원의 Q = (1/R)√(L/C) 배로 커진다(전압 확대율).',
   problemTopics: ['resonance'],
   mc: [
     {
@@ -2757,8 +2884,107 @@ const CH7: Chapter = {
       explain: '공진에서 Z 가 최소(=R)라 전류가 최대, 저항 전압도 최대가 돼요. 그래서 대역통과 필터처럼 봉우리가 생깁니다.',
       figure: { type: 'bode', kind: 'bandpass', f0: 1000, q: 2, fMin: 10, fMax: 100000 },
     },
+    {
+      id: 'res-5points',
+      given: '직렬 공진의 특징으로 틀린 것은?',
+      options: [
+        { text: '임피던스가 최대가 되어 전류가 최소가 된다', correct: true },
+        { text: '임피던스의 허수부가 0 이다 (X_L = X_C)', correct: false },
+        { text: '공진 주파수는 f₀ = 1/(2π√(LC)) 이다', correct: false },
+        { text: '전압 확대율 Q = (1/R)√(L/C) 이다', correct: false },
+      ],
+      explain:
+        '직렬 공진 5가지: ① 허수부 = 0 (X_L = X_C) ② 임피던스 최소 (Z = R) ③ 전류 최대 (I = V/R) ④ f₀ = 1/(2π√(LC)) ⑤ Q = (1/R)√(L/C). “임피던스 최대·전류 최소”는 병렬 공진 쪽 성질이에요.',
+    },
+    {
+      id: 'q-ratio',
+      given: '직렬 공진에서 전압 확대율 Q 를 나타낸 식이 아닌 것은?',
+      options: [
+        { text: 'Q = R / (ω₀L)', correct: true },
+        { text: 'Q = V_L / V', correct: false },
+        { text: 'Q = ω₀L / R', correct: false },
+        { text: 'Q = 1 / (ω₀CR)', correct: false },
+      ],
+      explain:
+        '공진이면 V = V_R 이니 Q = V_L/V = V_L/V_R = IX_L/IR = ω₀L/R. 커패시터 쪽으로 보면 Q = V_C/V = X_C/R = 1/(ω₀CR). 두 식을 곱하면 Q² = L/(CR²) → Q = (1/R)√(L/C). R/(ω₀L) 은 뒤집힌 식이에요.',
+    },
+    {
+      id: 'q-danger',
+      given: '직렬 공진 회로에서 인덕터 양단 전압이 전원 전압보다 클 수 있을까?',
+      options: [
+        { text: '그렇다 — Q 배까지 커진다', correct: true },
+        { text: '아니다 — 소자 전압은 전원 전압을 넘을 수 없다', correct: false },
+        { text: '공진 때는 0 이 된다', correct: false },
+      ],
+      explain:
+        '예: R = 5 Ω, X_L = X_C = 50 Ω, 전원 10 V → I = 2 A, V_L = V_C = 100 V. 전원의 10배(Q = 10)! V_L 과 V_C 는 반대 방향이라 서로 상쇄돼 전원 쪽에서는 안 보일 뿐이에요. 그래서 공진 회로의 L·C 는 내압을 넉넉히 골라야 합니다.',
+      reverse: true,
+    },
+    {
+      id: 'q-trap',
+      given: 'R = 10 Ω, X_L = 40 Ω, X_C = 20 Ω 직렬 회로에서 Q = X_L/R = 4 로 “전압 확대율 4배”라고 했다. 옳을까?',
+      options: [
+        { text: '틀렸다 — X_L ≠ X_C 라 공진이 아니므로 이 식을 쓸 수 없다', correct: true },
+        { text: '옳다 — Q = X_L/R 은 언제나 성립한다', correct: false },
+        { text: '옳다 — X_C 는 Q 와 상관없다', correct: false },
+      ],
+      explain:
+        'Q = V_L/V = X_L/R 은 공진(X_L = X_C, Z = R)일 때만 성립해요. 여기선 |Z| = √(10² + 20²) ≈ 22.4 Ω 이라 V_L/V = 40/22.4 ≈ 1.79 배일 뿐이에요.',
+    },
   ],
   calc: [
+    {
+      id: 'q-mag',
+      make: () => {
+        const R = pick([2, 5, 10]);
+        const X = R * pick([5, 10, 20]);
+        const V = pick([1, 10, 20]);
+        const I = V / R;
+        return {
+          prompt: `그림의 직렬 RLC (R = ${R} Ω, X_L = X_C = ${X} Ω) 에 ${V} V(실효값)를 걸었다. 인덕터 양단 전압 V_L 은?`,
+          unit: 'V',
+          answer: I * X,
+          steps: [
+            `X_L = X_C → 공진, Z = R = ${R} Ω`,
+            `I = V / R = ${V} / ${R} = ${n(I)} A`,
+            `V_L = I × X_L = ${n(I)} × ${X} = ${n(I * X)} V (V_C 도 같은 크기)`,
+            `전원의 ${X / R} 배 → 전압 확대율 Q = X_L / R = ${X / R}`,
+          ],
+          figure: seriesRlcFigure(lFor(X, 1000), cFor(X, 1000), R, {
+            vPeak: V * Math.SQRT2,
+            srcText: `${V} V`,
+            lText: `X_L = ${X} Ω`,
+            cText: `X_C = ${X} Ω`,
+            rText: `${R} Ω`,
+          }),
+        };
+      },
+    },
+    {
+      id: 'q-formula',
+      make: () => {
+        const [L, C] = pick([
+          [10e-3, 1e-6],
+          [0.1, 10e-6],
+          [1, 1e-6],
+          [40e-3, 100e-9],
+        ] as const);
+        const R = pick([5, 10, 20]);
+        const root = Math.sqrt(L / C);
+        const Q = root / R;
+        return {
+          prompt: `그림의 직렬 RLC (R = ${R} Ω, L = ${e(L, 'H')}, C = ${e(C, 'F')}) 의 전압 확대율(선택도) Q 는?`,
+          unit: '',
+          answer: Q,
+          steps: [
+            'Q = (1/R) · √(L/C)',
+            `√(L/C) = √(${e(L, 'H')} / ${e(C, 'F')}) = ${n(root)} Ω`,
+            `Q = ${n(root)} / ${R} = ${n(Q)}`,
+          ],
+          figure: seriesRlcFigure(L, C, R),
+        };
+      },
+    },
     {
       id: 'f0',
       make: () => {

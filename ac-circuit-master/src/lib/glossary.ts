@@ -210,6 +210,23 @@ export const GLOSSARY: GlossaryEntry[] = [
     demo: { view: 'math', sub: 'complex', label: '수학 기초 “복소수 & 페이저”에서 체험' },
   },
   {
+    term: '역률',
+    aliases: ['power factor', 'PF', 'cosθ', 'cos θ', '역률각'],
+    definition: '전압과 전류의 위상차 θ 의 코사인 값. 직렬 회로에서 cosθ = R/|Z| = V_R/V.',
+    usage: '0 ~ 1 사이. 1 이면 순저항(위상차 0), 리액턴스가 클수록 작아진다. 전류가 뒤지면 지상(유도성), 앞서면 진상(용량성) 역률.',
+    example: 'R = 3 Ω, X_L = 4 Ω → |Z| = 5 Ω, cosθ = 3/5 = 0.6 (지상)',
+    links: [
+      {
+        term: '위상각',
+        why: '역률은 위상각 θ 를 코사인으로 바꾼 값이다. θ 가 클수록(리액턴스↑) 역률은 작아진다.',
+      },
+      {
+        term: '임피던스',
+        why: '임피던스 삼각형(R, X, |Z|)에서 밑변 ÷ 빗변 = R/|Z| 가 바로 cosθ.',
+      },
+    ],
+  },
+  {
     term: 'arctan',
     aliases: ['역탄젠트', 'atan', 'tan⁻¹', '역삼각함수'],
     definition: 'tan의 역함수. tan(φ)=x 일 때 φ = arctan(x).',
@@ -272,9 +289,9 @@ export const GLOSSARY: GlossaryEntry[] = [
   },
   {
     term: '품질계수',
-    aliases: ['Q', 'quality factor', 'Q factor', '선택도'],
+    aliases: ['Q', 'quality factor', 'Q factor', '선택도', '전압 확대율', '전압확대율'],
     definition: '공진의 “날카로움”을 나타내는 무차원 수. Q = (1/R)√(L/C).',
-    usage: 'Q가 클수록 대역폭이 좁아 선택도가 높다. BW = f₀/Q.',
+    usage: 'Q가 클수록 대역폭이 좁아 선택도가 높다. BW = f₀/Q. 직렬 공진에서는 Q = V_L/V = V_C/V — L·C 에 전원의 Q 배 전압이 걸려 “전압 확대율”이라고도 한다.',
     example: 'R=100Ω, L=10mH, C=100nF → Q ≈ 3.16',
     links: [
       {
