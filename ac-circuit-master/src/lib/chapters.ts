@@ -2443,7 +2443,8 @@ function rxCircuit(R: number, X: number, opts: { vPeak?: number; srcText?: strin
 const CH6: Chapter = {
   id: 'impedance',
   no: 6,
-  title: '임피던스와 위상각 — 크기 + 시간차',
+  label: '6-1',
+  title: '직렬 회로 — 임피던스와 위상각',
   summary:
     'Z = R + jX. 크기 |Z| = √(R² + X²), 위상각 φ = arctan(X/R). X > 0 이면 유도성(전압이 앞섬), X < 0 이면 용량성. 역률 cosθ = R/|Z| = V_R/V, 소자 전압은 벡터로 더한다.',
   math: [
@@ -2888,6 +2889,298 @@ const CH6: Chapter = {
 };
 
 // ─────────────────────────────────────────────────────────────
+// 6-2. 병렬 회로와 어드미턴스 — 교재 3장 R·L·C 병렬 (다산에듀 9강 대조)
+// 직렬과 "뒤집히는" 것들이 핵심: 같은 것은 전압, 더하는 것은 전류(벡터합),
+// Y = 1/Z = G + jB, 위상각 θ = arctan(R/X), 역률 cosθ = I_R/I = G/Y = X/√(R² + X²).
+// ─────────────────────────────────────────────────────────────
+
+/** 병렬 회로 그림: 전원(실효값 V, 60 Hz) 옆에 소자를 모두 나란히 */
+function parallelFigure(V: number, parts: { kind: 'resistor' | 'inductor' | 'capacitor'; X: number }[]) {
+  const f = 60;
+  return circuitFigure(
+    ladder({
+      source: { kind: 'acsource', value: V * Math.SQRT2, freqHz: f, text: `${V} V(실효) · 60 Hz` },
+      series: [],
+      shunt: parts.map((p) =>
+        p.kind === 'resistor'
+          ? { kind: 'resistor' as const, value: p.X, text: `${p.X} Ω` }
+          : p.kind === 'inductor'
+            ? { kind: 'inductor' as const, value: lFor(p.X, f), text: `X_L = ${p.X} Ω` }
+            : { kind: 'capacitor' as const, value: cFor(p.X, f), text: `X_C = ${p.X} Ω` },
+      ),
+    }),
+  );
+}
+
+/** R‖X 두 소자 병렬: 전류가 정수로 떨어지도록 V = a·b·m, R = b·m, X = a·m → I_R = a, I_X = b, I = c */
+function parallelPair() {
+  for (;;) {
+    const [a, b, c] = pick(TRIPLES);
+    const m = pick([2, 3, 4, 5, 6, 10]);
+    const V = a * b * m;
+    if (V > 300) continue;
+    return { V, R: b * m, X: a * m, IR: a, IX: b, I: c };
+  }
+}
+
+/** R‖L‖C 세 소자 병렬: 전류가 모두 정수이고 전체 전류도 정수인 조합 (강의 예제 120 V·15·12·30 Ω 은 제외) */
+const PAR_RLC: { V: number; R: number; XL: number; XC: number; IR: number; IL: number; IC: number; I: number }[] = (() => {
+  const out: { V: number; R: number; XL: number; XC: number; IR: number; IL: number; IC: number; I: number }[] = [];
+  for (const V of [24, 30, 36, 48, 60, 72, 90, 100, 120]) {
+    const divs: number[] = [];
+    for (let d = 2; d <= V; d++) if (V % d === 0 && V / d <= 20) divs.push(d);
+    for (const R of divs)
+      for (const XL of divs)
+        for (const XC of divs) {
+          const IR = V / R;
+          const IL = V / XL;
+          const IC = V / XC;
+          if (IL === IC) continue;
+          const I = Math.hypot(IR, IC - IL);
+          if (!Number.isInteger(I)) continue;
+          if (V === 120 && R === 15 && XL === 12 && XC === 30) continue;
+          out.push({ V, R, XL, XC, IR, IL, IC, I });
+        }
+  }
+  return out;
+})();
+
+const CH6B: Chapter = {
+  id: 'parallel',
+  no: 6,
+  label: '6-2',
+  title: '병렬 회로 — 어드미턴스·전류 벡터합',
+  summary:
+    '병렬은 전압이 같고 전류를 벡터로 더해요: I = √(I_R² + (I_C − I_L)²). 임피던스의 역수 어드미턴스 Y = 1/Z = G + jB(G 컨덕턴스, B 서셉턴스, 단위 S). 위상각 θ = arctan(R/X), 역률 cosθ = I_R/I = G/Y = X/√(R² + X²) — 직렬과 R·X 자리가 뒤집혀요.',
+  math: [
+    { sub: 'arctan', label: '역삼각함수 & 위상각' },
+    { sub: 'polarops', label: '극형식 사칙연산' },
+  ],
+  mc: [
+    {
+      id: 'p-same-v',
+      given: 'R, L, C 를 병렬로 연결했다. 세 소자에 똑같이 걸리는 것은?',
+      options: [
+        { text: '전압 — 모두 같은 두 점 사이에 연결돼 있으니까', correct: true },
+        { text: '전류', correct: false },
+        { text: '위상차', correct: false },
+        { text: '임피던스', correct: false },
+      ],
+      explain: '병렬은 각 소자가 같은 두 점에 걸려 있어 전압이 같아요. 그래서 전압을 기준(가로축)으로 두고, 소자마다 다른 전류를 벡터로 더해요. (직렬은 반대로 전류가 같고 전압을 더해요.)',
+      concept: '관련 개념: 직렬 = 전류 공통·전압 합, 병렬 = 전압 공통·전류 합',
+    },
+    {
+      id: 'p-admittance',
+      given: '어드미턴스 Y 에 대한 설명으로 옳은 것은?',
+      options: [
+        { text: '임피던스의 역수 Y = 1/Z 이고, 단위는 S(지멘스)', correct: true },
+        { text: '임피던스와 같은 것이고 단위는 Ω', correct: false },
+        { text: '저항만의 역수이고 리액턴스와는 관계없다', correct: false },
+        { text: '전압과 전류를 곱한 값', correct: false },
+      ],
+      explain: '어드미턴스는 "전류가 얼마나 잘 흐르나"를 나타내는 값으로 Y = 1/Z = I/V. 병렬에서는 각 소자의 어드미턴스를 그냥 더하면 돼서 계산이 편해요(직렬에서 임피던스를 더하는 것처럼).',
+      concept: '관련 개념: Y = 1/Z, 병렬은 Y 끼리 더한다',
+    },
+    {
+      id: 'p-g-b',
+      given: '어드미턴스를 Y = G + jB 로 쓸 때 G 와 B 의 이름은?',
+      options: [
+        { text: 'G = 컨덕턴스(저항 쪽), B = 서셉턴스(리액턴스 쪽)', correct: true },
+        { text: 'G = 서셉턴스, B = 컨덕턴스', correct: false },
+        { text: 'G = 리액턴스, B = 저항', correct: false },
+        { text: 'G = 임피던스, B = 어드미턴스', correct: false },
+      ],
+      explain: '임피던스 Z = R + jX 의 R(저항)·X(리액턴스)에 대응해서, 어드미턴스 Y = G + jB 의 G 는 컨덕턴스(R‖ 이면 1/R), B 는 서셉턴스예요. 둘 다 단위는 S.',
+    },
+    {
+      id: 'p-y-sign',
+      given: '병렬 회로의 어드미턴스에서 인덕터와 커패시터 항의 부호로 옳은 것은?',
+      options: [
+        { text: '인덕터 −j(1/X_L), 커패시터 +j(1/X_C) — 임피던스와 부호가 반대', correct: true },
+        { text: '인덕터 +j(1/X_L), 커패시터 −j(1/X_C) — 임피던스와 같은 부호', correct: false },
+        { text: '둘 다 +j', correct: false },
+      ],
+      explain: '역수를 취하면 j 가 뒤집혀요: 1/(jX_L) = −j/X_L, 1/(−jX_C) = +j/X_C (1/j = −j 이므로). 그래서 Y = 1/R + j(1/X_C − 1/X_L) = 1/R + j(ωC − 1/(ωL)).',
+      concept: '관련 개념: 1/j = −j',
+    },
+    {
+      id: 'p-pf-flip',
+      given: 'R 과 X 가 병렬로 연결된 회로의 역률 cosθ 는?',
+      options: [
+        { text: 'X / √(R² + X²)', correct: true },
+        { text: 'R / √(R² + X²)', correct: false },
+        { text: 'R / X', correct: false },
+        { text: '√(R² + X²) / R', correct: false },
+      ],
+      explain: '병렬 역률은 cosθ = I_R / I = G / Y. 전압이 같으니 I_R = V/R, I_X = V/X 를 넣고 정리하면 X / √(R² + X²) 가 돼요. 직렬의 R / √(R² + X²) 와 R·X 자리가 바뀌니 시험에서 자주 함정으로 나와요.',
+      concept: '관련 개념: 직렬 cosθ = R/|Z|, 병렬 cosθ = X/√(R² + X²)',
+    },
+    {
+      id: 'p-theta-flip',
+      given: 'R 과 X 가 병렬일 때 전압과 전류의 위상차 θ 는?',
+      options: [
+        { text: 'θ = arctan(R / X)', correct: true },
+        { text: 'θ = arctan(X / R)', correct: false },
+        { text: 'θ = arctan(R · X)', correct: false },
+      ],
+      explain: '병렬에서는 tanθ = I_X / I_R = (V/X) / (V/R) = R / X. 직렬의 arctan(X/R) 과 반대예요. 전류로 쓰면 θ = arctan(I_X / I_R).',
+    },
+    {
+      id: 'p-rc-lead',
+      given: 'R–C 병렬 회로에서 전체 전류와 전압의 관계는?',
+      options: [
+        { text: '전류가 전압보다 θ 만큼 앞선다 (용량성)', correct: true },
+        { text: '전류가 전압보다 θ 만큼 뒤진다 (유도성)', correct: false },
+        { text: '항상 같은 위상이다', correct: false },
+      ],
+      explain: '커패시터에 흐르는 전류는 전압보다 90° 앞서요. 저항 전류(전압과 같은 위상)와 벡터로 더하면 전체 전류는 그 사이, 전압보다 θ 앞선 방향이 돼요. R–L 병렬이면 반대로 뒤져요.',
+      reverse: true,
+    },
+    {
+      id: 'p-il-big',
+      given: 'R–L–C 병렬 회로에서 I_L 이 I_C 보다 컸다. 이 회로는?',
+      options: [
+        { text: '유도성 — 전체 전류가 전압보다 뒤진다', correct: true },
+        { text: '용량성 — 전체 전류가 전압보다 앞선다', correct: false },
+        { text: '공진 — 위상차 0', correct: false },
+      ],
+      explain: 'I_L(−j 방향)과 I_C(+j 방향)는 서로 상쇄되고, 큰 쪽이 남아요. I_L 이 크면 −j 쪽이 남아 전류가 뒤지는 유도성. 병렬에서는 리액턴스가 "작은" 소자 쪽 전류가 커진다는 점에 주의하세요.',
+      concept: '관련 개념: I = √(I_R² + (I_C − I_L)²)',
+    },
+  ],
+  calc: [
+    {
+      id: 'p-current',
+      make: () => {
+        const { V, R, X, IR, IX, I } = parallelPair();
+        const ind = pick([true, false]);
+        const nm = ind ? 'X_L' : 'X_C';
+        return {
+          prompt: `그림처럼 실효값 ${V} V 전원에 R = ${R} Ω 과 ${nm} = ${X} Ω 을 병렬로 연결했다. 전원에서 나오는 전체 전류(실효값)는?`,
+          unit: 'A',
+          answer: I,
+          steps: [
+            `병렬이라 전압이 같아요: I_R = V/R = ${V}/${R} = ${IR} A, I_${ind ? 'L' : 'C'} = V/${nm} = ${V}/${X} = ${IX} A`,
+            `${ind ? 'I_L 은 90° 뒤져 −j' : 'I_C 는 90° 앞서 +j'}: I = ${IR} ${ind ? '−' : '+'} j${IX} A`,
+            `|I| = √(${IR}² + ${IX}²) = ${I} A (그냥 더한 ${IR + IX} A 가 아니에요)`,
+          ],
+          figure: parallelFigure(V, [
+            { kind: 'resistor', X: R },
+            { kind: ind ? 'inductor' : 'capacitor', X },
+          ]),
+        };
+      },
+    },
+    {
+      id: 'p-pf',
+      make: () => {
+        const { V, R, X, IR, IX, I } = parallelPair();
+        const ind = pick([true, false]);
+        const nm = ind ? 'X_L' : 'X_C';
+        return {
+          prompt: `그림처럼 실효값 ${V} V 에 R = ${R} Ω 과 ${nm} = ${X} Ω 이 병렬로 연결돼 있다. 이 회로의 역률 cosθ 는?`,
+          unit: '',
+          answer: IR / I,
+          steps: [
+            `I_R = ${V}/${R} = ${IR} A, I_X = ${V}/${X} = ${IX} A → I = √(${IR}² + ${IX}²) = ${I} A`,
+            `cosθ = I_R / I = ${IR} / ${I} = ${n(IR / I)}`,
+            `공식으로: X / √(R² + X²) = ${X} / √(${R}² + ${X}²) = ${n(X / Math.hypot(R, X))} — 직렬의 R/|Z| 와 반대`,
+          ],
+          figure: parallelFigure(V, [
+            { kind: 'resistor', X: R },
+            { kind: ind ? 'inductor' : 'capacitor', X },
+          ]),
+        };
+      },
+    },
+    {
+      id: 'p-theta',
+      make: () => {
+        const { V, R, X, IR, IX } = parallelPair();
+        const ind = pick([true, false]);
+        const nm = ind ? 'X_L' : 'X_C';
+        // 전압이 전류보다 앞선 각(+). 병렬 R‖L 은 전류가 뒤지므로 +, R‖C 는 −
+        const phi = ((ind ? 1 : -1) * Math.atan2(R, X) * 180) / Math.PI;
+        return {
+          prompt: `그림처럼 R = ${R} Ω 과 ${nm} = ${X} Ω 을 병렬로 연결했다. 전압이 전류보다 앞선 각 θ 는 몇 도? (전압이 뒤지면 음수)`,
+          unit: '°',
+          answer: phi,
+          check: 'angle',
+          steps: [
+            `병렬은 tanθ = I_X / I_R = R / X = ${R} / ${X} = ${n(R / X, 4)} (직렬의 X/R 과 반대)`,
+            `θ = arctan(${n(R / X, 4)}) = ${n(Math.abs(phi), 3)}°`,
+            ind ? 'R‖L: 전류가 뒤지니 전압이 앞섬 → +' : 'R‖C: 전류가 앞서니 전압이 뒤짐 → −',
+          ],
+          figure: parallelFigure(V, [
+            { kind: 'resistor', X: R },
+            { kind: ind ? 'inductor' : 'capacitor', X },
+          ]),
+        };
+      },
+    },
+    {
+      id: 'p-rlc-current',
+      make: () => {
+        const s = pick(PAR_RLC);
+        return {
+          prompt: `그림의 R–L–C 병렬 회로(R = ${s.R} Ω, X_L = ${s.XL} Ω, X_C = ${s.XC} Ω)에 실효값 ${s.V} V 를 걸었다. 전체 전류(실효값)는?`,
+          unit: 'A',
+          answer: s.I,
+          steps: [
+            `I_R = ${s.V}/${s.R} = ${s.IR} A, I_L = ${s.V}/${s.XL} = ${s.IL} A, I_C = ${s.V}/${s.XC} = ${s.IC} A`,
+            `I_L(−j)과 I_C(+j)는 상쇄: I_C − I_L = ${s.IC - s.IL} A`,
+            `|I| = √(${s.IR}² + ${Math.abs(s.IC - s.IL)}²) = ${s.I} A — ${s.IL > s.IC ? 'I_L 이 커서 유도성(전류 뒤짐)' : 'I_C 가 커서 용량성(전류 앞섬)'}`,
+          ],
+          figure: parallelFigure(s.V, [
+            { kind: 'resistor', X: s.R },
+            { kind: 'inductor', X: s.XL },
+            { kind: 'capacitor', X: s.XC },
+          ]),
+        };
+      },
+    },
+    {
+      id: 'p-rlc-pf',
+      make: () => {
+        const s = pick(PAR_RLC);
+        return {
+          prompt: `그림의 R–L–C 병렬 회로(R = ${s.R} Ω, X_L = ${s.XL} Ω, X_C = ${s.XC} Ω, 전원 ${s.V} V)의 역률 cosθ 는?`,
+          unit: '',
+          answer: s.IR / s.I,
+          steps: [
+            `I_R = ${s.IR} A, I_L = ${s.IL} A, I_C = ${s.IC} A → I = √(${s.IR}² + (${s.IC} − ${s.IL})²) = ${s.I} A`,
+            `cosθ = I_R / I = ${s.IR} / ${s.I} = ${n(s.IR / s.I)}`,
+          ],
+          figure: parallelFigure(s.V, [
+            { kind: 'resistor', X: s.R },
+            { kind: 'inductor', X: s.XL },
+            { kind: 'capacitor', X: s.XC },
+          ]),
+        };
+      },
+    },
+    {
+      id: 'p-ymag',
+      make: () => {
+        const { R, X } = parallelPair();
+        const Y = Math.hypot(1 / R, 1 / X);
+        const ind = pick([true, false]);
+        return {
+          prompt: `R = ${R} Ω 과 ${ind ? 'X_L' : 'X_C'} = ${X} Ω 이 병렬일 때 어드미턴스의 크기 |Y| 는? (단위 S)`,
+          unit: 'S',
+          answer: Y,
+          steps: [
+            `컨덕턴스 G = 1/R = 1/${R} = ${n(1 / R, 4)} S, 서셉턴스 |B| = 1/X = 1/${X} = ${n(1 / X, 4)} S`,
+            `Y = ${n(1 / R, 4)} ${ind ? '−' : '+'} j${n(1 / X, 4)} S (${ind ? '인덕터는 −j' : '커패시터는 +j'})`,
+            `|Y| = √(G² + B²) = ${n(Y, 4)} S  (참고: |Z| = 1/|Y| = ${n(1 / Y, 4)} Ω)`,
+          ],
+        };
+      },
+    },
+  ],
+};
+
+// ─────────────────────────────────────────────────────────────
 // 7. 공진
 // ─────────────────────────────────────────────────────────────
 function seriesRlcFigure(L: number, C: number, R: number, opts: { vPeak?: number; srcText?: string; lText?: string; cText?: string; rText?: string } = {}) {
@@ -2907,7 +3200,8 @@ function seriesRlcFigure(L: number, C: number, R: number, opts: { vPeak?: number
 const CH7: Chapter = {
   id: 'resonance',
   no: 7,
-  title: '공진 — L 과 C 가 서로 상쇄되는 순간',
+  label: '7-1',
+  title: '직렬 공진 — L 과 C 가 서로 상쇄되는 순간',
   summary: 'X_L = X_C 가 되는 주파수 f₀ = 1/(2π√(LC)) 에서 리액턴스가 사라져 Z = R(최소), 전류는 최대. 이때 L·C 전압은 전원의 Q = (1/R)√(L/C) 배로 커진다(전압 확대율).',
   problemTopics: ['resonance'],
   mc: [
@@ -3190,6 +3484,144 @@ const CH7: Chapter = {
 };
 
 // ─────────────────────────────────────────────────────────────
+// 7-2. 병렬 공진 — 직렬 공진과 "반대"인 것들 (다산에듀 9강 대조)
+// 허수부 0 · f₀ 같음은 직렬과 같고, 어드미턴스 최소 → 임피던스 최대 → 전원 전류 최소,
+// 확대되는 것은 전압이 아니라 전류: Q = I_L/I = I_C/I = R/(ωL) = ωCR = R√(C/L).
+// ─────────────────────────────────────────────────────────────
+
+const CH7B: Chapter = {
+  id: 'resonance-par',
+  no: 7,
+  label: '7-2',
+  title: '병렬 공진 — 전류 확대와 임피던스 최대',
+  summary:
+    '병렬 공진도 허수부(서셉턴스)가 0, f₀ = 1/(2π√(LC)) 로 직렬과 같아요. 하지만 어드미턴스 최소 → 임피던스 최대 → 전원 전류 최소. L·C 에는 전원 전류의 Q = R√(C/L) 배 전류가 돌아요(전류 확대율).',
+  math: [{ sub: 'period', label: '주기·주파수·각속도' }],
+  mc: [
+    {
+      id: 'p-res-z',
+      given: 'R–L–C 병렬 회로가 공진했을 때 회로 전체의 임피던스는?',
+      options: [
+        { text: '최대 (= R) — 어드미턴스가 최소가 되니까', correct: true },
+        { text: '최소 (= R) — 직렬 공진과 같다', correct: false },
+        { text: '0', correct: false },
+        { text: '무한대로 항상 끊긴 것과 같다', correct: false },
+      ],
+      explain: '병렬 공진에서는 서셉턴스(허수부)가 0 이 되어 어드미턴스 Y = 1/R 로 최소, 그 역수인 임피던스는 R 로 최대가 돼요. 직렬 공진(임피던스 최소)과 반대라 자주 묻는 함정이에요.',
+      concept: '관련 개념: 직렬 공진 Z 최소·I 최대 ↔ 병렬 공진 Z 최대·I 최소',
+    },
+    {
+      id: 'p-res-i',
+      given: 'R–L–C 병렬 회로를 공진 주파수로 구동하면 전원에서 나오는 전류는?',
+      options: [
+        { text: '최소 — 임피던스가 최대라서', correct: true },
+        { text: '최대 — 임피던스가 최소라서', correct: false },
+        { text: '0 — 아무 전류도 흐르지 않는다', correct: false },
+      ],
+      explain: 'I = V·Y 인데 공진에서 Y 가 최소(= 1/R)라 전원 전류도 최소(= V/R)예요. 이때 L 과 C 사이에서는 큰 전류가 주고받듯 돌고, 서로 상쇄돼 전원 쪽으로는 저항 전류만 나와요.',
+      reverse: true,
+    },
+    {
+      id: 'p-res-f0',
+      given: '같은 L, C 로 만든 직렬 공진 회로와 병렬 공진 회로의 공진 주파수는?',
+      options: [
+        { text: '같다 — 둘 다 f₀ = 1/(2π√(LC))', correct: true },
+        { text: '병렬이 2배 높다', correct: false },
+        { text: '병렬이 절반이다', correct: false },
+        { text: 'R 에 따라 달라진다', correct: false },
+      ],
+      explain: '병렬 공진 조건은 ωC = 1/(ωL), 직렬은 ωL = 1/(ωC). 정리하면 둘 다 ω₀ = 1/√(LC), f₀ = 1/(2π√(LC)) 로 같아요.',
+    },
+    {
+      id: 'p-res-q',
+      given: 'R–L–C 병렬 공진 회로의 선택도(전류 확대율) Q 는?',
+      options: [
+        { text: 'Q = R√(C/L)', correct: true },
+        { text: 'Q = (1/R)√(L/C)', correct: false },
+        { text: 'Q = R√(L/C)', correct: false },
+        { text: 'Q = √(LC)/R', correct: false },
+      ],
+      explain: 'Q = I_L/I = (V/ωL)/(V/R) = R/(ωL), Q = I_C/I = ωCR. 둘을 곱하면 Q² = R²C/L → Q = R√(C/L). (1/R)√(L/C) 는 직렬 공진의 전압 확대율이에요 — R 의 위치와 L·C 가 뒤집혀요.',
+      concept: '관련 개념: 직렬 Q = (1/R)√(L/C) ↔ 병렬 Q = R√(C/L)',
+    },
+    {
+      id: 'p-res-what',
+      given: '병렬 공진에서 "확대"되는 것은?',
+      options: [
+        { text: 'L 과 C 에 흐르는 전류 (전원 전류의 Q 배)', correct: true },
+        { text: 'L 과 C 에 걸리는 전압 (전원 전압의 Q 배)', correct: false },
+        { text: '저항에 흐르는 전류', correct: false },
+      ],
+      explain: '병렬은 전압이 모두 같아서 전압은 커질 수 없어요. 대신 L·C 전류가 전원 전류의 Q 배로 커져요(전류 확대율). 직렬 공진은 반대로 전류가 같고 L·C 전압이 Q 배(전압 확대율)예요.',
+    },
+    {
+      id: 'p-res-5',
+      given: 'R–L–C 병렬 공진의 특징으로 틀린 것은?',
+      options: [
+        { text: '전원 전류가 최대가 된다', correct: true },
+        { text: '어드미턴스의 허수부(서셉턴스)가 0 이다', correct: false },
+        { text: '임피던스가 최대가 된다', correct: false },
+        { text: '공진 주파수는 1/(2π√(LC)) 이다', correct: false },
+      ],
+      explain: '병렬 공진 5가지: ① 허수부 0 ② 어드미턴스 최소 ③ 임피던스 최대 ④ 전원 전류 최소 ⑤ f₀ = 1/(2π√(LC)), Q = R√(C/L). 전류 최대는 직렬 공진의 특징이에요.',
+    },
+  ],
+  calc: [
+    {
+      id: 'p-res-qcalc',
+      make: () => {
+        const r = pick([0.01, 0.02, 0.05, 0.1, 0.2]); // √(C/L)
+        const L = pick([1e-3, 4e-3, 10e-3, 25e-3, 100e-3]);
+        const C = r * r * L;
+        const R = pick([50, 100, 200, 250, 500]);
+        const Q = R * r;
+        return {
+          prompt: `R–L–C 병렬 공진 회로: R = ${e(R, 'Ω')}, L = ${e(L, 'H')}, C = ${e(C, 'F')}. 선택도(전류 확대율) Q 는?`,
+          unit: '',
+          answer: Q,
+          steps: [
+            `병렬 공진 Q = R√(C/L) (직렬의 (1/R)√(L/C) 와 반대)`,
+            `C/L = ${e(C, 'F')} / ${e(L, 'H')} = ${n(C / L, 4)} → √(C/L) = ${n(r, 4)}`,
+            `Q = ${R} × ${n(r, 4)} = ${n(Q, 4)}`,
+          ],
+        };
+      },
+    },
+    {
+      id: 'p-res-currents',
+      make: () => {
+        const V = pick([10, 20, 50, 100, 120]);
+        const X = pick([2, 4, 5, 10, 20, 25]);
+        const R = X * pick([5, 8, 10, 20, 40]);
+        const IR = V / R;
+        const IX = V / X;
+        const ask = pick(['i', 'il', 'q'] as const);
+        const base = `그림의 R–L–C 병렬 회로(R = ${R} Ω, X_L = X_C = ${X} Ω)에 실효값 ${V} V 를 공진 주파수로 걸었다.`;
+        const steps = [
+          `공진이라 I_L(−j)과 I_C(+j)가 같은 크기로 상쇄 → 전원 전류 = 저항 전류 I = V/R = ${V}/${R} = ${n(IR, 4)} A (최소)`,
+          `L·C 전류: I_L = I_C = V/X = ${V}/${X} = ${n(IX, 4)} A`,
+          `Q = I_L / I = ${n(IX, 4)} / ${n(IR, 4)} = ${n(IX / IR, 4)} (= R/X = ${R}/${X})`,
+        ];
+        const fig = circuitFigure(
+          ladder({
+            source: { kind: 'acsource', value: V * Math.SQRT2, freqHz: 60, text: `${V} V(실효) · f₀` },
+            series: [],
+            shunt: [
+              { kind: 'resistor', value: R, text: `${R} Ω` },
+              { kind: 'inductor', value: lFor(X, 60), text: `X_L = ${X} Ω` },
+              { kind: 'capacitor', value: cFor(X, 60), text: `X_C = ${X} Ω` },
+            ],
+          }),
+        );
+        if (ask === 'i') return { prompt: `${base} 전원에서 나오는 전류(실효값)는?`, unit: 'A', answer: IR, steps, figure: fig };
+        if (ask === 'il') return { prompt: `${base} 인덕터에 흐르는 전류(실효값)는?`, unit: 'A', answer: IX, steps, figure: fig };
+        return { prompt: `${base} 전류 확대율 Q 는?`, unit: '', answer: IX / IR, steps, figure: fig };
+      },
+    },
+  ],
+};
+
+// ─────────────────────────────────────────────────────────────
 // 8. 그래프 읽기와 필터
 // ─────────────────────────────────────────────────────────────
 const NICE_FC = [100, 200, 500, 1000, 2000, 5000] as const;
@@ -3444,7 +3876,7 @@ const CH8: Chapter = {
   ],
 };
 
-export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH3B, CH3C, CH4, CH4B, CH5, CH6, CH7, CH8];
+export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH3B, CH3C, CH4, CH4B, CH5, CH6, CH6B, CH7, CH7B, CH8];
 
 /** 역해석 연습 탭용: 결과 → 원인 문항만 */
 export function reverseScenarios(): McQuestion[] {

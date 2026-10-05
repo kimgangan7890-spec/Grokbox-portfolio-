@@ -97,8 +97,11 @@ export function ladder(spec: LadderSpec): ProblemCircuit {
     }
     firstId ??= id;
     prevShunt = id;
-    shuntX += SHUNT_STEP;
+    // 라벨은 소자 오른쪽 26px 에서 시작하므로, 다음 가지는 라벨이 끝난 뒤에 둔다 (13px 고정폭 글자 ≈ 8px)
+    shuntX += Math.max(SHUNT_STEP, 26 + (p.text ?? '').length * 8 + 30);
   }
 
-  return { circuit: { components, wires }, outHint, currentId: firstId ?? 'V1', labels };
+  // 직렬 소자가 없고 병렬 가지만 여럿이면 "회로 전류"는 첫 소자 전류가 아니라 전원 전류(전체 전류)
+  const currentId = spec.series.length === 0 && spec.shunt.length > 1 ? 'V1' : firstId ?? 'V1';
+  return { circuit: { components, wires }, outHint, currentId, labels };
 }
