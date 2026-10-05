@@ -166,12 +166,21 @@ function WaveCompare() {
             <line x1="0" y1={mid - amp * w.rms} x2={gw} y2={mid - amp * w.rms} className="level rms" />
             <line x1="0" y1={mid - amp * w.avg} x2={gw} y2={mid - amp * w.avg} className="level avg" />
             <path d={wavePath(gw, gh, amp, 0, 2, w.fn)} className="wave" />
-            <text x={gw - 4} y={mid - amp - 5} textAnchor="end" className="svg-label">
-              최대값 Vm
-            </text>
-            <text x={gw - 4} y={mid - amp * w.rms - 5} textAnchor="end" className="svg-label lv-rms">
-              실효값 {w.rmsStr}
-            </text>
+            {/* 구형파는 최대값 = 실효값 이라 선이 겹치므로 라벨을 하나로 합친다 */}
+            {w.rms < 0.999 ? (
+              <>
+                <text x={gw - 4} y={mid - amp - 5} textAnchor="end" className="svg-label">
+                  최대값 Vm
+                </text>
+                <text x={gw - 4} y={mid - amp * w.rms - 5} textAnchor="end" className="svg-label lv-rms">
+                  실효값 {w.rmsStr}
+                </text>
+              </>
+            ) : (
+              <text x={gw - 4} y={mid - amp - 5} textAnchor="end" className="svg-label lv-rms">
+                최대값 = 실효값 = Vm
+              </text>
+            )}
             <text x={4} y={mid - amp * w.avg + 14} className="svg-label lv-avg">
               평균값 {w.avgStr}
             </text>
@@ -442,11 +451,12 @@ export function WaveFactorsSection() {
       <ul className="math-list">
         <li>
           <b>평균값 정의:</b> <span className="mono">V_av = (1/T)·∫₀ᵀ v(t) dt</span> — 면적을 시간으로 나눈 값. 사인파처럼
-          위아래가 대칭이면 한 주기 면적이 0 이 되므로 <b>반주기</b>만 평균해요(에너지가 없다는 뜻은 아님).
+          위아래가 대칭이면 한 주기 면적이 0 이 되므로 <b>반주기</b>만 평균해요(에너지가 없다는 뜻은 아님). 반파 정류파처럼
+          위쪽만 있는 파형은 0 인 구간까지 포함한 <b>한 주기 전체</b>로 평균해요 — 그래서 반파의 평균값이 절반이 돼요.
         </li>
         <li>
           <b>실효값 정의:</b> <span className="mono">V = √( (1/T)·∫₀ᵀ v(t)² dt )</span> — 제곱(Square)의 평균(Mean)의
-          루트(Root)라서 <b>RMS</b>. 저항에서 소비하는 전력 v²/R 이 직류 V²/R 과 같아지는 값이에요.
+          루트(Root)라서 <b>RMS</b>. 저항에서 한 주기 동안 소비하는 <b>평균 전력</b>이 직류 V²/R 과 같아지는 값이에요.
         </li>
         <li>
           <b>파고율 = 최대값 / 실효값</b> (파형이 얼마나 뾰족한지), <b>파형률 = 실효값 / 평균값</b>.
@@ -488,6 +498,8 @@ export function WaveFactorsSection() {
           <br />· <b>파고율</b> = 실효값 계수를 뒤집기 (Vm/√2 → √2, Vm/2 → 2, Vm/√3 → √3).
           <br />· <b>파형률</b> = 실효값 ÷ 평균값. 사인파 1.11, 반파 사인파 1.57, 구형파 1, 반파 구형파 1.414, 삼각파
           1.155.
+        
+          <br />· 삼각파(／＼)와 톱니파(／|)는 모양은 다르지만 실효값 Vm/√3, 평균값 Vm/2 로 같아서 표에서 한 줄로 묶어요.
         </p>
       </div>
 
@@ -495,8 +507,8 @@ export function WaveFactorsSection() {
         <li>
           <b>자주 나오는 문제 — "실효값을 구하는 방법이 아닌 것은?"</b> 맞는 방법:{' '}
           <span className="mono">√((1/T)∫v²dt)</span>, <span className="mono">Vm/√2</span>(사인파),{' '}
-          <span className="mono">평균값 × 파형률</span>, <span className="mono">평균값 × π/(2√2)</span>,{' '}
-          <span className="mono">평균값 × 1.11</span>. 파형률 = 실효/평균 이니까 실효값 = 평균값 × 파형률.
+          <span className="mono">평균값 × 파형률</span>, <span className="mono">평균값 × π/(2√2)</span>(사인파),{' '}
+          <span className="mono">평균값 × 1.11</span>(사인파). 파형률 = 실효/평균 이니까 실효값 = 평균값 × 파형률.
         </li>
       </ul>
 
