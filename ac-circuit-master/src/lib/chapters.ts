@@ -2747,11 +2747,13 @@ const CH6: Chapter = {
     {
       id: 'g-v-triangle',
       make: () => {
-        const [VR, VX, V] = pick([
-          [6, 8, 10],
-          [8, 6, 10],
-          [5, 5 * Math.sqrt(3), 10],
-          [5 * Math.sqrt(3), 5, 10],
+        // 학생이 읽어야 하는 길이(V_R, V)가 원 눈금 위에 딱 오도록 경우마다 원 간격을 정한다
+        const [VR, VX, V, maxMag, ring] = pick([
+          [6, 8, 10, 10, 2],
+          [8, 6, 10, 10, 2],
+          [5, 5 * Math.sqrt(3), 10, 10, 5],
+          [12, 16, 20, 20, 4],
+          [16, 12, 20, 20, 4],
         ] as const);
         const sign = pick([1, -1]);
         const theta = (Math.atan2(VX, VR) * 180) / Math.PI;
@@ -2760,7 +2762,7 @@ const CH6: Chapter = {
           unit: '',
           answer: VR / V,
           tolPct: 4,
-          inputHint: '눈금(원 간격 5 V)으로 길이를 읽어요. 예: 0.8',
+          inputHint: `눈금(원 간격 ${ring} V)으로 길이를 읽어요. 예: 0.8`,
           steps: [
             `V_R ≈ ${n(VR)} V, V ≈ ${V} V (원 눈금으로 읽기)`,
             `cosθ = V_R / V = ${n(VR)} / ${V} = ${n(VR / V)}`,
@@ -2768,8 +2770,8 @@ const CH6: Chapter = {
           ],
           figure: {
             type: 'phasor',
-            maxMag: 10,
-            ringStep: 5,
+            maxMag,
+            ringStep: ring,
             unit: 'V',
             vecs: [
               { mag: VR, deg: 0, label: 'V_R', tone: 'v' },
