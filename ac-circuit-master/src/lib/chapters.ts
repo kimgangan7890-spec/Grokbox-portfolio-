@@ -2770,6 +2770,50 @@ const CH6: Chapter = {
       },
     },
     {
+      // 소자 전압(V_R, V_L, V_C)만 주고 전원 전압·역률·위상각 구하기 — 벡터합 + tanθ = (V_L − V_C)/V_R, cosθ = V_R/V
+      id: 'v-elements',
+      make: () => {
+        const [a, b, c] = pick(TRIPLES);
+        const k = pick([1, 2]);
+        const VR = a * k;
+        const VX = b * k; // |V_L − V_C|
+        const V = c * k;
+        const VC = pick([2, 3, 4, 5]) * k;
+        const inductive = pick([true, false]);
+        const VL = inductive ? VC + VX : VC; // 용량성이면 V_C 쪽이 VX 만큼 크다
+        const VCc = inductive ? VC : VC + VX;
+        const theta = (Math.atan2(VL - VCc, VR) * 180) / Math.PI;
+        const given = `직렬 RLC 회로의 각 소자 전압(실효값)이 V_R = ${VR} V, V_L = ${VL} V, V_C = ${VCc} V 이다.`;
+        const sum = [
+          `V_L 과 V_C 는 서로 반대 방향(+j, −j)이라 빼요: V_L − V_C = ${VL} − ${VCc} = ${VL - VCc} V`,
+          `V = √(V_R² + (V_L − V_C)²) = √(${VR}² + ${VX}²) = ${V} V`,
+        ];
+        const ask = pick(['v', 'pf', 'theta'] as const);
+        if (ask === 'v') {
+          return { prompt: `${given} 전원 전압 V 는?`, unit: 'V', answer: V, steps: [...sum, '그냥 더하면(' + (VR + VL + VCc) + ' V) 틀려요 — 위상이 달라 벡터로 더해야 해요.'] };
+        }
+        if (ask === 'pf') {
+          return {
+            prompt: `${given} 이 회로의 역률 cosθ 는?`,
+            unit: '',
+            answer: VR / V,
+            steps: [...sum, `cosθ = V_R / V = ${VR} / ${V} = ${n(VR / V)}`],
+          };
+        }
+        return {
+          prompt: `${given} 전원 전압과 전류의 위상차 θ 는 몇 도? (전압이 앞서면 +, 뒤지면 −)`,
+          unit: '°',
+          answer: theta,
+          check: 'angle',
+          steps: [
+            sum[0],
+            `tanθ = (V_L − V_C) / V_R = ${VL - VCc} / ${VR} = ${n((VL - VCc) / VR, 4)}`,
+            `θ = arctan(${n((VL - VCc) / VR, 4)}) = ${n(theta, 3)}° — ${inductive ? 'V_L 이 커서 유도성(전류가 뒤짐)' : 'V_C 가 커서 용량성(전류가 앞섬)'}`,
+          ],
+        };
+      },
+    },
+    {
       id: 'v-split',
       make: () => {
         const [R, X, Z] = pick(TRIPLES);
