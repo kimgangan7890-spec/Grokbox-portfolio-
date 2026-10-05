@@ -11,6 +11,7 @@ import {
   RadianSection,
   RmsSection,
 } from './SineLessons';
+import { WaveFactorsSection } from './WaveFactors';
 
 /**
  * 수학 복습 모듈 (PRD 3.5). 정현파 기초(호도법·주기·실효값·위상·표시법·극형식 계산)와
@@ -20,6 +21,7 @@ type Sub =
   | 'radian'
   | 'period'
   | 'rms'
+  | 'factors'
   | 'leadlag'
   | 'forms'
   | 'polarops'
@@ -33,6 +35,7 @@ const SUBS: { id: Sub; label: string }[] = [
   { id: 'radian', label: '호도법 & 삼각함수' },
   { id: 'period', label: '주기·주파수·각속도' },
   { id: 'rms', label: '최대값 & 실효값' },
+  { id: 'factors', label: '파형별 평균·실효값' },
   { id: 'leadlag', label: '위상 앞섬·뒤짐' },
   { id: 'forms', label: '정현파 표시법' },
   { id: 'polarops', label: '극형식 사칙연산' },
@@ -512,6 +515,7 @@ export function MathReview() {
       {sub === 'radian' && <RadianSection />}
       {sub === 'period' && <PeriodSection />}
       {sub === 'rms' && <RmsSection />}
+      {sub === 'factors' && <WaveFactorsSection />}
       {sub === 'leadlag' && <LeadLagSection />}
       {sub === 'forms' && <FormsSection />}
       {sub === 'polarops' && <PolarOpsSection />}
