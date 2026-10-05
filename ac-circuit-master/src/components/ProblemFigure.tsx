@@ -42,6 +42,13 @@ function defaultText(c: CircuitComponent): string {
   return `${c.label} ${formatQty(c.value, KIND_UNIT[c.kind])}`;
 }
 
+/** .pfig-label(13px 고정폭) 글자 폭 대략치: 한글 약 13px, 나머지 약 7.9px */
+function labelWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += /[가-힣]/.test(ch) ? 13 : 7.9;
+  return w;
+}
+
 export function CircuitDiagram({ circuit, labels = {} }: { circuit: Circuit; labels?: Record<string, string> }) {
   const byId = new Map(circuit.components.map((c) => [c.id, c]));
   const term = (tid: string) => {
@@ -49,12 +56,6 @@ export function CircuitDiagram({ circuit, labels = {} }: { circuit: Circuit; lab
     const c = byId.get(tid.slice(0, i));
     return c ? worldTerminal(c, Number(tid.slice(i + 1))) : null;
   };
-  const xs = circuit.components.map((c) => c.x);
-  const ys = circuit.components.map((c) => c.y);
-  const x0 = Math.min(...xs) - 110;
-  const x1 = Math.max(...xs) + 110;
-  const y0 = Math.min(...ys) - 70;
-  const y1 = Math.max(...ys) + 40;
   const wireCount = new Map<string, number>();
   for (const w of circuit.wires) {
     for (const t of [w.from, w.to]) {
@@ -62,6 +63,26 @@ export function CircuitDiagram({ circuit, labels = {} }: { circuit: Circuit; lab
       wireCount.set(id, (wireCount.get(id) ?? 0) + 1);
     }
   }
+  // 소자마다 라벨 글자·위치를 먼저 정해 두고, 그림 범위(viewBox)에 라벨 폭까지 넣는다
+  // (전원 라벨 "220 V(실효) · 60 Hz" 처럼 긴 글자가 왼쪽 밖으로 잘리지 않게)
+  const items = circuit.components.map((c) => {
+    const text = labels[c.id] ?? (c.kind === 'ground' || c.kind === 'junction' ? '' : defaultText(c));
+    const vertical = c.rotation === 90 || c.rotation === 270;
+    const isSource = c.kind === 'acsource' || c.kind === 'dcsource';
+    const tx = vertical ? (isSource ? c.x - 26 : c.x + 26) : c.x;
+    const ty = vertical ? c.y + 4 : c.y - 22;
+    const anchor: 'start' | 'middle' | 'end' = vertical ? (isSource ? 'end' : 'start') : 'middle';
+    const w = labelWidth(text);
+    const lx = anchor === 'start' ? tx : anchor === 'middle' ? tx - w / 2 : tx - w;
+    return { c, text, tx, ty, anchor, lx, rx: lx + w };
+  });
+  const xs = circuit.components.map((c) => c.x);
+  const ys = circuit.components.map((c) => c.y);
+  const labelled = items.filter((it) => it.text);
+  const x0 = Math.min(Math.min(...xs) - 110, ...labelled.map((it) => it.lx - 8));
+  const x1 = Math.max(Math.max(...xs) + 110, ...labelled.map((it) => it.rx + 8));
+  const y0 = Math.min(...ys) - 70;
+  const y1 = Math.max(...ys) + 40;
 
   return (
     <svg viewBox={`${x0} ${y0} ${x1 - x0} ${y1 - y0}`} className="math-svg pfig-circuit">
@@ -71,14 +92,8 @@ export function CircuitDiagram({ circuit, labels = {} }: { circuit: Circuit; lab
         if (!a || !b) return null;
         return <line key={w.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="wire" />;
       })}
-      {circuit.components.map((c) => {
+      {items.map(({ c, text, tx, ty, anchor }) => {
         if (c.kind === 'junction' && (wireCount.get(c.id) ?? 0) < 3) return null;
-        const text = labels[c.id] ?? (c.kind === 'ground' || c.kind === 'junction' ? '' : defaultText(c));
-        const vertical = c.rotation === 90 || c.rotation === 270;
-        const isSource = c.kind === 'acsource' || c.kind === 'dcsource';
-        const tx = vertical ? (isSource ? c.x - 26 : c.x + 26) : c.x;
-        const ty = vertical ? c.y + 4 : c.y - 22;
-        const anchor = vertical ? (isSource ? 'end' : 'start') : 'middle';
         return (
           <g key={c.id}>
             <g transform={`translate(${c.x} ${c.y}) rotate(${c.rotation})`}>
@@ -101,10 +116,10 @@ type WaveF = Extract<Figure, { type: 'wave' }>;
 
 function WaveFigure({ f }: { f: WaveF }) {
   const W = 380;
-  const H = 210;
+  const H = 220;
   const L = 44;
-  const R = 10;
-  const T = 12;
+  const R = 18; // 오른쪽 여백: 마지막 눈금 숫자(예: 720°)가 밖으로 안 나가게
+  const T = 22; // 위 여백: 세로축 단위·가로축 이름을 그림 밖(위)에 두는 자리
   const B = 26;
   const pw = W - L - R;
   const ph = H - T - B;
@@ -148,12 +163,13 @@ function WaveFigure({ f }: { f: WaveF }) {
           {Number(y.toFixed(2))}
         </text>
       ))}
-      <text x={W - R - 2} y={T + 12} textAnchor="end" className="svg-label pfig-axisname">
+      {/* 축 이름은 그래프 위 여백에 — 파형·눈금 숫자와 겹치지 않게 */}
+      <text x={W - R - 2} y={13} textAnchor="end" className="svg-label pfig-axisname">
         가로축: {f.xUnit === 'ms' ? '시간 t [ms]' : 'ωt [도]'}
       </text>
       {f.yUnit && (
-        <text x={4} y={T + 8} className="svg-label">
-          [{f.yUnit}]
+        <text x={4} y={13} className="svg-label">
+          세로축 [{f.yUnit}]
         </text>
       )}
       {f.traces.map((t, i) => (
@@ -232,6 +248,15 @@ function PhasorFigure({ f }: { f: PhasorF }) {
   for (let m = f.ringStep; m <= f.maxMag + 1e-9; m += f.ringStep) rings.push(m);
   const ticks: number[] = [];
   for (let d = 0; d < 360; d += 15) ticks.push(d);
+  // 원 눈금 숫자 자리: 기본은 가로축 오른쪽 아래. 오른쪽 아래로 향한 화살표가 있으면 그 숫자들을 가로지르므로
+  // 왼쪽으로 향한 화살표가 없을 때 왼쪽 아래(−가로축)로, 그것도 안 되면 오른쪽 위로 옮긴다
+  const cosOf = (deg: number) => Math.cos((deg * Math.PI) / 180);
+  const sinOf = (deg: number) => Math.sin((deg * Math.PI) / 180);
+  const ringPos: 'rb' | 'lb' | 'ra' = !f.vecs.some((v) => cosOf(v.deg) > 1e-9 && sinOf(v.deg) < -1e-9)
+    ? 'rb'
+    : !f.vecs.some((v) => cosOf(v.deg) < -1e-9)
+      ? 'lb'
+      : 'ra';
   const pt = (mag: number, deg: number) => ({
     x: c + mag * k * Math.cos((deg * Math.PI) / 180),
     y: c - mag * k * Math.sin((deg * Math.PI) / 180),
@@ -267,7 +292,13 @@ function PhasorFigure({ f }: { f: PhasorF }) {
           );
         })}
       {rings.map((m) => (
-        <text key={`r${m}`} x={c + m * k - 2} y={c + 12} textAnchor="end" className="svg-label">
+        <text
+          key={`r${m}`}
+          x={ringPos === 'lb' ? c - m * k + 2 : c + m * k - 2}
+          y={ringPos === 'ra' ? c - 4 : c + 12}
+          textAnchor={ringPos === 'lb' ? 'start' : 'end'}
+          className="svg-label"
+        >
           {m}
         </text>
       ))}
@@ -295,11 +326,11 @@ type BodeF = Extract<Figure, { type: 'bode' }>;
 
 function BodeFigure({ f }: { f: BodeF }) {
   const W = 400;
-  const H = 220;
+  const H = 230;
   const L = 40;
   const R = 12;
-  const T = 12;
-  const B = 28;
+  const T = 22; // 위 여백: 세로축 단위 자리
+  const B = 38; // 아래 여백: 눈금 숫자 줄 + 가로축 이름 줄
   const pw = W - L - R;
   const ph = H - T - B;
   const dbMax = 5;
@@ -324,10 +355,27 @@ function BodeFigure({ f }: { f: BodeF }) {
   }
   let d = '';
   const N = 240;
+  const curve: [number, number][] = [];
   for (let i = 0; i <= N; i++) {
     const fr = 10 ** (lmin + ((lmax - lmin) * i) / N);
-    d += `${i === 0 ? 'M' : 'L'}${X(fr).toFixed(1)},${Y(bodeMagDb(f.kind, fr, f.f0, f.q)).toFixed(1)} `;
+    const p: [number, number] = [X(fr), Y(bodeMagDb(f.kind, fr, f.f0, f.q))];
+    curve.push(p);
+    d += `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)} `;
   }
+  // −3 dB 라벨 자리: 곡선이 지나가지 않는 곳 (고역통과는 오른쪽 끝에서 곡선이 −3 dB 선 바로 위라 겹친다)
+  const LBL_W = 36;
+  const y3 = Y(-3);
+  const db3 = (
+    [
+      { x: L + pw - 2, y: y3 - 4, anchor: 'end' as const },
+      { x: L + 2, y: y3 - 4, anchor: 'start' as const },
+      { x: L + pw - 2, y: y3 + 13, anchor: 'end' as const },
+      { x: L + 2, y: y3 + 13, anchor: 'start' as const },
+    ] as const
+  ).find((c) => {
+    const l = c.anchor === 'end' ? c.x - LBL_W : c.x;
+    return !curve.some(([cx, cy]) => cx > l - 2 && cx < l + LBL_W + 2 && cy > c.y - 13 && cy < c.y + 3);
+  }) ?? { x: L + pw - 2, y: y3 - 4, anchor: 'end' as const };
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="math-svg">
       {grid.map((g) => (
@@ -342,20 +390,20 @@ function BodeFigure({ f }: { f: BodeF }) {
         </g>
       ))}
       <line x1={L} y1={Y(-3)} x2={L + pw} y2={Y(-3)} className="pfig-3db" />
-      <text x={L + pw - 2} y={Y(-3) - 4} textAnchor="end" className="svg-label pfig-3db-label">
+      <text x={db3.x} y={db3.y} textAnchor={db3.anchor} className="svg-label pfig-3db-label">
         −3 dB
       </text>
       {grid
         .filter((g) => g.label)
         .map((g) => (
-          <text key={`l${g.f}`} x={X(g.f)} y={H - 10} textAnchor="middle" className={`svg-label${g.major ? '' : ' pfig-minor'}`}>
+          <text key={`l${g.f}`} x={X(g.f)} y={T + ph + 17} textAnchor="middle" className={`svg-label${g.major ? '' : ' pfig-minor'}`}>
             {g.label}
           </text>
         ))}
-      <text x={L + pw} y={H - 0} textAnchor="end" className="svg-label">
+      <text x={L + pw} y={H - 5} textAnchor="end" className="svg-label">
         f [Hz]
       </text>
-      <text x={4} y={T + 8} className="svg-label">
+      <text x={4} y={13} className="svg-label">
         [dB]
       </text>
       <path d={d} className="wave" />
@@ -368,11 +416,11 @@ type XyF = Extract<Figure, { type: 'xy' }>;
 
 function XyFigure({ f }: { f: XyF }) {
   const W = 380;
-  const H = 220;
+  const H = 230;
   const L = 48;
   const R = 12;
-  const T = 14;
-  const B = 30;
+  const T = 24; // 위 여백: 세로축 이름 자리(맨 위 눈금 숫자와 겹치지 않게)
+  const B = 38; // 아래 여백: 눈금 숫자 줄 + 가로축 이름 줄
   const pw = W - L - R;
   const ph = H - T - B;
   const X = (x: number) => L + (x / f.xMax) * pw;
@@ -401,7 +449,7 @@ function XyFigure({ f }: { f: XyF }) {
         <line key={`gy${y}`} x1={L} y1={Y(y)} x2={L + pw} y2={Y(y)} className={`pfig-grid${y === 0 ? ' zero' : ''}`} />
       ))}
       {xs.map((x) => (
-        <text key={`lx${x}`} x={X(x)} y={H - 12} textAnchor="middle" className="svg-label">
+        <text key={`lx${x}`} x={X(x)} y={T + ph + 17} textAnchor="middle" className="svg-label">
           {Number(x.toFixed(2))}
         </text>
       ))}
@@ -410,10 +458,10 @@ function XyFigure({ f }: { f: XyF }) {
           {Number(y.toFixed(2))}
         </text>
       ))}
-      <text x={L + pw} y={H - 0} textAnchor="end" className="svg-label">
+      <text x={L + pw} y={H - 5} textAnchor="end" className="svg-label">
         {f.xLabel}
       </text>
-      <text x={4} y={T - 2} className="svg-label">
+      <text x={4} y={13} className="svg-label">
         {f.yLabel}
       </text>
       <path d={d} className="wave" />

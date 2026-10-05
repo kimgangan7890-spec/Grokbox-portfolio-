@@ -44,6 +44,11 @@ function analyze(fig: CircuitFigure): Analysis {
 
 const q = formatQty;
 
+/** 계산 잔여 오차(예: 직류에서 코일 양단 1e-24 V)는 0 으로 — 기준값의 10억분의 1 이하면 0 */
+function snap(x: number, ref: number): number {
+  return Math.abs(x) <= Math.max(Math.abs(ref), 1) * 1e-9 ? 0 : x;
+}
+
 export function MiniAnalysis({ fig }: { fig: CircuitFigure }) {
   const loadCircuit = useCircuitStore((s) => s.loadCircuit);
   const a = useMemo(() => analyze(fig), [fig]);
@@ -79,12 +84,12 @@ export function MiniAnalysis({ fig }: { fig: CircuitFigure }) {
               </tr>
               <tr>
                 <td>회로 전류</td>
-                <td className="mono calc-val">{q(Math.abs(a.I.re), 'A')}</td>
+                <td className="mono calc-val">{q(snap(Math.abs(a.I.re), a.V.mag), 'A')}</td>
               </tr>
               {!a.outIsSource && (
                 <tr>
                   <td>출력(오른쪽 소자) 전압</td>
-                  <td className="mono calc-val">{q(a.Vout.re, 'V')}</td>
+                  <td className="mono calc-val">{q(snap(a.Vout.re, a.V.mag), 'V')}</td>
                 </tr>
               )}
             </>
@@ -120,7 +125,7 @@ export function MiniAnalysis({ fig }: { fig: CircuitFigure }) {
                 <tr>
                   <td>출력 전압 (오른쪽 소자 양단)</td>
                   <td className="mono calc-val">
-                    {q(a.Vout.mag, 'V')} · 입력의 {ratio.toFixed(3)}배 ({(20 * Math.log10(Math.max(ratio, 1e-9))).toFixed(1)} dB)
+                    {q(snap(a.Vout.mag, a.V.mag), 'V')} · 입력의 {ratio.toFixed(3)}배 ({(20 * Math.log10(Math.max(ratio, 1e-9))).toFixed(1)} dB)
                   </td>
                 </tr>
               )}

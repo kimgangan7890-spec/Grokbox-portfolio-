@@ -2234,6 +2234,32 @@ const CH5: Chapter = {
         k: 0.5,
       },
     },
+    {
+      id: 'x-notation',
+      given: 'R = 30 Ω 에 리액턴스 40 Ω 이 직렬로 붙었다. 인덕터일 때와 커패시터일 때 임피던스 Z 를 바르게 쓴 것은?',
+      options: [
+        { text: '인덕터: 30 + j40 Ω,  커패시터: 30 − j40 Ω', correct: true },
+        { text: '인덕터: 30 − j40 Ω,  커패시터: 30 + j40 Ω', correct: false },
+        { text: '둘 다 30 + j40 Ω', correct: false },
+        { text: '둘 다 70 Ω', correct: false },
+      ],
+      explain:
+        '리액턴스는 저항과 90° 어긋난 방향이라 j 를 붙여 따로 써요. 인덕터(유도성)는 +j 쪽이라 R + jX_L, 커패시터(용량성)는 −j 쪽이라 R − jX_C. 그냥 더해 70 Ω 이라고 하면 안 돼요.',
+      concept: '관련 개념: 유도성 Z = R + jX_L, 용량성 Z = R − jX_C',
+    },
+    {
+      id: 'one-over-j',
+      given: '커패시터의 임피던스 Z_C = 1/(jωC) 를 −jX_C 로 쓰는 이유는?',
+      options: [
+        { text: '1/j = −j 이기 때문 (j·j = −1 이라 1/j = j/(j·j) = j/(−1) = −j)', correct: true },
+        { text: '커패시터는 전기를 반대로 흘려서', correct: false },
+        { text: '1/j = j 이고, 부호는 관례로 붙인 것', correct: false },
+        { text: 'X_C 가 항상 음수라서', correct: false },
+      ],
+      explain:
+        '분자·분모에 j 를 곱하면 1/j = j/j² = j/(−1) = −j. 그래서 1/(jωC) = −j·1/(ωC) = −jX_C. X_C 자체는 양수이고, −j 는 "전류보다 전압이 90° 뒤진다"는 방향을 뜻해요.',
+      concept: '관련 개념: j² = −1, 1/j = −j',
+    },
   ],
   calc: [
     {
@@ -2588,6 +2614,39 @@ const CH6: Chapter = {
             phi > 0 ? 'φ > 0 → 유도성 (전압이 전류보다 앞섬)' : 'φ < 0 → 용량성 (전압이 전류보다 뒤짐)',
           ],
           figure: rxCircuit(R, X),
+        };
+      },
+    },
+    {
+      // 임피던스를 복소수(직각좌표형)로 주고 크기·위상각을 구하기 (예: 3 − j4 Ω 꼴)
+      id: 'z-rect',
+      make: () => {
+        const [R, X0, Z] = pick(TRIPLES);
+        const X = pick([1, -1]) * X0;
+        const zs = `${R} ${X < 0 ? '−' : '+'} j${X0} Ω`;
+        const kind = X < 0 ? '용량성(−j → 커패시터 쪽)' : '유도성(+j → 인덕터 쪽)';
+        if (pick([true, false])) {
+          return {
+            prompt: `임피던스가 Z = ${zs} 일 때 크기 |Z| 는?`,
+            unit: 'Ω',
+            answer: Z,
+            steps: [
+              `실수부 = R = ${R} Ω, 허수부 = X = ${X} Ω — ${kind}`,
+              `|Z| = √(R² + X²) = √(${R}² + ${X0}²) = √${R * R + X0 * X0} = ${Z} Ω`,
+            ],
+          };
+        }
+        const phi = (Math.atan2(X, R) * 180) / Math.PI;
+        return {
+          prompt: `임피던스가 Z = ${zs} 일 때 위상각 θ 는 몇 도? (용량성이면 음수)`,
+          unit: '°',
+          answer: phi,
+          check: 'angle',
+          steps: [
+            `실수부 R = ${R}, 허수부 X = ${X} — ${kind}`,
+            `tanθ = X / R = ${X} / ${R} = ${n(X / R, 4)}`,
+            `θ = arctan(${n(X / R, 4)}) = ${n(phi, 3)}°`,
+          ],
         };
       },
     },
