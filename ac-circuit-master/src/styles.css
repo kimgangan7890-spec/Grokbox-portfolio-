@@ -1195,6 +1195,227 @@ table.forms-table .calc-formula {
   margin: 0;
 }
 
+/* 문제 그림 (ProblemFigure) */
+.pfig {
+  margin: 0 0 12px;
+}
+.pfig svg {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+}
+.pfig .pfig-circuit {
+  max-width: 460px;
+}
+.pfig .pfig-phasor {
+  max-width: 300px;
+}
+.pfig-cap {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+.math-svg .pfig-label {
+  fill: var(--accent);
+  font-size: 13px;
+  font-family: ui-monospace, monospace;
+}
+.math-svg .pfig-grid {
+  stroke: var(--grid-line);
+  stroke-width: 0.6;
+  opacity: 0.55;
+}
+.math-svg .pfig-grid.major {
+  stroke-width: 1;
+  opacity: 0.9;
+}
+.math-svg .pfig-grid.zero {
+  stroke: var(--text-dim);
+  stroke-width: 1.2;
+  opacity: 1;
+}
+.math-svg .pfig-ring {
+  fill: none;
+  stroke: var(--grid-line);
+  stroke-dasharray: 3 3;
+}
+.math-svg .pfig-tick {
+  stroke: var(--text-dim);
+  stroke-width: 1;
+}
+.math-svg .pfig-deg {
+  font-size: 10px;
+}
+.math-svg .pfig-vec {
+  stroke-width: 2.5;
+}
+.math-svg .pfig-vec.v {
+  stroke: var(--pos);
+}
+.math-svg .pfig-vec.i {
+  stroke: var(--neg);
+}
+.math-svg .pfig-vec.z {
+  stroke: var(--accent);
+}
+.math-svg .pfig-head.v {
+  fill: var(--pos);
+}
+.math-svg .pfig-head.i {
+  fill: var(--neg);
+}
+.math-svg .pfig-head.z {
+  fill: var(--accent);
+}
+.math-svg .pfig-veclabel {
+  font-size: 13px;
+  font-weight: 600;
+}
+.math-svg .pfig-veclabel.v {
+  fill: var(--pos);
+}
+.math-svg .pfig-veclabel.i {
+  fill: var(--neg);
+}
+.math-svg .pfig-veclabel.z {
+  fill: var(--accent);
+}
+.math-svg .pfig-3db {
+  stroke: var(--accent-2);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+}
+.math-svg .svg-label.pfig-3db-label {
+  fill: var(--accent-2);
+}
+.math-svg .svg-label.pfig-minor {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+/* 답한 뒤 미니 해석 (MiniAnalysis) */
+.mini {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--bg-panel-2);
+}
+.mini-head {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.mini-head .hint {
+  font-weight: 400;
+  margin: 0;
+}
+table.mini-table td.calc-val {
+  text-align: right;
+}
+.mini-plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.mini-actions {
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+}
+.mini-actions .hint {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+/* 오답노트 (WrongNotes) */
+.notes-tools {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.notes-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.notes-spacer {
+  flex: 1;
+}
+.notes-warn {
+  margin: 0 0 12px;
+}
+.note-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.note-card.resolved {
+  opacity: 0.75;
+}
+.note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.note-meta .hint {
+  margin: 0;
+}
+.note-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-panel-2);
+  color: var(--text-dim);
+}
+.note-chip.ok {
+  color: var(--accent);
+}
+.note-mine {
+  font-size: 13px;
+  margin: 4px 0 8px;
+  color: var(--text-dim);
+}
+button.note-toggle {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.note-memo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.note-memo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.note-actions {
+  margin: 10px 0 0;
+  gap: 8px;
+}
+.chap-memo {
+  margin-top: 12px;
+}
+button.chap-notes {
+  margin-top: 6px;
+}
+
 /* 목차별 문제 (ChapterPractice) */
 .chap {
   display: grid;
