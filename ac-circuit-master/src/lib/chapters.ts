@@ -1536,7 +1536,7 @@ const CH3C: Chapter = {
 };
 
 // ─────────────────────────────────────────────────────────────
-// 4. 소자 3형제
+// 4. 소자 3형제 — 교재 3장 앞부분. 4-1 성질·에너지 / 4-2 응답(위상)
 // ─────────────────────────────────────────────────────────────
 const vi = (iPhase: number) =>
   degWave(
@@ -1549,13 +1549,29 @@ const vi = (iPhase: number) =>
     '빨강 = 전압 v, 파랑 = 전류 i',
   );
 
+/** 시간에 따라 직선으로 늘어나는 전류·전압 그래프 (기울기 = 변화율) */
+function rampFigure(yLabel: string, yEnd: number, tEndMs: number): Figure {
+  return {
+    type: 'xy',
+    xLabel: 't [ms]',
+    yLabel,
+    xMax: tEndMs,
+    xStep: tEndMs / 5,
+    yMax: yEnd,
+    yStep: yEnd / 5,
+    curve: 'line',
+    k: yEnd / tEndMs,
+  };
+}
+
+// ── 4-1
 const CH4: Chapter = {
   id: 'rlc',
   no: 4,
-  title: '소자 3형제 — 저항 R · 인덕터 L · 커패시터 C',
+  label: '4-1',
+  title: '수동소자 — 성질·단위·에너지',
   summary:
-    'R 은 에너지를 열로 소모, L·C 는 저장했다 돌려줘요. 그래서 R 은 위상이 그대로, L 은 전류가 90° 뒤지고, C 는 90° 앞서요.',
-  math: [{ sub: 'phase', label: 'R·L·C 위상 관계' }],
+    'R 은 에너지를 열로 소비(W = I²Rt), L 은 전류를 자속으로 저장(Φ = LI, W = ½LI²), C 는 전압을 전하로 저장(Q = CV, W = ½CV²). 컨덕턴스 G = 1/R [S].',
   mc: [
     {
       id: 'r-consume',
@@ -1581,6 +1597,275 @@ const CH4: Chapter = {
         '인덕터는 전류가 바뀌려 하면 반대 전압(역기전력)을 만들어 막아요. 변화가 없는 직류는 막지 않아서 직류에선 전선처럼 동작합니다.',
     },
     {
+      id: 'store-form',
+      given: '인덕터와 커패시터는 에너지를 각각 어떤 형태로 저장할까?',
+      options: [
+        { text: '인덕터 = 자기장(자속), 커패시터 = 전기장(전하)', correct: true },
+        { text: '인덕터 = 전기장, 커패시터 = 자기장', correct: false },
+        { text: '둘 다 열', correct: false },
+      ],
+      explain: '코일에 전류가 흐르면 자속이 생기고(Φ = LI), 커패시터 판 사이에 전하가 쌓이면(Q = CV) 전기장이 생겨요.',
+    },
+    {
+      id: 'dc-lc',
+      given: '직류(DC)에서 충분히 시간이 지난 뒤 인덕터와 커패시터는 각각 어떻게 보일까?',
+      options: [
+        { text: '인덕터 = 전선(단락), 커패시터 = 끊김(개방)', correct: true },
+        { text: '인덕터 = 끊김(개방), 커패시터 = 전선(단락)', correct: false },
+        { text: '둘 다 전선(단락)', correct: false },
+        { text: '둘 다 끊김(개방)', correct: false },
+      ],
+      explain:
+        '직류는 f = 0 이라 X_L = 2πfL = 0 (방해 없음 = 단락), X_C = 1/(2πfC) = ∞ (전혀 못 흐름 = 개방). 그래서 직류 전류는 커패시터를 지나지 못해요.',
+    },
+    {
+      id: 'g-unit',
+      given: '컨덕턴스 G 에 대한 설명으로 맞는 것은?',
+      options: [
+        { text: '저항의 역수(G = 1/R), 단위는 S(지멘스) 또는 ℧(모)', correct: true },
+        { text: '저항과 같은 것, 단위는 Ω', correct: false },
+        { text: '인덕턴스의 역수, 단위는 H', correct: false },
+      ],
+      explain: '저항이 "얼마나 막는가"라면 컨덕턴스는 "얼마나 잘 통하는가"예요. 100 Ω 이면 G = 1/100 = 0.01 S. ℧ 는 Ω 을 뒤집은 기호예요.',
+    },
+    {
+      id: 'l-energy-mc',
+      given: '인덕턴스 L 인 코일에 전류 I 가 흐를 때 저장되는 에너지는?',
+      options: [
+        { text: '½·L·I² [J]', correct: true },
+        { text: 'L·I [J]', correct: false },
+        { text: '½·C·V² [J]', correct: false },
+        { text: 'I²·R·t [J]', correct: false },
+      ],
+      explain: 'W = ∫ v·i dt 에 v = L·di/dt 를 넣으면 L∫ i di = ½LI². L·I 는 에너지가 아니라 자속 Φ 예요.',
+    },
+    {
+      id: 'c-energy-mc',
+      given: '정전용량 C 인 커패시터에 전압 V 가 걸려 있을 때 저장되는 에너지는?',
+      options: [
+        { text: '½·C·V² [J]', correct: true },
+        { text: 'C·V [J]', correct: false },
+        { text: '½·L·I² [J]', correct: false },
+        { text: 'V²·t / R [J]', correct: false },
+      ],
+      explain: 'W = ∫ v·i dt 에 i = C·dv/dt 를 넣으면 C∫ v dv = ½CV². C·V 는 에너지가 아니라 전하량 Q 예요.',
+    },
+    {
+      id: 'double-i-energy',
+      given: '같은 코일에 흐르는 전류를 2배로 늘리면 자속 Φ 와 저장 에너지 W 는?',
+      options: [
+        { text: 'Φ 는 2배, W 는 4배', correct: true },
+        { text: '둘 다 2배', correct: false },
+        { text: 'Φ 는 4배, W 는 2배', correct: false },
+        { text: '둘 다 그대로', correct: false },
+      ],
+      explain: 'Φ = LI 라 전류에 정비례(2배), W = ½LI² 는 전류의 제곱에 비례(4배). 커패시터도 같아요: Q = CV 는 2배, ½CV² 는 4배.',
+    },
+    {
+      id: 'c-like-battery',
+      given: '커패시터를 "작은 배터리"에 비유하는 이유는?',
+      options: [
+        { text: '전압을 걸면 전하를 담아 두었다가(충전) 내보낼(방전) 수 있어서', correct: true },
+        { text: '스스로 전기를 만들어 내서', correct: false },
+        { text: '에너지를 열로 바꿔서', correct: false },
+      ],
+      explain: 'Q = CV: 전압이 높을수록, 그릇(C)이 클수록 전하를 많이 담아요. 다만 화학 배터리와 달리 스스로 전기를 만들지는 못해요.',
+    },
+  ],
+  calc: [
+    {
+      id: 'conductance',
+      make: () => {
+        const askG = pick([true, false]);
+        if (askG) {
+          const R = pick([10, 20, 50, 100, 250]);
+          return {
+            prompt: `저항이 ${R} Ω 인 소자의 컨덕턴스 G 는?`,
+            unit: 'S',
+            answer: 1 / R,
+            inputHint: '예: 0.02 또는 20m',
+            steps: ['G = 1 / R (단위 S, 지멘스 = ℧)', `G = 1 / ${R} = ${n(1 / R)} S`],
+          };
+        }
+        const G = pick([0.5, 0.25, 0.1, 0.02]);
+        return {
+          prompt: `컨덕턴스가 ${G} S 인 소자의 저항 R 은?`,
+          unit: 'Ω',
+          answer: 1 / G,
+          steps: ['R = 1 / G', `R = 1 / ${G} = ${n(1 / G)} Ω`],
+        };
+      },
+    },
+    {
+      id: 'r-energy',
+      make: () => {
+        const V = pick([10, 12, 20, 100]);
+        const R = pick([10, 20, 50, 100]);
+        const t = pick([10, 60, 100]);
+        const W = (V * V * t) / R;
+        return {
+          prompt: `그림처럼 ${V} V 직류 전원에 ${R} Ω 저항을 ${t}초 동안 연결했다. 저항이 열로 소비한 에너지는?`,
+          unit: 'J',
+          answer: W,
+          inputHint: '예: 1200 또는 1.2k',
+          steps: [
+            'W = P·t, P = V·I = I²R = V²/R',
+            `I = ${V}/${R} = ${n(V / R)} A,  P = V²/R = ${V}²/${R} = ${n((V * V) / R)} W`,
+            `W = ${n((V * V) / R)} × ${t} = ${n(W)} J`,
+          ],
+          figure: circuitFigure(
+            ladder({
+              source: { kind: 'dcsource', value: V, text: `${V} V` },
+              series: [],
+              shunt: [{ kind: 'resistor', value: R, text: `${R} Ω` }],
+            }),
+          ),
+        };
+      },
+    },
+    {
+      id: 'l-energy',
+      make: () => {
+        const V = pick([6, 10, 12, 20]);
+        const R = pick([2, 4, 5, 10]);
+        const L = pick([0.1, 0.2, 0.5, 1]);
+        const I = V / R;
+        const W = 0.5 * L * I * I;
+        return {
+          prompt: `그림처럼 ${V} V 직류에 ${R} Ω 저항과 ${e(L, 'H')} 코일을 직렬로 연결하고 충분히 시간이 지났다. 코일에 저장된 에너지는?`,
+          unit: 'J',
+          answer: W,
+          steps: [
+            '직류에서 코일은 전선처럼 동작 → 전류는 저항만으로 정해짐',
+            `I = V/R = ${V}/${R} = ${n(I)} A`,
+            `W = ½·L·I² = ½ × ${L} × ${n(I)}² = ${n(W)} J`,
+          ],
+          figure: circuitFigure(
+            ladder({
+              source: { kind: 'dcsource', value: V, text: `${V} V` },
+              series: [{ kind: 'resistor', value: R, text: `${R} Ω` }],
+              shunt: [{ kind: 'inductor', value: L, text: e(L, 'H') }],
+            }),
+          ),
+        };
+      },
+    },
+    {
+      id: 'c-energy',
+      make: () => {
+        const V = pick([10, 12, 50, 100]);
+        const C = pick([10e-6, 100e-6, 1000e-6]);
+        const W = 0.5 * C * V * V;
+        return {
+          prompt: `그림처럼 ${V} V 직류에 저항과 ${e(C, 'F')} 커패시터를 연결하고 충분히 충전했다. 커패시터에 저장된 에너지는?`,
+          unit: 'J',
+          answer: W,
+          inputHint: '예: 0.5 또는 500m',
+          steps: [
+            '충전이 끝나면 전류 0 → 저항 전압 0 → 커패시터 전압 = 전원 전압',
+            `V_C = ${V} V`,
+            `W = ½·C·V² = ½ × ${e(C, 'F')} × ${V}² = ${n(W)} J`,
+          ],
+          figure: circuitFigure(
+            ladder({
+              source: { kind: 'dcsource', value: V, text: `${V} V` },
+              series: [{ kind: 'resistor', value: 1000, text: '1 kΩ' }],
+              shunt: [{ kind: 'capacitor', value: C, text: e(C, 'F') }],
+            }),
+          ),
+        };
+      },
+    },
+    {
+      id: 'flux',
+      make: () => {
+        const L = pick([0.01, 0.05, 0.2, 0.5]);
+        const I = pick([2, 4, 5, 10]);
+        return {
+          prompt: `인덕턴스 ${e(L, 'H')} 인 코일에 ${I} A 가 흐를 때 만들어지는 자속 Φ 는?`,
+          unit: 'Wb',
+          answer: L * I,
+          steps: ['Φ = L·I (자속은 전류에 비례, 비례상수가 L)', `Φ = ${L} × ${I} = ${n(L * I)} Wb`],
+        };
+      },
+    },
+    {
+      id: 'charge',
+      make: () => {
+        const C = pick([1e-6, 10e-6, 47e-6, 100e-6]);
+        const V = pick([5, 10, 50, 100]);
+        return {
+          prompt: `${e(C, 'F')} 커패시터에 ${V} V 를 걸었을 때 저장되는 전하량 Q 는?`,
+          unit: 'C',
+          answer: C * V,
+          inputHint: '예: 0.001 또는 1m',
+          steps: ['Q = C·V (전하량은 전압에 비례, 비례상수 = 그릇 크기 C)', `Q = ${e(C, 'F')} × ${V} = ${e(C * V, 'C')}`],
+        };
+      },
+    },
+    {
+      id: 'g-l-didt',
+      make: () => {
+        const L = pick([0.01, 0.05, 0.1]);
+        const I1 = pick([1, 2, 5]);
+        const T1 = pick([5, 10, 20]);
+        const slope = I1 / (T1 / 1000);
+        const v = L * slope;
+        return {
+          prompt: `그래프처럼 ${e(L, 'H')} 코일의 전류가 일정하게 늘어나고 있다. 이 동안 코일 양단에 걸리는 전압은?`,
+          unit: 'V',
+          answer: v,
+          tolPct: 3,
+          steps: [
+            `그래프 기울기: ${T1} ms 동안 ${I1} A 증가 → di/dt = ${I1} / ${T1 / 1000} = ${n(slope)} A/s`,
+            `v = L·di/dt = ${L} × ${n(slope)} = ${n(v)} V`,
+            '전류가 일정하면(기울기 0) 코일 전압은 0 — 코일은 "변화"에만 반응',
+          ],
+          figure: rampFigure('i [A]', I1, T1),
+        };
+      },
+    },
+    {
+      id: 'g-c-dvdt',
+      make: () => {
+        const C = pick([1e-6, 10e-6, 100e-6]);
+        const V1 = pick([5, 10, 20]);
+        const T1 = pick([1, 2, 5]);
+        const slope = V1 / (T1 / 1000);
+        const i = C * slope;
+        return {
+          prompt: `그래프처럼 ${e(C, 'F')} 커패시터의 전압이 일정하게 늘어나고 있다. 이 동안 흐르는 충전 전류는?`,
+          unit: 'A',
+          answer: i,
+          tolPct: 3,
+          inputHint: '예: 0.1 또는 100m',
+          steps: [
+            `그래프 기울기: ${T1} ms 동안 ${V1} V 증가 → dv/dt = ${V1} / ${T1 / 1000} = ${n(slope)} V/s`,
+            `i = C·dv/dt = ${e(C, 'F')} × ${n(slope)} = ${e(i, 'A')}`,
+            '전압이 일정하면(기울기 0) 전류는 0 — 그래서 직류에선 커패시터에 전류가 안 흘러요',
+          ],
+          figure: rampFigure('v [V]', V1, T1),
+        };
+      },
+    },
+  ],
+};
+
+// ── 4-2
+const CH4B: Chapter = {
+  id: 'rlc-response',
+  no: 4,
+  label: '4-2',
+  title: '수동소자의 응답 — 전압·전류·위상',
+  summary:
+    'R 은 전압·전류가 같은 위상(동상), L 은 전류가 90° 뒤지고(지상, V = X_L·I), C 는 전류가 90° 앞서요(진상, I = ωC·V). sin 을 미분하면 cos(+90°), 적분하면 −cos(−90°) 이 되는 게 이유예요.',
+  math: [
+    { sub: 'phase', label: 'R·L·C 위상 관계' },
+    { sub: 'derivative', label: '미분과 AC' },
+    { sub: 'integral', label: '적분과 AC' },
+  ],
+  mc: [
+    {
       id: 'l-phase',
       given: '인덕터만 있는 회로에 사인파 전압을 걸었다. 전류는 전압에 비해?',
       options: [
@@ -1602,15 +1887,45 @@ const CH4: Chapter = {
       explain: '커패시터는 전하가 먼저 들어와야(전류) 전압이 쌓여요. 그래서 전류가 90° 앞섭니다. (외우기: ICE — C 에선 I 가 E 보다 먼저)',
     },
     {
-      id: 'dc-lc',
-      given: '직류(DC)에서 충분히 시간이 지난 뒤 인덕터와 커패시터는 각각 어떻게 보일까?',
+      id: 'lag-lead-term',
+      given: '"지상"과 "진상"에 대한 설명으로 맞는 것은?',
       options: [
-        { text: '인덕터 = 전선(단락), 커패시터 = 끊김(개방)', correct: true },
-        { text: '인덕터 = 끊김(개방), 커패시터 = 전선(단락)', correct: false },
-        { text: '둘 다 전선(단락)', correct: false },
-        { text: '둘 다 끊김(개방)', correct: false },
+        { text: 'L 만의 회로는 전류가 뒤지니 지상, C 만의 회로는 전류가 앞서니 진상', correct: true },
+        { text: 'L 만의 회로는 진상, C 만의 회로는 지상', correct: false },
+        { text: '저항만의 회로가 지상이다', correct: false },
       ],
-      explain: '직류는 변화가 없어요. 변화를 막는 인덕터는 막을 게 없어 전선이 되고, 변화가 있어야 전류가 흐르는 커패시터는 끊긴 것처럼 됩니다.',
+      explain: '지상(遲相) = 전류가 늦은 것, 진상(進相) = 전류가 앞선 것. 기준은 항상 "전압에 대한 전류"예요.',
+    },
+    {
+      id: 'diff-sin',
+      given: 'sin ωt 를 시간으로 미분하면? (인덕터 전압 v = L·di/dt 를 구할 때 필요)',
+      options: [
+        { text: 'ω·cos ωt  = ω·sin(ωt + 90°)', correct: true },
+        { text: '−ω·cos ωt', correct: false },
+        { text: '(1/ω)·cos ωt', correct: false },
+        { text: 'sin ωt 그대로', correct: false },
+      ],
+      explain: '그래서 i = Im·sin ωt 를 넣으면 v = ωL·Im·sin(ωt + 90°) → 전압이 90° 앞섬(= 전류가 90° 뒤짐), 크기는 ωL 배.',
+    },
+    {
+      id: 'int-sin',
+      given: 'sin ωt 를 시간으로 적분하면? (커패시터 전압 v = (1/C)∫i dt 를 구할 때 필요)',
+      options: [
+        { text: '−(1/ω)·cos ωt  = (1/ω)·sin(ωt − 90°)', correct: true },
+        { text: 'ω·cos ωt', correct: false },
+        { text: '(1/ω)·cos ωt', correct: false },
+      ],
+      explain: '그래서 i = Im·sin ωt 면 v = (Im/ωC)·sin(ωt − 90°) → 전압이 90° 뒤짐(= 전류가 90° 앞섬), 크기는 1/ωC 배.',
+    },
+    {
+      id: 'v-eq-xl',
+      given: '인덕터만 있는 회로에서 실효값 전압 V 와 전류 I 의 관계는?',
+      options: [
+        { text: 'V = ωL·I = X_L·I', correct: true },
+        { text: 'V = I / (ωL)', correct: false },
+        { text: 'V = L·I', correct: false },
+      ],
+      explain: '옴의 법칙에서 R 자리에 X_L = ωL 이 들어가요. 커패시터는 V = I/(ωC) = X_C·I, 즉 I = ωC·V.',
     },
     {
       id: 'g-which-l',
@@ -1668,16 +1983,6 @@ const CH4: Chapter = {
         ],
       },
     },
-    {
-      id: 'store-form',
-      given: '인덕터와 커패시터는 에너지를 각각 어떤 형태로 저장할까?',
-      options: [
-        { text: '인덕터 = 자기장, 커패시터 = 전기장', correct: true },
-        { text: '인덕터 = 전기장, 커패시터 = 자기장', correct: false },
-        { text: '둘 다 열', correct: false },
-      ],
-      explain: '코일에 전류가 흐르면 자기장이 생기고, 커패시터 판 사이에 전하가 쌓이면 전기장이 생겨요.',
-    },
   ],
   calc: [
     {
@@ -1718,7 +2023,7 @@ const CH4: Chapter = {
           steps: [
             `X_L = 2πfL = 2π × ${f} × ${L} = ${n(XL, 4)} Ω`,
             `Im = Vm / X_L = ${Vm} / ${n(XL, 4)} = ${e(Vm / XL, 'A')}`,
-            '전류는 전압보다 90° 뒤진다',
+            '전류는 전압보다 90° 뒤진다 (지상)',
           ],
           figure: circuitFigure(
             ladder({
@@ -1744,7 +2049,7 @@ const CH4: Chapter = {
           steps: [
             `X_C = 1/(2πfC) = ${n(XC, 4)} Ω`,
             `Im = Vm / X_C = ${Vm} / ${n(XC, 4)} = ${e(Vm / XC, 'A')}`,
-            '전류는 전압보다 90° 앞선다',
+            '전류는 전압보다 90° 앞선다 (진상)',
           ],
           figure: circuitFigure(
             ladder({
@@ -1753,6 +2058,67 @@ const CH4: Chapter = {
               shunt: [{ kind: 'capacitor', value: C, text: e(C, 'F') }],
             }),
           ),
+        };
+      },
+    },
+    {
+      id: 'i-rms-c',
+      make: () => {
+        const V = pick([100, 220]);
+        const f = 60;
+        const C = pick([10e-6, 20e-6, 50e-6]);
+        const I = TWO_PI * f * C * V;
+        return {
+          prompt: `그림처럼 실효값 ${V} V, 60 Hz 전원에 ${e(C, 'F')} 커패시터만 연결했다. 흐르는 전류(실효값)는?`,
+          unit: 'A',
+          answer: I,
+          steps: ['커패시터만의 회로: I = V / X_C = ωC·V', `I = 2π × 60 × ${e(C, 'F')} × ${V} = ${n(I)} A (전압보다 90° 앞섬)`],
+          figure: circuitFigure(
+            ladder({
+              source: { kind: 'acsource', value: V * Math.SQRT2, freqHz: f, text: `${V} V(실효) · 60 Hz` },
+              series: [],
+              shunt: [{ kind: 'capacitor', value: C, text: e(C, 'F') }],
+            }),
+          ),
+        };
+      },
+    },
+    {
+      id: 'v-rms-l',
+      make: () => {
+        const I = pick([2, 5, 10]);
+        const f = pick([50, 60]);
+        const L = pick([0.02, 0.05, 0.1]);
+        const V = TWO_PI * f * L * I;
+        return {
+          prompt: `${e(L, 'H')} 코일에 ${f} Hz, 실효값 ${I} A 의 전류가 흐른다. 코일 양단 전압(실효값)은?`,
+          unit: 'V',
+          answer: V,
+          steps: [`X_L = ωL = 2π × ${f} × ${L} = ${n(TWO_PI * f * L, 4)} Ω`, `V = X_L·I = ${n(TWO_PI * f * L, 4)} × ${I} = ${n(V)} V`],
+        };
+      },
+    },
+    {
+      id: 'v-phase-from-i',
+      make: () => {
+        const el = pick(['R', 'L', 'C'] as const);
+        const a = pick([0, 30, -30, 60]);
+        const shift = el === 'R' ? 0 : el === 'L' ? 90 : -90;
+        const th = normDeg(a + shift);
+        const name = el === 'R' ? '저항' : el === 'L' ? '인덕터' : '커패시터';
+        return {
+          prompt: `${name}만 있는 회로에 i = Im·sin(${signedDegTerm(a)}) 가 흐른다. 양단 전압을 v = Vm·sin(ωt + θ) 로 쓸 때 θ 는 몇 도?`,
+          unit: '°',
+          answer: th,
+          check: 'angle',
+          steps: [
+            el === 'R'
+              ? '저항: 전압과 전류가 같은 위상 → 각도 그대로'
+              : el === 'L'
+                ? '인덕터: v = L·di/dt, sin 을 미분하면 +90° → 전압이 전류보다 90° 앞섬'
+                : '커패시터: v = (1/C)∫i dt, sin 을 적분하면 −90° → 전압이 전류보다 90° 뒤짐',
+            `θ = ${a}° ${shift >= 0 ? '+' : '−'} ${Math.abs(shift)}° = ${th}°`,
+          ],
         };
       },
     },
@@ -2747,7 +3113,7 @@ const CH8: Chapter = {
   ],
 };
 
-export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH3B, CH3C, CH4, CH5, CH6, CH7, CH8];
+export const CHAPTERS: Chapter[] = [CH1, CH2, CH3, CH3B, CH3C, CH4, CH4B, CH5, CH6, CH7, CH8];
 
 /** 역해석 연습 탭용: 결과 → 원인 문항만 */
 export function reverseScenarios(): McQuestion[] {
@@ -2768,7 +3134,7 @@ export function parseAnswer(raw: string): number {
     .replace(/,/g, '')
     .replace(/−/g, '-')
     .trim()
-    .replace(/\s*(rad\/s|rad|°|도|번|dB|db)$/u, '')
+    .replace(/\s*(rad\/s|rad|°|도|번|dB|db|Wb|J|S|C)$/u, '')
     .replace(/u(?=[A-Za-zΩ]*$)/u, 'µ');
   return parseEng(s);
 }

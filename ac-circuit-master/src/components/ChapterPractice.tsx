@@ -104,7 +104,7 @@ function nextQuestion(ch: Chapter, mode: Mode, prevKey?: string): Question {
   return { kind: 'calc', key: `calc:${g.id}`, q: g.make() };
 }
 
-const ENG_UNITS = new Set(['A', 'V', 'Ω', 'Hz', 's', 'H', 'F']);
+const ENG_UNITS = new Set(['A', 'V', 'Ω', 'Hz', 's', 'H', 'F', 'J', 'C', 'S', 'Wb']);
 
 function formatValue(x: number, unit: string, angle?: boolean): string {
   if (angle) return `${parseFloat(x.toFixed(1))}°`;
