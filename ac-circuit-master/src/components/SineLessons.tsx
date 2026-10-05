@@ -4,6 +4,7 @@ import { approxEqual } from '../lib/formulas';
 import { gotoTab } from '../lib/nav';
 import { normDeg, piFraction, waveDegPath, wavePath } from '../lib/wave';
 import { GlossaryTerm } from './GlossaryTerm';
+import { RefCircle } from './RefCircle';
 
 /**
  * 정현파(사인파) 기초 학습 화면 모음 — "수학 기초" 탭의 하위 탭들.
@@ -94,45 +95,244 @@ interface PlaneVec {
   dashed?: boolean;
 }
 
+/** svg-label(11px 고정폭) 글자 폭 대략치 — 라벨 자리를 고를 때 쓴다 */
+const LABEL_CH = 6.8;
+const LABEL_H = 12;
+
+type Seg = [number, number, number, number];
+interface Spot {
+  x: number;
+  y: number;
+  anchor: 'start' | 'middle' | 'end';
+  /** 점에서 떨어진 자리 — 고르면 점과 라벨을 가는 지시선으로 잇는다 */
+  far?: boolean;
+}
+interface Box {
+  l: number;
+  r: number;
+  t: number;
+  b: number;
+}
+
+/** 라벨 폭 대략치: 한글은 글자당 약 11px, 나머지(고정폭 숫자·기호)는 LABEL_CH */
+function textW(text: string): number {
+  let w = 0;
+  for (const ch of text) w += /[가-힣]/.test(ch) ? 11 : LABEL_CH;
+  return w;
+}
+
+function labelBox(text: string, sp: Spot): Box {
+  const w = textW(text);
+  const l = sp.anchor === 'start' ? sp.x : sp.anchor === 'middle' ? sp.x - w / 2 : sp.x - w;
+  return { l, r: l + w, t: sp.y - LABEL_H + 2, b: sp.y + 2 };
+}
+
+function segHitsBox(sg: Seg, bx: Box): boolean {
+  const [x1, y1, x2, y2] = sg;
+  for (let i = 0; i <= 24; i++) {
+    const x = x1 + ((x2 - x1) * i) / 24;
+    const y = y1 + ((y2 - y1) * i) / 24;
+    if (x > bx.l - 1 && x < bx.r + 1 && y > bx.t - 1 && y < bx.b + 1) return true;
+  }
+  return false;
+}
+
+function boxesHit(a: Box, b: Box): boolean {
+  return a.l < b.r + 2 && b.l < a.r + 2 && a.t < b.b + 1 && b.t < a.b + 1;
+}
+
+/**
+ * 후보 자리 중 "그림 밖으로 안 나가고, 선·다른 라벨과 안 겹치는" 첫 자리를 고른다.
+ * 모두 걸리면 벌점이 가장 적은 자리. (후보는 선호 순서대로)
+ */
+/** 점 pt 에서 라벨 상자의 가장 가까운 점까지 이은 지시선 */
+function leaderSeg(pt: [number, number], bx: Box): Seg {
+  return [pt[0], pt[1], Math.min(bx.r, Math.max(bx.l, pt[0])), Math.min(bx.b, Math.max(bx.t, pt[1]))];
+}
+
+function pickSpot(
+  text: string,
+  cands: Spot[],
+  W: number,
+  H: number,
+  segs: Seg[],
+  axes: Seg[],
+  taken: Box[],
+  pt?: [number, number],
+): Spot {
+  let best = cands[0];
+  let bestScore = Infinity;
+  cands.forEach((sp, i) => {
+    const bx = labelBox(text, sp);
+    let score = i * 0.01 + (sp.far ? 0.5 : 0);
+    // 먼 자리면 지시선도 다른 라벨을 가로지르지 않아야 한다
+    if (sp.far && pt) score += taken.filter((t) => segHitsBox(leaderSeg(pt, bx), t)).length * 50;
+    if (bx.l < 2 || bx.r > W - 2 || bx.t < 2 || bx.b > H - 2) score += 100;
+    score += taken.filter((t) => boxesHit(t, bx)).length * 50;
+    score += segs.filter((sg) => segHitsBox(sg, bx)).length * 10;
+    score += axes.filter((sg) => segHitsBox(sg, bx)).length * 1;
+    if (score < bestScore) {
+      bestScore = score;
+      best = sp;
+    }
+  });
+  taken.push(labelBox(text, best));
+  // 고른 지시선은 이후 라벨이 피해 가도록 선 목록에 넣는다
+  if (best.far && pt) segs.push(leaderSeg(pt, labelBox(text, best)));
+  return best;
+}
+
+/** 점 (x,y) 주위 8방향 후보. 바깥쪽(dirX, dirY) 방향을 먼저 시도 */
+function around(x: number, y: number, dirX: number, dirY: number): Spot[] {
+  const right = dirX >= 0;
+  const up = dirY >= 0;
+  const E: Spot = { x: x + 8, y: y + 4, anchor: 'start' };
+  const Wst: Spot = { x: x - 8, y: y + 4, anchor: 'end' };
+  const NE: Spot = { x: x + 6, y: y - 7, anchor: 'start' };
+  const NW: Spot = { x: x - 6, y: y - 7, anchor: 'end' };
+  const SE: Spot = { x: x + 6, y: y + 16, anchor: 'start' };
+  const SW: Spot = { x: x - 6, y: y + 16, anchor: 'end' };
+  const N: Spot = { x, y: y - 9, anchor: 'middle' };
+  const S: Spot = { x, y: y + 19, anchor: 'middle' };
+  const first = right ? (up ? [NE, E, N, SE] : [SE, E, S, NE]) : up ? [NW, Wst, N, SW] : [SW, Wst, S, NW];
+  const rest = [NE, SE, NW, SW, E, Wst, N, S].filter((c) => !first.includes(c));
+  // 두 번째 고리: 점 주변이 선으로 꽉 찼을 때(짧은 벡터가 다른 벡터 사이에 낀 경우) 쓰는 먼 자리
+  const R2 = 26;
+  const far: Spot[] = [
+    { x: x - R2, y: y + 4, anchor: 'end', far: true },
+    { x: x + R2, y: y + 4, anchor: 'start', far: true },
+    { x: x - R2 + 6, y: y + R2, anchor: 'end', far: true },
+    { x: x + R2 - 6, y: y + R2, anchor: 'start', far: true },
+    { x: x - R2 + 6, y: y - R2 + 4, anchor: 'end', far: true },
+    { x: x + R2 - 6, y: y - R2 + 4, anchor: 'start', far: true },
+    { x, y: y + R2 + 8, anchor: 'middle', far: true },
+    { x, y: y - R2, anchor: 'middle', far: true },
+  ];
+  return [...first, ...rest, ...far];
+}
+
 function ComplexPlane({ vecs, proj, size = 260 }: { vecs: PlaneVec[]; proj?: Complex; size?: number }) {
-  const S = size;
-  const cx = S / 2;
-  const cy = S / 2;
+  const H = size;
+  const PADX = 70; // 좌우 여백 — 라벨이 들어갈 자리
+  const W = size + PADX * 2;
+  const cx = W / 2;
+  const cy = H / 2;
   const tips = vecs.map((v) => (v.from ? v.from.add(v.c) : v.c));
   const maxMag = Math.max(1e-9, ...tips.map((z) => z.mag), ...vecs.map((v) => v.c.mag));
-  const k = (S / 2 - 26) / maxMag;
+  const k = (H / 2 - 26) / maxMag;
   const X = (z: Complex) => cx + z.re * k;
   const Y = (z: Complex) => cy - z.im * k;
+
+  // 겹침 판정용 선분들
+  const segs: Seg[] = vecs.map((v, i) => {
+    const o = v.from ?? Complex.ZERO;
+    return [X(o), Y(o), X(tips[i]), Y(tips[i])];
+  });
+  const showProj = !!proj && proj.mag > 1e-9;
+  if (proj && showProj) {
+    segs.push([cx, cy, X(proj), cy], [X(proj), cy, X(proj), Y(proj)]);
+  }
+  if (!proj) {
+    // 기준 직각삼각형(점선)도 라벨이 피하도록
+    for (const v of vecs) if (!v.from) segs.push([cx, cy, X(v.c), cy], [X(v.c), cy, X(v.c), Y(v.c)]);
+  }
+  const axes: Seg[] = [
+    [0, cy, W, cy],
+    [cx, 0, cx, H],
+  ];
+  const taken: Box[] = [];
+  const pick = (text: string, cands: Spot[], pt?: [number, number]) =>
+    pickSpot(text, cands, W, H, segs, axes, taken, pt);
+
+  // 1) a, b (직각좌표 성분) 라벨
+  let aSpot: Spot | null = null;
+  let bSpot: Spot | null = null;
+  const aText = proj ? `a = ${f(proj.re)}` : '';
+  const bText = proj ? `b = ${f(proj.im)}` : '';
+  if (proj && showProj) {
+    const px = X(proj);
+    const py = Y(proj);
+    const midA = (cx + px) / 2;
+    const below = proj.im >= 0; // 삼각형 반대쪽
+    aSpot = pick(aText, [
+      { x: midA, y: below ? cy + 16 : cy - 7, anchor: 'middle' },
+      { x: midA, y: below ? cy - 7 : cy + 16, anchor: 'middle' },
+    ]);
+    const midB = (cy + py) / 2 + 4;
+    const outR = proj.re >= 0;
+    bSpot = pick(bText, [
+      { x: outR ? px + 7 : px - 7, y: midB, anchor: outR ? 'start' : 'end' },
+      { x: outR ? px + 7 : px - 7, y: below ? py - 8 : py + 18, anchor: outR ? 'start' : 'end' },
+      { x: outR ? px - 7 : px + 7, y: below ? py - 8 : py + 18, anchor: outR ? 'end' : 'start' },
+      { x: px, y: below ? py - 10 : py + 20, anchor: 'middle' },
+      { x: outR ? px - 7 : px + 7, y: midB, anchor: outR ? 'end' : 'start' },
+    ]);
+  }
+  // 2) 벡터 끝 라벨
+  const vecSpots = vecs.map((v, i) => {
+    if (!v.label) return null;
+    return pick(v.label, around(X(tips[i]), Y(tips[i]), v.c.re, v.c.im), [X(tips[i]), Y(tips[i])]);
+  });
+  // 3) 축 이름 — 남는 자리에
+  const reSpot = pick('실수축', [
+    { x: W - 4, y: cy - 6, anchor: 'end' },
+    { x: W - 4, y: cy + 15, anchor: 'end' },
+    { x: 4, y: cy - 6, anchor: 'start' },
+    { x: 4, y: cy + 15, anchor: 'start' },
+  ]);
+  const imSpot = pick('허수축 j', [
+    { x: cx + 6, y: 14, anchor: 'start' },
+    { x: cx - 6, y: 14, anchor: 'end' },
+    { x: cx + 6, y: H - 6, anchor: 'start' },
+    { x: cx - 6, y: H - 6, anchor: 'end' },
+  ]);
+
   return (
-    <svg viewBox={`0 0 ${S} ${S}`} className="math-svg">
-      <line x1="0" y1={cy} x2={S} y2={cy} className="axis" />
-      <line x1={cx} y1="0" x2={cx} y2={S} className="axis" />
-      <text x={S - 4} y={cy - 6} textAnchor="end" className="svg-label">
+    <svg viewBox={`0 0 ${W} ${H}`} className="math-svg">
+      {/* 기준 원: 원점에서 시작하는 벡터마다 그 크기를 반지름으로 (같은 크기면 한 번만) */}
+      {vecs
+        .filter((v, i) => !v.from && vecs.findIndex((w) => !w.from && Math.abs(w.c.mag - v.c.mag) < 1e-9) === i)
+        .map((v, i) => (
+          <RefCircle key={`rc${i}`} cx={cx} cy={cy} r={v.c.mag * k} cls={v.cls} />
+        ))}
+      {/* 기준 직각삼각형: 원점 벡터마다 가로(cos)·세로(sin) 그림자를 희미한 점선으로 (a·b 표시가 따로 없을 때) */}
+      {!proj &&
+        vecs
+          .filter((v) => !v.from && Math.abs(v.c.im) > 1e-9 && Math.abs(v.c.re) > 1e-9)
+          .map((v, i) => (
+            <g key={`rt${i}`} className={`vec ${v.cls}`} style={{ strokeWidth: 1.2, strokeDasharray: '3 3', opacity: 0.5 }}>
+              <line x1={cx} y1={cy} x2={X(v.c)} y2={cy} />
+              <line x1={X(v.c)} y1={cy} x2={X(v.c)} y2={Y(v.c)} />
+            </g>
+          ))}
+      <line x1="0" y1={cy} x2={W} y2={cy} className="axis" />
+      <line x1={cx} y1="0" x2={cx} y2={H} className="axis" />
+      <text x={reSpot.x} y={reSpot.y} textAnchor={reSpot.anchor} className="svg-label">
         실수축
       </text>
-      <text x={cx + 6} y="14" className="svg-label">
+      <text x={imSpot.x} y={imSpot.y} textAnchor={imSpot.anchor} className="svg-label">
         허수축 j
       </text>
-      {proj && proj.mag > 1e-9 && (
+      {proj && showProj && (
         <>
           <line x1={cx} y1={cy} x2={X(proj)} y2={cy} className="tri-base" />
           <line x1={X(proj)} y1={cy} x2={X(proj)} y2={Y(proj)} className="tri-height" />
-          <text x={(cx + X(proj)) / 2} y={cy + (proj.im >= 0 ? 16 : -8)} textAnchor="middle" className="svg-label base">
-            a = {f(proj.re)}
-          </text>
-          <text
-            x={X(proj) + (proj.re >= 0 ? 6 : -6)}
-            y={(cy + Y(proj)) / 2}
-            textAnchor={proj.re >= 0 ? 'start' : 'end'}
-            className="svg-label height"
-          >
-            b = {f(proj.im)}
-          </text>
+          {aSpot && (
+            <text x={aSpot.x} y={aSpot.y} textAnchor={aSpot.anchor} className="svg-label base">
+              {aText}
+            </text>
+          )}
+          {bSpot && (
+            <text x={bSpot.x} y={bSpot.y} textAnchor={bSpot.anchor} className="svg-label height">
+              {bText}
+            </text>
+          )}
         </>
       )}
       {vecs.map((v, i) => {
         const o = v.from ?? Complex.ZERO;
         const e = o.add(v.c);
+        const sp = vecSpots[i];
         return (
           <g key={i}>
             <line
@@ -143,8 +343,22 @@ function ComplexPlane({ vecs, proj, size = 260 }: { vecs: PlaneVec[]; proj?: Com
               className={`vec ${v.cls}${v.dashed ? ' dashed' : ''}`}
             />
             <circle cx={X(e)} cy={Y(e)} r="3.5" className={`vec-dot ${v.cls}`} />
-            {v.label && (
-              <text x={X(e) + 6} y={Y(e) - 6} className={`svg-label ${v.cls}`}>
+            {v.label && sp && sp.far && (() => {
+              // 지시선: 점에서 라벨 상자의 가장 가까운 점까지
+              const [x1, y1, x2, y2] = leaderSeg([X(e), Y(e)], labelBox(v.label, sp));
+              return (
+                <line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  className={`vec ${v.cls}`}
+                  style={{ strokeWidth: 0.8, opacity: 0.7 }}
+                />
+              );
+            })()}
+            {v.label && sp && (
+              <text x={sp.x} y={sp.y} textAnchor={sp.anchor} className={`svg-label ${v.cls}`}>
                 {v.label}
               </text>
             )}
@@ -206,6 +420,7 @@ export function RadianSection() {
               <path
                 d={`M${cx + R},${cy} A${R},${R} 0 ${arcDeg > 180 ? 1 : 0} 0 ${ax.toFixed(1)},${ay.toFixed(1)}`}
                 className="arc-hl"
+                style={{ strokeWidth: 2, strokeDasharray: '5 4' }}
               />
             )}
             <line x1={cx} y1={cy} x2={ex} y2={cy} className="tri-base" />
@@ -410,7 +625,8 @@ export function RmsSection() {
             <text x={gw - 4} y={yRms - 5} textAnchor="end" className="svg-label lv-rms">
               실효값 V = {f(Vrms, 1)}
             </text>
-            <text x={4} y={yAvg + 14} className="svg-label lv-avg">
+            {/* 오른쪽 끝은 파형이 축 아래에 있어 비어 있다 — 왼쪽에 두면 상승하는 파형과 겹친다 */}
+            <text x={gw - 4} y={yAvg + 14} textAnchor="end" className="svg-label lv-avg">
               평균값 = {f(Vavg, 1)}
             </text>
           </svg>

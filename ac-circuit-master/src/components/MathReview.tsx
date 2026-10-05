@@ -3,6 +3,7 @@ import { useClock } from '../lib/useClock';
 import { clearPending, peekPending } from '../lib/nav';
 import { wavePath } from '../lib/wave';
 import { GlossaryTerm } from './GlossaryTerm';
+import { RefCircle } from './RefCircle';
 import {
   FormsSection,
   LeadLagSection,
@@ -12,12 +13,14 @@ import {
   RmsSection,
 } from './SineLessons';
 import { WaveFactorsSection } from './WaveFactors';
+import { ValueMapSection } from './ValueMap';
 
 /**
  * 수학 복습 모듈 (PRD 3.5). 정현파 기초(호도법·주기·실효값·위상·표시법·극형식 계산)와
  * AC 회로에 특화된 미분/복소수·페이저/역삼각함수를 슬라이더로 직접 만져 보며 이해하는 인터랙티브 학습.
  */
 type Sub =
+  | 'map'
   | 'radian'
   | 'period'
   | 'rms'
@@ -32,6 +35,7 @@ type Sub =
   | 'integral';
 
 const SUBS: { id: Sub; label: string }[] = [
+  { id: 'map', label: '🔗 한 값 여러 표현' },
   { id: 'radian', label: '호도법 & 삼각함수' },
   { id: 'period', label: '주기·주파수·각속도' },
   { id: 'rms', label: '최대값 & 실효값' },
@@ -138,6 +142,8 @@ function ComplexSection() {
           <svg viewBox={`0 0 ${S} ${S}`} className="math-svg">
             <line x1="0" y1={cy} x2={S} y2={cy} className="axis" />
             <line x1={cx} y1="0" x2={cx} y2={S} className="axis" />
+            {/* 기준 원: 반지름 = V₀. 회전 벡터 끝은 늘 이 원 위를 돈다 */}
+            <RefCircle cx={cx} cy={cy} r={v0 * scale} />
             {/* 정지 페이저 */}
             <line x1={cx} y1={cy} x2={px} y2={py} className="phasor-static" />
             {/* 회전 순간 벡터 */}
@@ -193,12 +199,58 @@ function ArctanSection() {
   const phiDeg = (Math.atan2(x, r) * 180) / Math.PI;
   const z = Math.hypot(r, x);
 
-  const S = 260;
-  const ox = 40; // 원점 x
-  const oy = S - 40; // 원점 y (아래)
-  const k = (S - 90) / 200; // 스케일 (max ~200)
+  // 삼각형을 항상 같은 크기 틀(밑변 ≤ 190px, 높이 ≤ 110px, 빗변 ≤ 120px)에 맞춰 그린다. 가로·세로 같은 배율이라 모양은 실제 비율 그대로.
+  const W = 400;
+  const H = 300;
+  const ox = 150; // 원점 x — 기준 원(반지름 ≤ 120) 전체가 보이도록 왼쪽 여백을 둔다
+  const oy = H / 2; // 원점 y — X 가 음수(용량성)면 아래로 그려지므로 가운데에 둔다
+  // 기준 원(반지름 |Z|)도 그림 안에 다 들어오도록 반지름 ≤ 120px 로 제한 (위아래 +X/−X 글자와 안 겹치게)
+  const k = Math.min(190 / r, 110 / Math.max(Math.abs(x), 1e-9), 120 / z);
   const bx = ox + r * k;
   const ty = oy - x * k;
+  const flat = Math.abs(x) < 1e-9;
+  const up = x >= 0;
+
+  // |Z| 라벨: 빗변 중점에서 삼각형 바깥쪽(빗변의 법선 방향)으로 띄운다
+  const hx = bx - ox;
+  const hy = ty - oy;
+  const hl = Math.hypot(hx, hy) || 1;
+  let nx = hy / hl;
+  let ny = -hx / hl;
+  // 바깥쪽 = 직각 꼭짓점(bx, oy)에서 멀어지는 방향
+  const mx = (ox + bx) / 2;
+  const my = (oy + ty) / 2;
+  if (nx * (bx - mx) + ny * (oy - my) > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const zText = `|Z| = ${z.toFixed(1)}Ω`;
+  const zW = zText.length * 6.8;
+  let zx = mx + nx * 16;
+  let zy = my + ny * 16 + 4;
+  let zAnchor: 'start' | 'middle' | 'end' = nx < 0 ? 'end' : 'start';
+  if (zAnchor === 'end' && zx - zW < 4) {
+    // 빗변이 거의 세로라 바깥쪽(왼쪽)에 자리가 없으면 꼭짓점 바깥에 둔다
+    zAnchor = 'start';
+    zx = Math.max(4, bx - zW / 2);
+    zy = up ? ty - 8 : ty + 16;
+  }
+
+  // φ 호: 원점에서 반지름 34, 0° → 빗변 방향
+  const ar = Math.min(34, (bx - ox) * 0.6);
+  const ang = Math.atan2(-(ty - oy), bx - ox); // 화면 좌표 기준 위쪽 +
+  const ax = ox + ar * Math.cos(ang);
+  const ay = oy - ar * Math.sin(ang);
+  const half = ang / 2;
+  let lx = ox + (ar + 8) * Math.cos(half);
+  let ly = oy - (ar + 8) * Math.sin(half) + 4;
+  let lAnchor: 'start' | 'end' = 'start';
+  // 각이 너무 좁거나(글자가 선에 걸림) 삼각형이 너무 홀쭉하면(세로선에 걸림) 원점 왼쪽에 둔다
+  if ((ar + 8) * Math.abs(Math.sin(half)) < 10 || lx + 16 > bx) {
+    lx = ox - 6;
+    ly = up ? oy - 6 : oy + 15;
+    lAnchor = 'end';
+  }
 
   return (
     <div className="math-body">
@@ -210,22 +262,54 @@ function ArctanSection() {
 
       <div className="math-viz single">
         <div className="viz-box">
-          <svg viewBox={`0 0 ${S} ${S}`} className="math-svg">
-            <line x1={ox} y1={oy} x2={S - 10} y2={oy} className="axis" />
-            <line x1={ox} y1={oy} x2={ox} y2="10" className="axis" />
+          <div className="viz-cap">
+            임피던스 삼각형 — X 가 + 면 위로(유도성), − 면 아래로(용량성) 그려져요
+          </div>
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            className="math-svg"
+            style={{ display: 'block', maxWidth: 460, margin: '0 auto' }}
+          >
+            <line x1={ox} y1={oy} x2={W - 8} y2={oy} className="axis" />
+            <line x1={ox} y1={10} x2={ox} y2={H - 10} className="axis" />
+            {/* 기준 원: 반지름 = |Z|. 빗변 끝이 이 원 위에서 각 φ 만큼 돌아간 위치 */}
+            <RefCircle cx={ox} cy={oy} r={z * k} />
+            <text x={ox - 6} y={18} textAnchor="end" className="svg-label">
+              +X
+            </text>
+            <text x={ox - 6} y={H - 12} textAnchor="end" className="svg-label">
+              −X
+            </text>
             {/* 삼각형 */}
             <line x1={ox} y1={oy} x2={bx} y2={oy} className="tri-base" />
-            <line x1={bx} y1={oy} x2={bx} y2={ty} className="tri-height" />
-            <line x1={ox} y1={oy} x2={bx} y2={ty} className="tri-hyp" />
-            <text x={(ox + bx) / 2} y={oy + 16} className="svg-label base">
+            {!flat && <line x1={bx} y1={oy} x2={bx} y2={ty} className="tri-height" />}
+            {!flat && <line x1={ox} y1={oy} x2={bx} y2={ty} className="tri-hyp" />}
+            {!flat && (
+              <>
+                <path
+                  d={`M${ox + ar},${oy} A${ar},${ar} 0 0 ${up ? 0 : 1} ${ax.toFixed(1)},${ay.toFixed(1)}`}
+                  className="arc-hl"
+                  fill="none"
+                />
+                <text x={lx} y={ly} textAnchor={lAnchor} className="svg-label height">
+                  φ
+                </text>
+              </>
+            )}
+            {/* 밑변 라벨은 삼각형 반대쪽(X+ 면 아래, X− 면 위) */}
+            <text x={(ox + bx) / 2} y={up ? oy + 18 : oy - 8} textAnchor="middle" className="svg-label base">
               R = {r}Ω
             </text>
-            <text x={bx + 6} y={(oy + ty) / 2} className="svg-label height">
-              X = {x}Ω
-            </text>
-            <text x={(ox + bx) / 2 - 6} y={(oy + ty) / 2 - 6} className="svg-label hyp">
-              |Z| = {z.toFixed(1)}Ω
-            </text>
+            {!flat && (
+              <text x={bx + 8} y={(oy + ty) / 2 + 4} className="svg-label height">
+                X = {x}Ω
+              </text>
+            )}
+            {!flat && (
+              <text x={zx} y={zy} textAnchor={zAnchor} className="svg-label hyp">
+                {zText}
+              </text>
+            )}
           </svg>
         </div>
       </div>
@@ -512,6 +596,7 @@ export function MathReview() {
           </button>
         ))}
       </div>
+      {sub === 'map' && <ValueMapSection />}
       {sub === 'radian' && <RadianSection />}
       {sub === 'period' && <PeriodSection />}
       {sub === 'rms' && <RmsSection />}
