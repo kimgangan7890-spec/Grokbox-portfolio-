@@ -1,21 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { extractProblemsFromImage, GeminiError, type ExtractedProblem } from '../lib/gemini';
+import { extractProblemsFromImage, GeminiError } from '../lib/gemini';
 import { prepareImage, type PreparedImage } from '../lib/imagePrep';
-import { gotoText2Circuit } from '../lib/nav';
+import type { SheetProblem } from '../lib/sheetLink';
+import { CleanSheet } from './CleanSheet';
 
 /**
  * 📷 사진으로 문제 넣기 (PRD 3.4.5, docs/MVP-사진-문제-뽑기.md).
  * 시험지·교재 사진을 찍거나 붙여 넣으면 Gemini 가 문제 문장(회로도 값 포함)을 뽑는다.
  * 뽑은 문장은 고쳐 쓸 수 있고, 바로 AI 풀이나 '문제 → 회로도' 로 보낼 수 있다.
  */
-
-const TOPO: Record<string, string> = {
-  series: '직렬',
-  parallel: '병렬',
-  mixed: '직·병렬 혼합',
-  none: '회로 없음',
-  unknown: '연결 불명',
-};
 
 export function PhotoExtract({
   hasKey,
@@ -29,7 +22,7 @@ export function PhotoExtract({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
-  const [problems, setProblems] = useState<ExtractedProblem[]>([]);
+  const [problems, setProblems] = useState<SheetProblem[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
 
@@ -74,9 +67,6 @@ export function PhotoExtract({
     }
   }
 
-  function edit(i: number, text: string) {
-    setProblems((ps) => ps.map((p, j) => (j === i ? { ...p, text } : p)));
-  }
 
   return (
     <section
@@ -142,40 +132,16 @@ export function PhotoExtract({
 
       {problems.length > 0 && (
         <div className="photo-problems">
-          <p className="hint">
-            <b>사진과 한 번 비교해 보세요.</b> AI 가 값을 잘못 읽을 수 있어요. 틀린 곳은 아래 칸에서 바로 고치면 돼요.
+          <p className="hint no-export">
+            사진을 <b>깔끔한 문제지</b>로 다시 만들었어요. 회로도·벡터도는 앱이 값으로 다시 그린 것이고, 수식은 사진에서 옮긴 거예요.
+            <b>사진과 한 번 비교해 보세요</b> — AI 가 값을 잘못 읽을 수 있어요. 문장을 고치면 그림도 바로 바뀌어요.
           </p>
-          {problems.map((p, i) => (
-            <article key={i} className="photo-problem">
-              <header>
-                <b>{p.number ? `${p.number}번` : `문제 ${i + 1}`}</b>
-                <span className="badge dim">{TOPO[p.topology] ?? p.topology}</span>
-              </header>
-              <textarea rows={4} value={p.text} onChange={(e) => edit(i, e.target.value)} aria-label="뽑은 문제 문장" />
-              {p.unsure.length > 0 && (
-                <ul className="photo-unsure">
-                  {p.unsure.map((u) => (
-                    <li key={u}>⚠️ {u}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="photo-problem-actions">
-                <button type="button" className="primary" onClick={() => onSolve(p.text, img?.dataUrl ?? '')} disabled={!hasKey}>
-                  🤖 이 문제 AI로 풀기
-                </button>
-                <button
-                  type="button"
-                  onClick={() => gotoText2Circuit(p.text)}
-                  title="API 없이 앱이 직접 회로도·풀이를 그려요 (직렬 또는 병렬만)"
-                >
-                  ⚡ 문제 → 회로도로
-                </button>
-              </div>
-              {p.topology === 'mixed' && (
-                <p className="hint">직·병렬이 섞인 회로는 '문제 → 회로도'가 아직 못 그려요. AI 풀이로 보세요.</p>
-              )}
-            </article>
-          ))}
+          <CleanSheet
+            problems={problems}
+            onChange={setProblems}
+            onSolve={(p) => onSolve(p.text, img?.dataUrl ?? '')}
+            solveDisabled={!hasKey}
+          />
         </div>
       )}
     </section>

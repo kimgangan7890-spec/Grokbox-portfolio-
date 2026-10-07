@@ -376,10 +376,16 @@ export async function solveFreeform(problemText: string): Promise<AiSolution> {
 export interface ExtractedProblem {
   /** 문제 번호(사진에 있으면) */
   number: string;
+  /** 사진의 제목·소제목 (예: "X_L 과 R 의 병렬연결 — 병렬 RL 회로에서의 전류") */
+  title: string;
   /** 회로도의 값까지 문장으로 옮긴 문제. "기호 = 숫자 단위" 꼴, 직렬/병렬 명시 */
   text: string;
   /** 회로 연결: series / parallel / mixed(직병렬 혼합) / none(회로 없음) / unknown */
   topology: string;
+  /** 사진에 적힌 수식·풀이 줄을 순서대로 옮긴 LaTeX (없으면 빈 배열) */
+  formulas: string[];
+  /** 사진에 있던 그림 종류: circuit(회로도) / phasor(벡터도) / wave(파형) / graph / table */
+  figures: string[];
   /** 사진에서 잘 안 보였거나 추정한 부분 */
   unsure: string[];
 }
@@ -390,12 +396,13 @@ export interface ExtractResult {
   problems: ExtractedProblem[];
 }
 
-const EXTRACT_INSTRUCTION = `당신은 교류(AC) 회로 시험지·교재 사진을 읽어 문제를 텍스트로 옮기는 도우미다.
+const EXTRACT_INSTRUCTION = `당신은 교류(AC) 회로 시험지·교재·강의 슬라이드 사진을 읽어, 깔끔한 문제지로 다시 만들 재료를 뽑는 도우미다.
 사진 속 문제 문장과 회로도를 함께 읽고, 회로도에만 있는 값(소자 값·전원 전압·주파수·연결 방식)도 문장에 넣어
-사진을 보지 않아도 풀 수 있는 완전한 문제 문장으로 만든다.
+사진을 보지 않아도 풀 수 있는 완전한 문제 문장(text)으로 만든다. 회로도·벡터도는 앱이 다시 그리므로 그림을 설명할 필요는 없다.
 
 규칙:
-- 모든 문장은 한국어. 문제를 풀지 말고 옮기기만 한다(답·풀이를 쓰지 않는다).
+- 모든 문장은 한국어. 사진에 없는 답·풀이를 새로 만들지 않는다. 사진에 적힌 것만 옮긴다.
+- title: 사진의 제목·소제목을 한 줄로 (없으면 빈 문자열).
 - 값은 "기호 = 숫자 단위" 꼴로 쓴다. 예: R = 30 Ω, X_L = 40 Ω, X_C = 20 Ω, L = 50 mH, C = 100 µF, V = 120 V, f = 60 Hz.
 - 리액턴스는 X_L, X_C, 인덕턴스·커패시턴스는 L, C 로 구분한다. 단위 접두어(k, m, µ, n)는 사진 그대로.
 - 연결 방식을 꼭 문장에 넣는다: "직렬로 연결", "병렬로 연결", 섞여 있으면 어느 소자끼리 직렬/병렬인지 적는다.
@@ -403,6 +410,10 @@ const EXTRACT_INSTRUCTION = `당신은 교류(AC) 회로 시험지·교재 사�
 - 구하는 것(전류, 임피던스, 역률, 위상각, 소자 전압 등)을 문장 끝에 그대로 둔다. 객관식이면 보기도 옮긴다.
 - 문제가 여러 개면 problems 에 하나씩 넣는다. 사진에 번호가 있으면 number 에.
 - topology: 모든 소자가 직렬이면 series, 모두 병렬이면 parallel, 섞였으면 mixed, 회로가 없으면 none, 모르겠으면 unknown.
+- formulas: 사진에 적힌 수식·풀이 줄을 위에서 아래 순서로, 한 줄에 하나씩 LaTeX 로 옮긴다(달러 기호 없이).
+  분수는 \\frac, 근호는 \\sqrt, 아래첨자는 _{}, 단위는 \\,\\mathrm{A} 처럼. 예: I_R = \\frac{V_A}{R} = \\frac{120}{30} = 4\\,\\mathrm{A}
+  사진에 수식이 없으면 빈 배열. 사진에 없는 식을 지어내지 않는다.
+- figures: 사진에 있던 그림 종류를 고른다: circuit(회로도), phasor(벡터도·페이저도), wave(파형), graph(그 밖의 그래프), table(표).
 - 흐리거나 잘려서 추정한 값·글자는 unsure 에 적는다(예: "C 값 1µF 인지 10µF 인지 불확실").
 - AC 회로 문제가 없는 사진이면 ok=false, note 에 이유를 적고 problems 는 비운다.`;
 
@@ -417,12 +428,18 @@ const EXTRACT_SCHEMA = {
         type: 'OBJECT',
         properties: {
           number: { type: 'STRING' },
+          title: { type: 'STRING' },
           text: { type: 'STRING' },
           topology: { type: 'STRING', enum: ['series', 'parallel', 'mixed', 'none', 'unknown'] },
+          formulas: { type: 'ARRAY', items: { type: 'STRING' } },
+          figures: {
+            type: 'ARRAY',
+            items: { type: 'STRING', enum: ['circuit', 'phasor', 'wave', 'graph', 'table'] },
+          },
           unsure: { type: 'ARRAY', items: { type: 'STRING' } },
         },
-        required: ['number', 'text', 'topology', 'unsure'],
-        propertyOrdering: ['number', 'text', 'topology', 'unsure'],
+        required: ['number', 'title', 'text', 'topology', 'formulas', 'figures', 'unsure'],
+        propertyOrdering: ['number', 'title', 'text', 'topology', 'formulas', 'figures', 'unsure'],
       },
     },
   },
@@ -435,7 +452,7 @@ export async function extractProblemsFromImage(base64: string, mimeType: string)
   const { text, finishReason } = await requestJson(
     [
       { inlineData: { mimeType, data: base64 } },
-      { text: '이 사진 속 AC 회로 문제를 규칙에 따라 텍스트로 옮겨줘.' },
+      { text: '이 사진 속 AC 회로 문제를 규칙에 따라 문제 문장·수식으로 옮겨줘.' },
     ],
     EXTRACT_INSTRUCTION,
     EXTRACT_SCHEMA,
@@ -454,8 +471,11 @@ export async function extractProblemsFromImage(base64: string, mimeType: string)
     .filter((p) => p && p.text?.trim())
     .map((p) => ({
       number: p.number ?? '',
+      title: p.title ?? '',
       text: p.text.trim(),
       topology: p.topology ?? 'unknown',
+      formulas: (p.formulas ?? []).map((f) => f.trim()).filter(Boolean),
+      figures: p.figures ?? [],
       unsure: p.unsure ?? [],
     }));
   return { ok: parsed.ok !== false && problems.length > 0, note: parsed.note, problems };

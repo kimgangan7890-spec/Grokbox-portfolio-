@@ -3,7 +3,7 @@
  *
  * - 화면 → 그림: html-to-image (DOM 을 SVG foreignObject 로 그려 캔버스로 옮김. 직접 만들면 글자 줄바꿈·SVG 처리가 커서 사용)
  * - PDF: 라이브러리 없이 JPEG 페이지를 넣은 최소 PDF 를 직접 만든다 (A4, 길면 여러 장).
- * - 보내기: 휴대폰·태블릿은 공유 시트(navigator.share)로 바로 삼성노트를 고르고, PC 는 파일로 내려받는다.
+ * - 보내기: PDF·이미지 파일로 바로 저장하거나, 공유가 되는 기기(갤럭시 등)는 공유 시트(navigator.share)로 삼성노트 등에 보낸다.
  * 모두 브라우저 안에서만 처리하고 어디에도 업로드하지 않는다.
  */
 import { toCanvas } from 'html-to-image';
@@ -49,17 +49,42 @@ function inlineSvgStyles(node: HTMLElement): () => void {
   };
 }
 
+/** PDF 쪽을 나눌 때 가운데를 자르지 않을 덩어리 (문제 하나, 풀이 단계, 그림 묶음 등) */
+const KEEP = '.clean-figs, .clean-formulas, .ai-figs, .step, .strategy, .ai-assume, .pitfall, .t2c-panel, .final-answer';
+/** 되도록 이 경계(문제 하나가 끝나는 곳)에서 쪽을 나눈다 */
+const KEEP_FIRST = '.clean-problem';
+
 export async function captureCanvas(node: HTMLElement): Promise<HTMLCanvasElement> {
+  return (await captureWithBreaks(node)).canvas;
+}
+
+/** 캡처 + 쪽을 나누기 좋은 위치(덩어리 끝, 캔버스 px) */
+async function captureWithBreaks(
+  node: HTMLElement,
+): Promise<{ canvas: HTMLCanvasElement; breaks: number[]; firstBreaks: number[] }> {
   node.classList.add(LIGHT);
   const restore = inlineSvgStyles(node);
   try {
-    return await toCanvas(node, {
+    const top = node.getBoundingClientRect().top;
+    const ratio = 2;
+    const edges = (sel: string) =>
+      [...node.querySelectorAll<HTMLElement>(sel)]
+        .filter((el) => el.offsetParent !== null)
+        .flatMap((el) => {
+          const r = el.getBoundingClientRect();
+          return [(r.top - top) * ratio, (r.bottom - top) * ratio];
+        })
+        .sort((a, b) => a - b);
+    const breaks = edges(KEEP);
+    const firstBreaks = edges(KEEP_FIRST);
+    const canvas = await toCanvas(node, {
       pixelRatio: 2,
       backgroundColor: '#ffffff',
       // 외부 웹 글꼴을 다시 내려받지 않는다(오프라인에서도 동작). 기기 글꼴로 그려진다.
       skipFonts: true,
       filter: (el) => !(el instanceof HTMLElement && el.classList.contains(SKIP)),
     });
+    return { canvas, breaks, firstBreaks };
   } finally {
     restore();
     node.classList.remove(LIGHT);
@@ -81,21 +106,29 @@ const A4_H = 841.89;
 const MARGIN = 28;
 
 export async function toPdfFile(node: HTMLElement, name: string): Promise<File> {
-  const full = await captureCanvas(node);
+  const { canvas: full, breaks, firstBreaks } = await captureWithBreaks(node);
   const boxW = A4_W - 2 * MARGIN;
   const boxH = A4_H - 2 * MARGIN;
   // 캔버스 픽셀 → 페이지 한 장에 들어가는 높이
   const sliceH = Math.floor((full.width * boxH) / boxW);
   const pages: { jpg: Uint8Array; w: number; h: number }[] = [];
-  for (let y = 0; y < full.height; y += sliceH) {
-    const h = Math.min(sliceH, full.height - y);
+  for (let y = 0; y < full.height; ) {
+    // 쪽 끝을 문제 경계 → 덩어리 경계 순으로 맞춘다 (쪽이 너무 비게 되면 그냥 자른다)
+    let h = Math.min(sliceH, full.height - y);
+    if (y + h < full.height) {
+      const fit = (list: number[], min: number) => list.filter((b) => b > y + sliceH * min && b <= y + sliceH).pop();
+      const cut = fit(firstBreaks, 0.45) ?? fit(breaks, 0.6);
+      if (cut !== undefined) h = Math.round(cut - y) + 4;
+    }
+    const y0 = y;
+    y += h;
     const c = document.createElement('canvas');
     c.width = full.width;
     c.height = h;
     const g = c.getContext('2d')!;
     g.fillStyle = '#fff';
     g.fillRect(0, 0, c.width, h);
-    g.drawImage(full, 0, y, full.width, h, 0, 0, full.width, h);
+    g.drawImage(full, 0, y0, full.width, h, 0, 0, full.width, h);
     // 캡처에서 뺀 요소(no-export) 자리만큼 아래가 비어 생긴 빈 페이지는 넣지 않는다
     if (pages.length > 0 && isBlank(g, c.width, h)) continue;
     const jpg = new Uint8Array(await (await canvasBlob(c, 'image/jpeg', 0.92)).arrayBuffer());
@@ -161,18 +194,19 @@ function buildPdf(pages: { jpg: Uint8Array; w: number; h: number }[], boxW: numb
   return new Blob(chunks as BlobPart[], { type: 'application/pdf' });
 }
 
-/** 공유 시트로 보낼 수 있으면 보내고(삼성노트 선택), 아니면 파일로 내려받는다. 결과를 알려 준다. */
-export async function shareOrDownload(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
+/** 이 기기에서 파일을 공유 시트(삼성노트 등)로 보낼 수 있는지 */
+export function canShareFiles(): boolean {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.share && nav.canShare?.({ files: [file] })) {
-    try {
-      await nav.share({ files: [file], title: file.name });
-      return 'shared';
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
-      // 공유가 막힌 환경이면 내려받기로
-    }
+  try {
+    const probe = new File([''], 'x.pdf', { type: 'application/pdf' });
+    return !!nav.share && !!nav.canShare?.({ files: [probe] });
+  } catch {
+    return false;
   }
+}
+
+/** 파일로 저장(내려받기). 휴대폰은 "다운로드" 폴더, PC 는 브라우저 다운로드 폴더 */
+export function downloadFile(file: File): void {
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
@@ -181,6 +215,19 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/** 공유 시트로 보낸다(삼성노트·카톡·드라이브 등 고르기). 막혀 있으면 저장으로 대신한다 */
+export async function shareFile(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  if (canShareFiles()) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+    }
+  }
+  downloadFile(file);
   return 'downloaded';
 }
 
