@@ -3117,16 +3117,6 @@ table.results.lesson-table th {
   border-radius: 6px;
   border: 1px solid var(--border);
 }
-.photo-sheet-img {
-  max-width: 100%;
-  max-height: 520px;
-  margin: 0 auto 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.export-light .photo-sheet-img {
-  display: block;
-}
 .export-light .photo-problem textarea {
   display: none;
 }
@@ -3134,4 +3124,81 @@ table.results.lesson-table th {
   margin: 4px 0;
   white-space: pre-wrap;
   line-height: 1.7;
+}
+
+/* ── 사진 → 깔끔한 문제지 ── */
+.photo-hide {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+.clean-problem header {
+  flex-wrap: wrap;
+}
+.clean-title {
+  font-weight: 600;
+}
+.clean-h {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.clean-figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.clean-figs.one {
+  grid-template-columns: minmax(240px, 520px);
+}
+.clean-formulas {
+  margin: 10px 0;
+}
+.math-formula {
+  font-size: 17px;
+  margin: 2px 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.export-light .math-formula {
+  overflow: visible;
+}
+/* 캡처 중에는 버튼 등을 레이아웃에서도 빼서 빈자리가 남지 않게 */
+.export-light .no-export {
+  display: none !important;
+}
+.math-formula math {
+  font-size: 1.05em;
+}
+.clean-formulas details textarea {
+  width: 100%;
+  font: 12.5px var(--font-mono);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+}
+.clean-check {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.clean-check .clean-h {
+  display: inline;
+  font-family: var(--font-body);
+  margin-right: 6px;
+}
+.export-light .clean-problem {
+  break-inside: avoid;
+}
+.photo-hide input {
+  width: auto;
+  margin: 0;
+  flex: none;
 }

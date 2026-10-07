@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { extractProblemsFromImage, GeminiError, type ExtractedProblem } from '../lib/gemini';
 import { prepareImage, type PreparedImage } from '../lib/imagePrep';
 import { gotoText2Circuit } from '../lib/nav';
+import { circuitFor, parseProblem, phasorFor, solve } from '../lib/parseProblem';
+import { formatQty } from '../lib/units';
 import { ExportButtons } from './ExportButtons';
+import { MathFormula } from './MathFormula';
+import { ProblemFigure } from './ProblemFigure';
 
 /**
  * 📷 사진으로 문제 넣기 (PRD 3.4.5, docs/MVP-사진-문제-뽑기.md).
@@ -34,6 +38,7 @@ export function PhotoExtract({
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const [hideWork, setHideWork] = useState(false);
 
   async function take(file: Blob | null | undefined) {
     if (!file) return;
@@ -76,9 +81,6 @@ export function PhotoExtract({
     }
   }
 
-  function edit(i: number, text: string) {
-    setProblems((ps) => ps.map((p, j) => (j === i ? { ...p, text } : p)));
-  }
 
   return (
     <section
@@ -146,45 +148,163 @@ export function PhotoExtract({
         <div className="photo-problems">
           <ExportButtons target={sheetRef} title={`사진 문제 ${problems.map((p) => p.number).filter(Boolean).join(',')}`} />
           <p className="hint no-export">
-            <b>사진과 한 번 비교해 보세요.</b> AI 가 값을 잘못 읽을 수 있어요. 틀린 곳은 아래 칸에서 바로 고치면 돼요.
+            사진을 <b>깔끔한 문제지</b>로 다시 만들었어요. 회로도·벡터도는 앱이 값으로 다시 그린 것이고, 수식은 사진에서 옮긴 거예요.
+            <b>사진과 한 번 비교해 보세요</b> — AI 가 값을 잘못 읽을 수 있어요. 문장을 고치면 그림도 바로 바뀌어요.
           </p>
+          <label className="photo-hide no-export">
+            <input type="checkbox" checked={hideWork} onChange={(e) => setHideWork(e.target.checked)} /> 풀이 수식·답 가리기
+            (문제지로 쓰기)
+          </label>
           <div ref={sheetRef} className="photo-sheet">
-          {img && <img className="export-only photo-sheet-img" src={img.dataUrl} alt="원본 문제 사진" />}
-          {problems.map((p, i) => (
-            <article key={i} className="photo-problem">
-              <header>
-                <b>{p.number ? `${p.number}번` : `문제 ${i + 1}`}</b>
-                <span className="badge dim">{TOPO[p.topology] ?? p.topology}</span>
-              </header>
-              <textarea rows={4} value={p.text} onChange={(e) => edit(i, e.target.value)} aria-label="뽑은 문제 문장" />
-              <p className="export-only photo-problem-text">{p.text}</p>
-              {p.unsure.length > 0 && (
-                <ul className="photo-unsure">
-                  {p.unsure.map((u) => (
-                    <li key={u}>⚠️ {u}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="photo-problem-actions no-export">
-                <button type="button" className="primary" onClick={() => onSolve(p.text, img?.dataUrl ?? '')} disabled={!hasKey}>
-                  🤖 이 문제 AI로 풀기
-                </button>
-                <button
-                  type="button"
-                  onClick={() => gotoText2Circuit(p.text)}
-                  title="API 없이 앱이 직접 회로도·풀이를 그려요 (직렬 또는 병렬만)"
-                >
-                  ⚡ 문제 → 회로도로
-                </button>
-              </div>
-              {p.topology === 'mixed' && (
-                <p className="hint no-export">직·병렬이 섞인 회로는 '문제 → 회로도'가 아직 못 그려요. AI 풀이로 보세요.</p>
-              )}
-            </article>
-          ))}
+            {problems.map((p, i) => (
+              <CleanProblem
+                key={i}
+                index={i}
+                p={p}
+                hideWork={hideWork}
+                hasKey={hasKey}
+                onChange={(np) => setProblems((ps) => ps.map((x, j) => (j === i ? np : x)))}
+                onSolve={() => onSolve(p.text, img?.dataUrl ?? '')}
+              />
+            ))}
           </div>
         </div>
       )}
     </section>
+  );
+}
+
+/** "X_L", "V_A", "I_{T}" 같은 표기를 진짜 아래첨자로 */
+function Sub({ text }: { text: string }) {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/([A-Za-zθφ])_\{?([A-Za-z0-9]+)\}?/g)) {
+    const i = m.index ?? 0;
+    out.push(text.slice(last, i), m[1], <sub key={i}>{m[2]}</sub>);
+    last = i + m[0].length;
+  }
+  out.push(text.slice(last));
+  return <>{out.map((x, i) => (typeof x === 'string' ? <Fragment key={`t${i}`}>{x}</Fragment> : x))}</>;
+}
+
+/** 사진 문제 하나를 깔끔한 문제지로: 제목 · 문제 문장 · 앱이 다시 그린 회로도/벡터도 · 사진 속 수식 · 앱 검산 */
+function CleanProblem({
+  index,
+  p,
+  hideWork,
+  hasKey,
+  onChange,
+  onSolve,
+}: {
+  index: number;
+  p: ExtractedProblem;
+  hideWork: boolean;
+  hasKey: boolean;
+  onChange: (p: ExtractedProblem) => void;
+  onSolve: () => void;
+}) {
+  const parsed = useMemo(() => parseProblem(p.text), [p.text]);
+  const result = useMemo(() => solve(parsed), [parsed]);
+  const figs = useMemo(
+    () => (result.ok ? { circuit: circuitFor(parsed, result.sol), phasor: phasorFor(result.sol) } : null),
+    [parsed, result],
+  );
+  const showPhasor = p.figures.includes('phasor') || p.formulas.length > 0;
+
+  // 앱이 계산한 답: 물어본 것만 (없으면 전류)
+  const checks: string[] = [];
+  if (result.ok) {
+    const s = result.sol;
+    const asks = parsed.asks.length ? parsed.asks : ['I'];
+    for (const a of asks) {
+      if (a === 'I') checks.push(`${s.topology === 'parallel' ? 'I_T' : 'I'} = ${formatQty(s.I, 'A', 4)}`);
+      if (a === 'Z') checks.push(`|Z| = ${formatQty(s.Zmag, 'Ω', 4)}`);
+      if (a === 'pf') checks.push(`cosθ = ${parseFloat(s.pf.toPrecision(4))}`);
+      if (a === 'theta') checks.push(`θ = ${parseFloat(s.theta.toPrecision(4))}°`);
+      const part = (s.parts as Record<string, number | undefined>)[a];
+      if (part !== undefined) checks.push(`${a[0]}_${a[1]} = ${formatQty(part, a[0] === 'I' ? 'A' : 'V', 4)}`);
+    }
+  }
+
+  return (
+    <article className="photo-problem clean-problem">
+      <header>
+        <b>{p.number ? `${p.number}번` : `문제 ${index + 1}`}</b>
+        {p.title && (
+          <span className="clean-title">
+            <Sub text={p.title} />
+          </span>
+        )}
+        <span className="badge dim no-export">{TOPO[p.topology] ?? p.topology}</span>
+      </header>
+
+      <textarea rows={3} value={p.text} onChange={(e) => onChange({ ...p, text: e.target.value })} aria-label="뽑은 문제 문장" />
+      <p className="export-only photo-problem-text">
+        <Sub text={p.text} />
+      </p>
+      {p.unsure.length > 0 && (
+        <ul className="photo-unsure no-export">
+          {p.unsure.map((u) => (
+            <li key={u}>⚠️ {u}</li>
+          ))}
+        </ul>
+      )}
+
+      {figs ? (
+        <div className={`clean-figs ${showPhasor ? '' : 'one'}`}>
+          <section>
+            <div className="clean-h">회로도</div>
+            <ProblemFigure figure={figs.circuit} />
+          </section>
+          {showPhasor && !hideWork && (
+            <section>
+              <div className="clean-h">벡터도 — {result.ok && result.sol.topology === 'parallel' ? '전류' : '전압'}</div>
+              <ProblemFigure figure={figs.phasor} />
+            </section>
+          )}
+        </div>
+      ) : (
+        <p className="hint no-export">
+          {p.topology === 'mixed'
+            ? '직·병렬이 섞인 회로는 아직 다시 그리지 못해요. 문장과 수식만 정리했어요.'
+            : `회로도를 그리려면 문장에 값이 더 필요해요: ${result.ok ? '' : result.missing.join(', ')}`}
+        </p>
+      )}
+
+      {!hideWork && p.formulas.length > 0 && (
+        <section className="clean-formulas">
+          <div className="clean-h">풀이 (사진 속 수식)</div>
+          {p.formulas
+            .filter((f) => f.trim())
+            .map((f, j) => (
+              <MathFormula key={j} tex={f} />
+            ))}
+          <details className="no-export">
+            <summary>수식 고치기 (LaTeX, 한 줄에 하나)</summary>
+            <textarea
+              rows={Math.max(3, p.formulas.length + 1)}
+              value={p.formulas.join('\n')}
+              onChange={(e) => onChange({ ...p, formulas: e.target.value.split('\n') })}
+              aria-label="수식 고치기"
+            />
+          </details>
+        </section>
+      )}
+
+      {!hideWork && checks.length > 0 && (
+        <p className="clean-check">
+          <span className="clean-h">앱 검산</span> <Sub text={checks.join(' · ')} />
+        </p>
+      )}
+
+      <div className="photo-problem-actions no-export">
+        <button type="button" className="primary" onClick={onSolve} disabled={!hasKey}>
+          🤖 이 문제 AI로 풀기
+        </button>
+        <button type="button" onClick={() => gotoText2Circuit(p.text)} title="API 없이 앱이 직접 회로도·풀이를 그려요 (직렬 또는 병렬만)">
+          ⚡ 문제 → 회로도로
+        </button>
+      </div>
+    </article>
   );
 }
