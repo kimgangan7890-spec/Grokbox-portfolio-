@@ -1,6 +1,6 @@
 # MVP — "한 값, 여러 표현" 연결 화면
 
-> 상태: **MVP 구현 완료(미커밋)** · 작성·구현 2026-10-05 · 화면: 수학 기초 → "🔗 한 값 여러 표현" (`src/components/ValueMap.tsx`, 연결 정보 `src/lib/conceptMap.ts`)
+> 상태: **MVP 구현 완료** (커밋 e036cdd) · 작성·구현 2026-10-05 · 화면: 수학 기초 → "🔗 한 값 여러 표현" (`src/components/ValueMap.tsx`, 연결 정보 `src/lib/conceptMap.ts`)
 
 ## 1. 한 줄 요약
 
