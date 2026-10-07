@@ -69,11 +69,13 @@ export function parseProblem(raw: string): ParsedProblem {
   // ── 리액턴스 (기호 또는 한글 이름)
   let m =
     first(new RegExp(String.raw`X_L\s*[=:]?\s*${NUM}${PFX}${OHM}`)) ??
-    first(new RegExp(String.raw`유도\s*(?:성\s*)?리액턴스\s*(?:X_L)?\s*[=:은는이가]?\s*${NUM}${PFX}${OHM}`));
+    first(new RegExp(String.raw`유도\s*(?:성\s*)?리액턴스\s*(?:X_L)?\s*[=:은는이가]?\s*${NUM}${PFX}${OHM}`)) ??
+    first(new RegExp(String.raw`${NUM}${PFX}${OHM}\s*(?:의|인)?\s*유도\s*(?:성\s*)?리액턴스`));
   if (m) put('XL', 'X_L', num(m, 1, 2), 'Ω', m[0]);
   m =
     first(new RegExp(String.raw`X_C\s*[=:]?\s*${NUM}${PFX}${OHM}`)) ??
-    first(new RegExp(String.raw`용량\s*(?:성\s*)?리액턴스\s*(?:X_C)?\s*[=:은는이가]?\s*${NUM}${PFX}${OHM}`));
+    first(new RegExp(String.raw`용량\s*(?:성\s*)?리액턴스\s*(?:X_C)?\s*[=:은는이가]?\s*${NUM}${PFX}${OHM}`)) ??
+    first(new RegExp(String.raw`${NUM}${PFX}${OHM}\s*(?:의|인)?\s*용량\s*(?:성\s*)?리액턴스`));
   if (m) put('XC', 'X_C', num(m, 1, 2), 'Ω', m[0]);
 
   // ── 저항: "R = 30 Ω", "저항 30 Ω", "30 Ω의 저항"
@@ -105,7 +107,9 @@ export function parseProblem(raw: string): ParsedProblem {
   m =
     first(new RegExp(String.raw`(?<![A-Za-z_])V(?:_?[ASs]|_?in|m)?\s*[=:]\s*${NUM}${PFX}\s*V(?![A-Za-z_])`)) ??
     first(new RegExp(String.raw`(?:전원|전압|교류)\s*(?:전압)?\s*(?:V(?:_?[ASs])?)?\s*[=:은는이가]?\s*${NUM}${PFX}\s*V(?![A-Za-z_])`)) ??
-    first(new RegExp(String.raw`${NUM}${PFX}\s*V\s*(?:의\s*)?(?:교류\s*)?(?:전원|전압)`));
+    first(new RegExp(String.raw`${NUM}${PFX}\s*V\s*(?:의\s*)?(?:교류\s*)?(?:전원|전압)`)) ??
+    // 단위를 안 쓴 전원 기호 (강의 슬라이드의 "V_A = 120" 등)
+    first(new RegExp(String.raw`(?<![A-Za-z_])V(?:_?[ASs]|_?in|m)?\s*[=:]\s*${NUM}()(?![\d.]|\s*[A-Za-zΩ㎐])`));
   if (!m) {
     // 마지막 수단: 소자 전압(V_R = … 등) 이 아닌 첫 "숫자 V" (예: "100 V, 60 Hz 전원")
     const re = new RegExp(String.raw`${NUM}${PFX}\s*V(?![A-Za-z_])`, 'g');
