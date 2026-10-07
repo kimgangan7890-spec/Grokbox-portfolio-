@@ -3,7 +3,7 @@
  *
  * - 화면 → 그림: html-to-image (DOM 을 SVG foreignObject 로 그려 캔버스로 옮김. 직접 만들면 글자 줄바꿈·SVG 처리가 커서 사용)
  * - PDF: 라이브러리 없이 JPEG 페이지를 넣은 최소 PDF 를 직접 만든다 (A4, 길면 여러 장).
- * - 보내기: 휴대폰·태블릿은 공유 시트(navigator.share)로 바로 삼성노트를 고르고, PC 는 파일로 내려받는다.
+ * - 보내기: PDF·이미지 파일로 바로 저장하거나, 공유가 되는 기기(갤럭시 등)는 공유 시트(navigator.share)로 삼성노트 등에 보낸다.
  * 모두 브라우저 안에서만 처리하고 어디에도 업로드하지 않는다.
  */
 import { toCanvas } from 'html-to-image';
@@ -161,18 +161,19 @@ function buildPdf(pages: { jpg: Uint8Array; w: number; h: number }[], boxW: numb
   return new Blob(chunks as BlobPart[], { type: 'application/pdf' });
 }
 
-/** 공유 시트로 보낼 수 있으면 보내고(삼성노트 선택), 아니면 파일로 내려받는다. 결과를 알려 준다. */
-export async function shareOrDownload(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
+/** 이 기기에서 파일을 공유 시트(삼성노트 등)로 보낼 수 있는지 */
+export function canShareFiles(): boolean {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.share && nav.canShare?.({ files: [file] })) {
-    try {
-      await nav.share({ files: [file], title: file.name });
-      return 'shared';
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
-      // 공유가 막힌 환경이면 내려받기로
-    }
+  try {
+    const probe = new File([''], 'x.pdf', { type: 'application/pdf' });
+    return !!nav.share && !!nav.canShare?.({ files: [probe] });
+  } catch {
+    return false;
   }
+}
+
+/** 파일로 저장(내려받기). 휴대폰은 "다운로드" 폴더, PC 는 브라우저 다운로드 폴더 */
+export function downloadFile(file: File): void {
   const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
@@ -181,6 +182,19 @@ export async function shareOrDownload(file: File): Promise<'shared' | 'downloade
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/** 공유 시트로 보낸다(삼성노트·카톡·드라이브 등 고르기). 막혀 있으면 저장으로 대신한다 */
+export async function shareFile(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  if (canShareFiles()) {
+    try {
+      await navigator.share({ files: [file], title: file.name });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+    }
+  }
+  downloadFile(file);
   return 'downloaded';
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { extractProblemsFromImage, GeminiError, type ExtractedProblem } from '../lib/gemini';
 import { prepareImage, type PreparedImage } from '../lib/imagePrep';
 import { gotoText2Circuit } from '../lib/nav';
+import { ExportButtons } from './ExportButtons';
 
 /**
  * 📷 사진으로 문제 넣기 (PRD 3.4.5, docs/MVP-사진-문제-뽑기.md).
@@ -32,6 +33,7 @@ export function PhotoExtract({
   const [problems, setProblems] = useState<ExtractedProblem[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   async function take(file: Blob | null | undefined) {
     if (!file) return;
@@ -142,9 +144,12 @@ export function PhotoExtract({
 
       {problems.length > 0 && (
         <div className="photo-problems">
-          <p className="hint">
+          <ExportButtons target={sheetRef} title={`사진 문제 ${problems.map((p) => p.number).filter(Boolean).join(',')}`} />
+          <p className="hint no-export">
             <b>사진과 한 번 비교해 보세요.</b> AI 가 값을 잘못 읽을 수 있어요. 틀린 곳은 아래 칸에서 바로 고치면 돼요.
           </p>
+          <div ref={sheetRef} className="photo-sheet">
+          {img && <img className="export-only photo-sheet-img" src={img.dataUrl} alt="원본 문제 사진" />}
           {problems.map((p, i) => (
             <article key={i} className="photo-problem">
               <header>
@@ -152,6 +157,7 @@ export function PhotoExtract({
                 <span className="badge dim">{TOPO[p.topology] ?? p.topology}</span>
               </header>
               <textarea rows={4} value={p.text} onChange={(e) => edit(i, e.target.value)} aria-label="뽑은 문제 문장" />
+              <p className="export-only photo-problem-text">{p.text}</p>
               {p.unsure.length > 0 && (
                 <ul className="photo-unsure">
                   {p.unsure.map((u) => (
@@ -159,7 +165,7 @@ export function PhotoExtract({
                   ))}
                 </ul>
               )}
-              <div className="photo-problem-actions">
+              <div className="photo-problem-actions no-export">
                 <button type="button" className="primary" onClick={() => onSolve(p.text, img?.dataUrl ?? '')} disabled={!hasKey}>
                   🤖 이 문제 AI로 풀기
                 </button>
@@ -172,10 +178,11 @@ export function PhotoExtract({
                 </button>
               </div>
               {p.topology === 'mixed' && (
-                <p className="hint">직·병렬이 섞인 회로는 '문제 → 회로도'가 아직 못 그려요. AI 풀이로 보세요.</p>
+                <p className="hint no-export">직·병렬이 섞인 회로는 '문제 → 회로도'가 아직 못 그려요. AI 풀이로 보세요.</p>
               )}
             </article>
           ))}
+          </div>
         </div>
       )}
     </section>
