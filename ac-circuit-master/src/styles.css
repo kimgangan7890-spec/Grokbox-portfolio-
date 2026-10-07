@@ -3223,3 +3223,10 @@ table.results.lesson-table th {
   font-size: 17px;
   margin: 0 0 10px;
 }
+.tabnav .install-btn {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+  flex: none;
+}

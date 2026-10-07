@@ -17,6 +17,7 @@ import { ChapterPractice } from './components/ChapterPractice';
 import { TextToCircuit } from './components/TextToCircuit';
 import { ReceivedSheet } from './components/ReceivedSheet';
 import { takeSheetFromHash } from './lib/sheetLink';
+import { canInstall, onInstallChange, promptInstall } from './lib/pwa';
 import { useCircuitStore } from './store/circuitStore';
 
 type View =
@@ -69,9 +70,25 @@ function SimulatorView() {
 }
 
 export function App() {
-  const linkedSheet = LINKED_SHEET;
-  const [view, setView] = useState<View>(linkedSheet ? 'sheet' : 'basics');
+  const [linkedSheet, setLinkedSheet] = useState(LINKED_SHEET);
+  const [sheetKey, setSheetKey] = useState(0);
+  const [view, setView] = useState<View>(LINKED_SHEET ? 'sheet' : 'basics');
+
+  // 앱이 열려 있는 상태에서 문제지 링크를 또 열면(주소의 #sheet= 만 바뀜) 그 문제지로 바꾼다
+  useEffect(() => {
+    function onHash() {
+      const s = takeSheetFromHash();
+      if (!s) return;
+      setLinkedSheet(s);
+      setSheetKey((k) => k + 1);
+      setView('sheet');
+    }
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
   const loadExample = useCircuitStore((s) => s.loadExample);
+  const [installable, setInstallable] = useState(canInstall);
+  useEffect(() => onInstallChange(() => setInstallable(canInstall())), []);
   const hasComponents = useCircuitStore((s) => s.circuit.components.length > 0);
 
   // 첫 실행 시 예제 하나 로드
@@ -94,6 +111,11 @@ export function App() {
     <div className="app">
       <nav className="tabnav">
         <span className="tabnav-brand">AC Circuit Master</span>
+        {installable && (
+          <button className="install-btn" onClick={() => void promptInstall()} title="홈 화면에 앱으로 설치 (오프라인에서도 열림)">
+            📲 앱 설치
+          </button>
+        )}
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -143,7 +165,7 @@ export function App() {
       )}
       {view === 'sheet' && (
         <div className="view-scroll">
-          <ReceivedSheet initial={linkedSheet} />
+          <ReceivedSheet key={sheetKey} initial={linkedSheet} />
         </div>
       )}
       {view === 'reverse' && (
