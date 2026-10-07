@@ -175,7 +175,8 @@ export function CleanProblem({
         )
       )}
 
-      {!hideWork && formulas.some((f) => f.trim()) && (
+      {/* answers 가 따로 있으면 formulas 는 '주어진 식' 이라 문제지에도 남긴다. 없으면 사진 속 풀이라 가린다 */}
+      {(!hideWork || answers.length > 0) && formulas.some((f) => f.trim()) && (
         <section className="clean-formulas">
           <div className="clean-h">{answers.length ? '주어진 식' : '풀이 (사진 속 수식)'}</div>
           {formulas
