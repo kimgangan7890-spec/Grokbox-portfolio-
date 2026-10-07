@@ -305,9 +305,32 @@ function PhasorFigure({ f }: { f: PhasorF }) {
       {f.vecs.map((v, i) => {
         const p = pt(v.mag, v.deg);
         // 글자는 화살표 중간쯤 옆(반시계 쪽 수직 방향)에 둬서 바깥 각도 눈금과 겹치지 않게
+        // 양쪽(±90°) 후보 중 다른 화살표에서 더 먼 쪽을 고른다 (화살표끼리 가까우면 글자가 옆 화살표에 걸리므로)
         const mid = pt(v.mag * 0.6, v.deg);
-        const nrm = ((v.deg + 90) * Math.PI) / 180;
-        const lp = { x: mid.x + 13 * Math.cos(nrm), y: mid.y - 13 * Math.sin(nrm) };
+        const cand = [90, -90].map((d) => {
+          const a = ((v.deg + d) * Math.PI) / 180;
+          return { x: mid.x + 13 * Math.cos(a), y: mid.y - 13 * Math.sin(a) };
+        });
+        const distTo = (q: { x: number; y: number }) =>
+          Math.min(
+            Infinity,
+            ...f.vecs
+              .filter((_, j) => j !== i)
+              .map((o) => {
+                const e = pt(o.mag, o.deg);
+                const dx = e.x - c;
+                const dy = e.y - c;
+                const t = Math.max(0, Math.min(1, ((q.x - c) * dx + (q.y - c) * dy) / (dx * dx + dy * dy || 1)));
+                return Math.hypot(q.x - (c + t * dx), q.y - (c + t * dy));
+              }),
+          );
+        // 원 눈금 숫자가 있는 띠(가로축 바로 아래/위)에 들어가면 장애물로 본다
+        const inRingBand = (q: { x: number; y: number }) =>
+          (ringPos === 'ra' ? q.y > c - 18 && q.y < c + 2 : q.y > c - 2 && q.y < c + 18) &&
+          (ringPos === 'lb' ? q.x < c + 4 : q.x > c - 4);
+        const score = (q: { x: number; y: number }) => (inRingBand(q) ? -1 : distTo(q));
+        // 기본은 반시계 쪽(+90°). 반대쪽이 확실히(4px 이상) 더 나을 때만 바꾼다
+        const lp = score(cand[1]) > score(cand[0]) + 4 ? cand[1] : cand[0];
         return (
           <g key={i}>
             <line x1={c} y1={c} x2={p.x} y2={p.y} className={`pfig-vec ${v.tone}`} markerEnd={`url(#pfig-arrow-${v.tone})`} />

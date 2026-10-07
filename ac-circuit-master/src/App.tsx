@@ -14,12 +14,14 @@ import { Calculator } from './components/Calculator';
 import { ReversePractice } from './components/ReversePractice';
 import { Basics } from './components/Basics';
 import { ChapterPractice } from './components/ChapterPractice';
+import { TextToCircuit } from './components/TextToCircuit';
 import { useCircuitStore } from './store/circuitStore';
 
 type View =
   | 'basics'
   | 'simulator'
   | 'problems'
+  | 'text2circuit'
   | 'chapters'
   | 'ai'
   | 'math'
@@ -30,6 +32,7 @@ const TABS: { id: View; label: string }[] = [
   { id: 'basics', label: '기초 개념' },
   { id: 'simulator', label: '회로 시뮬레이터' },
   { id: 'problems', label: '문제 연습' },
+  { id: 'text2circuit', label: '문제 → 회로도' },
   { id: 'chapters', label: '목차별 문제' },
   { id: 'ai', label: 'AI 문제풀이' },
   { id: 'math', label: '수학 기초' },
@@ -103,6 +106,11 @@ export function App() {
       {view === 'problems' && (
         <div className="view-scroll">
           <ProblemSolver />
+        </div>
+      )}
+      {view === 'text2circuit' && (
+        <div className="view-scroll">
+          <TextToCircuit />
         </div>
       )}
       {view === 'chapters' && (
