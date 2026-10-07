@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 문제지 JSON → 앱에서 바로 열리는 링크 (docs/문제지-링크.md).
- *   node scripts/sheet-link.mjs docs/examples/판서-Q1-Q4.json
+ *   node scripts/sheet-link.mjs docs/examples/예시-문제지.json
  *   node scripts/sheet-link.mjs 문제지.json --base https://내사이트.netlify.app/
  * 기본 주소는 로컬 개발 서버(http://localhost:5173/).
  */

@@ -33,7 +33,7 @@ export interface SheetProblem extends Partial<Omit<ExtractedProblem, 'text'>> {
 
 export interface Sheet {
   v: 1;
-  /** 문제지 제목 (예: "회로이론 판서 Q3–Q4") */
+  /** 문제지 제목 (예: "회로이론 3주차 문제") */
   title?: string;
   problems: SheetProblem[];
 }

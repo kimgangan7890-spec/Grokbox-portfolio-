@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "title": "예시 문제지 (형식 확인용, 지어낸 문제)",
+  "problems": [
+    {
+      "number": "1",
+      "title": "복소수 곱셈",
+      "text": "복소수 A = 1 + 2j, B = 3 − j 일 때 A B 를 구하시오.",
+      "topology": "none",
+      "formulas": ["A = 1 + 2j", "B = 3 - j"],
+      "answers": ["A B = (1+2j)(3-j) = 3 - j + 6j - 2j^2 = 5 + 5j"],
+      "unsure": []
+    },
+    {
+      "number": "2",
+      "title": "직렬 + 병렬 리액턴스",
+      "text": "v = 10 sin(500t) 전원에 L_1 = 2 H 와 (L_2 = 2 H ∥ L_3 = 2 H) 가 직렬로 연결되어 있다. 등가 리액턴스를 구하시오.",
+      "topology": "mixed",
+      "circuit": {
+        "source": { "kind": "ac", "label": "v = 10 sin(500t)", "omega": 500 },
+        "series": [{ "kind": "L", "value": 2, "label": "L₁ = 2 H" }],
+        "shunt": [
+          { "kind": "L", "value": 2, "label": "L₂ = 2 H" },
+          { "kind": "L", "value": 2, "label": "L₃ = 2 H" }
+        ]
+      },
+      "formulas": ["v = 10\\sin(500t)"],
+      "answers": ["L_{eq} = 2 + \\frac{2 \\cdot 2}{2 + 2} = 3\\,\\mathrm{H}", "X_{eq} = \\omega L_{eq} = 500 \\times 3 = 1500\\,\\Omega"],
+      "unsure": []
+    }
+  ]
+}
