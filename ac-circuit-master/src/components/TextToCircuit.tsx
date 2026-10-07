@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Figure } from '../lib/figures';
 import { circuitFor, parseProblem, phasorFor, solve, type Ask, type Topology } from '../lib/parseProblem';
 import { formatQty } from '../lib/units';
+import { ExportButtons } from './ExportButtons';
 import { MiniAnalysis } from './MiniAnalysis';
 import { ProblemFigure } from './ProblemFigure';
 import './TextToCircuit.css';
@@ -49,6 +50,7 @@ export function TextToCircuit() {
   const [text, setText] = useState(EXAMPLES[0].text);
   const [topoOverride, setTopoOverride] = useState<Topology | null>(null);
   const [basisOverride, setBasisOverride] = useState<'rms' | 'peak' | null>(null);
+  const outRef = useRef<HTMLDivElement>(null);
 
   const parsed = useMemo(() => parseProblem(text), [text]);
   const p = useMemo(
@@ -184,7 +186,12 @@ export function TextToCircuit() {
       )}
 
       {result.ok && figs && (
-        <>
+        <div ref={outRef}>
+          <ExportButtons target={outRef} title={`문제→회로도 ${text.slice(0, 20)}`} />
+          <section className="t2c-panel export-only">
+            <h3 className="t2c-h">문제</h3>
+            <p>{text}</p>
+          </section>
           <section className="t2c-panel t2c-answer">
             <h3 className="t2c-h">답</h3>
             <table className="results calc-results t2c-table">
@@ -224,10 +231,10 @@ export function TextToCircuit() {
             </ol>
           </section>
 
-          <section className="t2c-panel">
+          <section className="t2c-panel no-export">
             <MiniAnalysis fig={figs.circuit as Extract<Figure, { type: 'circuit' }>} />
           </section>
-        </>
+        </div>
       )}
     </div>
   );
