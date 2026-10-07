@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   aiSolutionToMarkdown,
   API_KEY_URL,
@@ -13,6 +13,10 @@ import {
   type AiStep,
 } from '../lib/gemini';
 import { downloadText } from '../lib/download';
+import { addRecord, loadHistory, removeRecord, type AiRecord } from '../lib/aiHistory';
+import { circuitFor, parseProblem, phasorFor, solve } from '../lib/parseProblem';
+import { ExportButtons } from './ExportButtons';
+import { ProblemFigure } from './ProblemFigure';
 import { GlossaryTerm } from './GlossaryTerm';
 
 const EXAMPLES: string[] = [
@@ -69,6 +73,14 @@ function SolutionCard({
 }) {
   const [hideAnswers, setHideAnswers] = useState(false);
   const [saved, setSaved] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  // 문제 문장을 '문제 → 회로도' 탭과 같은 규칙으로 읽어, 읽히면 회로도·벡터도를 같이 보여 준다(API 없음)
+  const figs = useMemo(() => {
+    const p = parseProblem(problemText);
+    const r = solve(p);
+    if (!r.ok) return null;
+    return { circuit: circuitFor(p, r.sol), phasor: phasorFor(r.sol), parallel: r.sol.topology === 'parallel' };
+  }, [problemText]);
 
   if (!solution.ok) {
     return (
@@ -86,12 +98,31 @@ function SolutionCard({
   }
 
   return (
-    <article className="problem-card">
+    <article className="problem-card" ref={cardRef}>
       <header className="problem-head">
         <span className="badge">AI 풀이</span>
         <span className="badge dim">Gemini</span>
         <h3>{solution.title || '자유서술형 문제'}</h3>
       </header>
+
+      <div className="ai-original">
+        <div className="strategy-title">📝 문제</div>
+        <p>{problemText}</p>
+      </div>
+
+      {figs && (
+        <div className="ai-figs">
+          <section>
+            <div className="strategy-title">회로도</div>
+            <ProblemFigure figure={figs.circuit} />
+          </section>
+          <section>
+            <div className="strategy-title">벡터도 — {figs.parallel ? '전류' : '전압'}</div>
+            <ProblemFigure figure={figs.phasor} />
+          </section>
+          <p className="hint">문제 문장에서 값을 읽어 앱이 직접 그린 그림이에요(AI가 그린 것 아님).</p>
+        </div>
+      )}
 
       {solution.restated && (
         <p className="problem-statement">{solution.restated}</p>
@@ -134,7 +165,7 @@ function SolutionCard({
         </div>
       )}
 
-      <div className="problem-actions">
+      <div className="problem-actions no-export">
         <button
           className={hideAnswers ? 'active' : ''}
           onClick={() => setHideAnswers((v) => !v)}
@@ -145,6 +176,8 @@ function SolutionCard({
           {saved ? '📝 저장됨 ✓' : '📝 Obsidian .md'}
         </button>
       </div>
+      <ExportButtons target={cardRef} title={solution.title || 'AI 풀이'} />
+      {hideAnswers && <p className="hint no-export">답을 가린 상태로 보내면 문제지처럼 쓸 수 있어요.</p>}
 
       <ol className="steps">
         {solution.steps.map((s, i) => (
@@ -260,6 +293,7 @@ export function AiSolver() {
   const [error, setError] = useState('');
   const [solution, setSolution] = useState<AiSolution | null>(null);
   const [solvedText, setSolvedText] = useState('');
+  const [history, setHistory] = useState<AiRecord[]>(loadHistory);
 
   async function run() {
     const text = problem.trim();
@@ -271,6 +305,7 @@ export function AiSolver() {
       const sol = await solveFreeform(text);
       setSolution(sol);
       setSolvedText(text);
+      if (sol.ok) setHistory(addRecord(text, sol, getModel()));
     } catch (e) {
       setError(
         e instanceof GeminiError
@@ -356,8 +391,49 @@ export function AiSolver() {
       )}
 
       {solution && (
-        <SolutionCard problemText={solvedText} solution={solution} />
+        <SolutionCard key={solvedText + solution.title} problemText={solvedText} solution={solution} />
       )}
+
+      <section className="ai-history">
+        <div className="strategy-title">📚 내 AI 풀이 ({history.length})</div>
+        <p className="hint">
+          이 브라우저에만 저장돼요. 다른 사람이나 다른 기기에서는 보이지 않으니, 남길 것은 <b>노트로 보내기</b>로 옮겨 두세요.
+        </p>
+        {history.length === 0 && <p className="hint">아직 저장된 풀이가 없어요.</p>}
+        <ul>
+          {history.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                className="ghost ai-history-open"
+                onClick={() => {
+                  setSolution(r.solution);
+                  setSolvedText(r.problem);
+                  setProblem(r.problem);
+                  setError('');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
+                <b>{r.solution.title || '자유서술형 문제'}</b>
+                <span className="hint">
+                  {new Date(r.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })} · {r.problem.slice(0, 40)}
+                  {r.problem.length > 40 ? '…' : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                aria-label="이 풀이 지우기"
+                onClick={() => {
+                  if (confirm('이 풀이를 지울까요?')) setHistory(removeRecord(r.id));
+                }}
+              >
+                🗑
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
