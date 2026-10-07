@@ -16,6 +16,7 @@ import { downloadText } from '../lib/download';
 import { addRecord, loadHistory, removeRecord, type AiRecord } from '../lib/aiHistory';
 import { circuitFor, parseProblem, phasorFor, solve } from '../lib/parseProblem';
 import { ExportButtons } from './ExportButtons';
+import { PhotoExtract } from './PhotoExtract';
 import { ProblemFigure } from './ProblemFigure';
 import { GlossaryTerm } from './GlossaryTerm';
 
@@ -67,9 +68,12 @@ function StepRow({
 function SolutionCard({
   problemText,
   solution,
+  imageUrl,
 }: {
   problemText: string;
   solution: AiSolution;
+  /** 사진에서 뽑은 문제면 원본 사진 (내보내기에도 들어간다) */
+  imageUrl?: string;
 }) {
   const [hideAnswers, setHideAnswers] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -108,6 +112,7 @@ function SolutionCard({
       <div className="ai-original">
         <div className="strategy-title">📝 문제</div>
         <p>{problemText}</p>
+        {imageUrl && <img className="ai-photo" src={imageUrl} alt="원본 문제 사진" />}
       </div>
 
       {figs && (
@@ -294,10 +299,12 @@ export function AiSolver() {
   const [solution, setSolution] = useState<AiSolution | null>(null);
   const [solvedText, setSolvedText] = useState('');
   const [history, setHistory] = useState<AiRecord[]>(loadHistory);
+  const [solvedImage, setSolvedImage] = useState('');
 
-  async function run() {
-    const text = problem.trim();
+  async function run(fromText?: string, image = '') {
+    const text = (fromText ?? problem).trim();
     if (!text || loading) return;
+    if (fromText !== undefined) setProblem(fromText);
     setLoading(true);
     setError('');
     setSolution(null);
@@ -305,6 +312,7 @@ export function AiSolver() {
       const sol = await solveFreeform(text);
       setSolution(sol);
       setSolvedText(text);
+      setSolvedImage(image);
       if (sol.ok) setHistory(addRecord(text, sol, getModel()));
     } catch (e) {
       setError(
@@ -347,6 +355,14 @@ export function AiSolver() {
         />
       )}
 
+      <PhotoExtract
+        hasKey={hasKey}
+        onSolve={(text, image) => {
+          void run(text, image);
+          setTimeout(() => document.querySelector('.ai-solver .ai-loading')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+        }}
+      />
+
       <textarea
         className="ai-textarea"
         rows={5}
@@ -367,7 +383,7 @@ export function AiSolver() {
       <div className="modal-actions">
         <button
           className="primary"
-          onClick={run}
+          onClick={() => void run()}
           disabled={loading || !hasKey || !problem.trim()}
         >
           {loading ? '푸는 중…' : 'AI로 풀기'}
@@ -391,7 +407,12 @@ export function AiSolver() {
       )}
 
       {solution && (
-        <SolutionCard key={solvedText + solution.title} problemText={solvedText} solution={solution} />
+        <SolutionCard
+          key={solvedText + solution.title}
+          problemText={solvedText}
+          solution={solution}
+          imageUrl={solvedImage || undefined}
+        />
       )}
 
       <section className="ai-history">
@@ -409,6 +430,7 @@ export function AiSolver() {
                 onClick={() => {
                   setSolution(r.solution);
                   setSolvedText(r.problem);
+                  setSolvedImage('');
                   setProblem(r.problem);
                   setError('');
                   window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -259,8 +259,12 @@ const EMPTY: Omit<AiSolution, 'ok' | 'note'> = {
   pitfalls: [],
 };
 
-/** 자유서술형 문제 하나를 Gemini 로 푼다. */
-export async function solveFreeform(problemText: string): Promise<AiSolution> {
+/** Gemini 에 요청을 보내고 JSON 응답 문자열을 꺼낸다. 실패하면 사용자에게 보여 줄 GeminiError. */
+async function requestJson(
+  parts: Record<string, unknown>[],
+  systemText: string,
+  schema: object,
+): Promise<{ text: string; finishReason?: string }> {
   const key = getApiKey();
   if (!key) {
     throw new GeminiError(
@@ -271,21 +275,12 @@ export async function solveFreeform(problemText: string): Promise<AiSolution> {
   const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
 
   const body = {
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            text: `다음 AC 회로 문제를 규칙에 따라 풀어줘.\n\n"""${problemText.trim()}"""`,
-          },
-        ],
-      },
-    ],
+    systemInstruction: { parts: [{ text: systemText }] },
+    contents: [{ role: 'user', parts }],
     generationConfig: {
       temperature: 0.2,
       responseMimeType: 'application/json',
-      responseSchema: RESPONSE_SCHEMA,
+      responseSchema: schema,
     },
   };
 
@@ -332,6 +327,17 @@ export async function solveFreeform(problemText: string): Promise<AiSolution> {
     }
     throw new GeminiError('Gemini가 빈 응답을 반환했습니다. 다시 시도하세요.');
   }
+  return { text, finishReason: cand?.finishReason };
+}
+
+/** 자유서술형 문제 하나를 Gemini 로 푼다. */
+export async function solveFreeform(problemText: string): Promise<AiSolution> {
+  const { text, finishReason } = await requestJson(
+    [{ text: `다음 AC 회로 문제를 규칙에 따라 풀어줘.\n\n"""${problemText.trim()}"""` }],
+    SYSTEM_INSTRUCTION,
+    RESPONSE_SCHEMA,
+  );
+  const cand = { finishReason };
 
   let parsed: Partial<AiSolution>;
   try {
@@ -362,6 +368,97 @@ export async function solveFreeform(problemText: string): Promise<AiSolution> {
     })),
     pitfalls: parsed.pitfalls ?? [],
   };
+}
+
+// ---------- 사진 → 문제 뽑기 (PRD 3.4.5 이미지 문제) ----------
+
+/** 사진에서 읽어 낸 문제 하나 */
+export interface ExtractedProblem {
+  /** 문제 번호(사진에 있으면) */
+  number: string;
+  /** 회로도의 값까지 문장으로 옮긴 문제. "기호 = 숫자 단위" 꼴, 직렬/병렬 명시 */
+  text: string;
+  /** 회로 연결: series / parallel / mixed(직병렬 혼합) / none(회로 없음) / unknown */
+  topology: string;
+  /** 사진에서 잘 안 보였거나 추정한 부분 */
+  unsure: string[];
+}
+
+export interface ExtractResult {
+  ok: boolean;
+  note?: string;
+  problems: ExtractedProblem[];
+}
+
+const EXTRACT_INSTRUCTION = `당신은 교류(AC) 회로 시험지·교재 사진을 읽어 문제를 텍스트로 옮기는 도우미다.
+사진 속 문제 문장과 회로도를 함께 읽고, 회로도에만 있는 값(소자 값·전원 전압·주파수·연결 방식)도 문장에 넣어
+사진을 보지 않아도 풀 수 있는 완전한 문제 문장으로 만든다.
+
+규칙:
+- 모든 문장은 한국어. 문제를 풀지 말고 옮기기만 한다(답·풀이를 쓰지 않는다).
+- 값은 "기호 = 숫자 단위" 꼴로 쓴다. 예: R = 30 Ω, X_L = 40 Ω, X_C = 20 Ω, L = 50 mH, C = 100 µF, V = 120 V, f = 60 Hz.
+- 리액턴스는 X_L, X_C, 인덕턴스·커패시턴스는 L, C 로 구분한다. 단위 접두어(k, m, µ, n)는 사진 그대로.
+- 연결 방식을 꼭 문장에 넣는다: "직렬로 연결", "병렬로 연결", 섞여 있으면 어느 소자끼리 직렬/병렬인지 적는다.
+- 전압이 최대값(Vm, peak)이면 "최대값"이라고, 실효값이면 그대로 V 로 쓴다. 순시값 식(v = 141.4 sin 377t 등)은 식 그대로 옮긴다.
+- 구하는 것(전류, 임피던스, 역률, 위상각, 소자 전압 등)을 문장 끝에 그대로 둔다. 객관식이면 보기도 옮긴다.
+- 문제가 여러 개면 problems 에 하나씩 넣는다. 사진에 번호가 있으면 number 에.
+- topology: 모든 소자가 직렬이면 series, 모두 병렬이면 parallel, 섞였으면 mixed, 회로가 없으면 none, 모르겠으면 unknown.
+- 흐리거나 잘려서 추정한 값·글자는 unsure 에 적는다(예: "C 값 1µF 인지 10µF 인지 불확실").
+- AC 회로 문제가 없는 사진이면 ok=false, note 에 이유를 적고 problems 는 비운다.`;
+
+const EXTRACT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    ok: { type: 'BOOLEAN' },
+    note: { type: 'STRING' },
+    problems: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          number: { type: 'STRING' },
+          text: { type: 'STRING' },
+          topology: { type: 'STRING', enum: ['series', 'parallel', 'mixed', 'none', 'unknown'] },
+          unsure: { type: 'ARRAY', items: { type: 'STRING' } },
+        },
+        required: ['number', 'text', 'topology', 'unsure'],
+        propertyOrdering: ['number', 'text', 'topology', 'unsure'],
+      },
+    },
+  },
+  required: ['ok', 'problems'],
+  propertyOrdering: ['ok', 'note', 'problems'],
+};
+
+/** 사진(JPEG/PNG base64)에서 문제를 뽑는다. 사진은 Gemini(구글)로만 보내고 저장하지 않는다. */
+export async function extractProblemsFromImage(base64: string, mimeType: string): Promise<ExtractResult> {
+  const { text, finishReason } = await requestJson(
+    [
+      { inlineData: { mimeType, data: base64 } },
+      { text: '이 사진 속 AC 회로 문제를 규칙에 따라 텍스트로 옮겨줘.' },
+    ],
+    EXTRACT_INSTRUCTION,
+    EXTRACT_SCHEMA,
+  );
+  let parsed: Partial<ExtractResult>;
+  try {
+    parsed = JSON.parse(text) as Partial<ExtractResult>;
+  } catch {
+    throw new GeminiError(
+      finishReason === 'MAX_TOKENS'
+        ? '사진 속 문제가 많아 답이 잘렸습니다. 문제 한두 개만 보이게 잘라서 다시 찍어 보세요.'
+        : '응답을 해석하지 못했습니다. 다시 시도해 보세요.',
+    );
+  }
+  const problems = (parsed.problems ?? [])
+    .filter((p) => p && p.text?.trim())
+    .map((p) => ({
+      number: p.number ?? '',
+      text: p.text.trim(),
+      topology: p.topology ?? 'unknown',
+      unsure: p.unsure ?? [],
+    }));
+  return { ok: parsed.ok !== false && problems.length > 0, note: parsed.note, problems };
 }
 
 // ---------- Obsidian 내보내기 ----------
