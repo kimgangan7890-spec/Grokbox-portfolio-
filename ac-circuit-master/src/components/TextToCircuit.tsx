@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Figure } from '../lib/figures';
 import { circuitFor, parseProblem, phasorFor, solve, type Ask, type Topology } from '../lib/parseProblem';
 import { formatQty } from '../lib/units';
+import { clearPending, peekPending } from '../lib/nav';
 import { ExportButtons } from './ExportButtons';
 import { MiniAnalysis } from './MiniAnalysis';
 import { ProblemFigure } from './ProblemFigure';
@@ -47,7 +48,11 @@ const ASK_LABEL: Record<Ask, string> = {
 const n4 = (x: number) => String(parseFloat(x.toPrecision(4)));
 
 export function TextToCircuit() {
-  const [text, setText] = useState(EXAMPLES[0].text);
+  // AI 문제풀이의 사진 뽑기에서 넘어오면 그 문장으로 시작
+  const [text, setText] = useState(() => peekPending('text2circuit') ?? EXAMPLES[0].text);
+  useEffect(() => {
+    clearPending('text2circuit');
+  }, []);
   const [topoOverride, setTopoOverride] = useState<Topology | null>(null);
   const [basisOverride, setBasisOverride] = useState<'rms' | 'peak' | null>(null);
   const outRef = useRef<HTMLDivElement>(null);

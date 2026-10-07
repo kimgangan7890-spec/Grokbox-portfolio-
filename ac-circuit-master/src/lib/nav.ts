@@ -42,3 +42,9 @@ export function gotoChapter(chapterId: string): void {
   pending.set('chapters', chapterId);
   gotoTab('chapters');
 }
+
+/** "문제 → 회로도" 탭을 이 문제 문장을 넣은 채로 열기 */
+export function gotoText2Circuit(text: string): void {
+  pending.set('text2circuit', text);
+  gotoTab('text2circuit');
+}
