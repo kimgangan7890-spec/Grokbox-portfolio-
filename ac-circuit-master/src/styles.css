@@ -3202,3 +3202,24 @@ table.results.lesson-table th {
   margin: 0;
   flex: none;
 }
+.received-sheet {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 18px 20px 60px;
+}
+.received-paste {
+  margin-top: 20px;
+}
+.received-paste textarea {
+  width: 100%;
+  font: 12.5px var(--font-mono);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+}
+.clean-sheet-title {
+  font-size: 17px;
+  margin: 0 0 10px;
+}

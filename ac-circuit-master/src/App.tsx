@@ -15,6 +15,8 @@ import { ReversePractice } from './components/ReversePractice';
 import { Basics } from './components/Basics';
 import { ChapterPractice } from './components/ChapterPractice';
 import { TextToCircuit } from './components/TextToCircuit';
+import { ReceivedSheet } from './components/ReceivedSheet';
+import { takeSheetFromHash } from './lib/sheetLink';
 import { useCircuitStore } from './store/circuitStore';
 
 type View =
@@ -26,7 +28,8 @@ type View =
   | 'ai'
   | 'math'
   | 'calc'
-  | 'reverse';
+  | 'reverse'
+  | 'sheet';
 
 const TABS: { id: View; label: string }[] = [
   { id: 'basics', label: '기초 개념' },
@@ -38,7 +41,11 @@ const TABS: { id: View; label: string }[] = [
   { id: 'math', label: '수학 기초' },
   { id: 'calc', label: '공식 계산기' },
   { id: 'reverse', label: '역해석 연습' },
+  { id: 'sheet', label: '📄 문제지' },
 ];
+
+// 문제지 링크(#sheet=…)로 열리면 그 문제지를 바로 보여 준다. 주소는 한 번만 읽는다(StrictMode 이중 실행 대비 모듈에서)
+const LINKED_SHEET = takeSheetFromHash();
 
 function SimulatorView() {
   return (
@@ -62,7 +69,8 @@ function SimulatorView() {
 }
 
 export function App() {
-  const [view, setView] = useState<View>('basics');
+  const linkedSheet = LINKED_SHEET;
+  const [view, setView] = useState<View>(linkedSheet ? 'sheet' : 'basics');
   const loadExample = useCircuitStore((s) => s.loadExample);
   const hasComponents = useCircuitStore((s) => s.circuit.components.length > 0);
 
@@ -131,6 +139,11 @@ export function App() {
       {view === 'calc' && (
         <div className="view-scroll">
           <Calculator />
+        </div>
+      )}
+      {view === 'sheet' && (
+        <div className="view-scroll">
+          <ReceivedSheet initial={linkedSheet} />
         </div>
       )}
       {view === 'reverse' && (
