@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { clearPending, gotoChapter, gotoMath, peekPending } from '../lib/nav';
+import { ConceptMap } from './ConceptMap';
 import { GlossaryTerm } from './GlossaryTerm';
 
 /**
@@ -87,6 +88,8 @@ export function Basics({ onGoto }: { onGoto: (view: string) => void }) {
         전기·교류가 처음이어도 괜찮아요. 위에서부터 순서대로 펼쳐 읽으면 됩니다. 번호는 <b>목차별 문제</b>와
         같아서, 절 끝의 <b>✏️ 문제 풀기</b>로 바로 확인할 수 있어요. 파란 밑줄 용어는 누르면 뜻이 나와요.
       </p>
+
+      <ConceptMap />
 
       {/* 1 */}
       <Sec no="1" title="전기의 기본 — 전압 · 전류 · 저항" chapter="basic" openNo={openNo} defaultOpen>
