@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { Plan, UsageConfig, UsageKind, DEFAULT_CONFIG } from "./config";
 import { periodFor } from "./period";
 
@@ -6,7 +6,7 @@ import { periodFor } from "./period";
  * 저장 구조(원문은 저장하지 않는다. 개수와 요청 ID만 둔다)
  *  users/{uid}                          { plan, trialEndsAt }
  *  users/{uid}/usage/{kind}__{period}   { kind, period, count }
- *  users/{uid}/usageRequests/{requestId} { kind, usageDoc, refunded, createdAt }
+ *  users/{uid}/usageRequests/{requestId} { kind, usageDoc, refunded, createdAt, startedAt, items?, completedAt?, expiresAt? }
  */
 export type ConsumeResult =
   | { ok: true; used: number; limit: number | null; remaining: number | null; resetsAt: string; duplicated: boolean }
@@ -17,6 +17,11 @@ export class UsageError extends Error {
     super(message);
   }
 }
+
+/** 결과 없이 이 시간이 지난 처리 중 요청은 멈춘 것으로 본다. 함수 timeout(index.ts)보다 길어야 한다. */
+export const STALE_MS = 5 * 60 * 1000;
+/** 저장된 결과를 보관하는 기간. Firestore TTL 정책(expiresAt)과 함께 쓴다. */
+export const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -63,7 +68,7 @@ export async function consume(
       return { ok: false as const, code: "LIMIT_EXCEEDED" as const, used, limit: rule.limit, remaining: 0 as const, resetsAt };
     }
     tx.set(usageRef, { kind, period: period.key, count: used + 1 }, { merge: true });
-    tx.set(reqRef, { kind, usageDoc: usageRef.path, refunded: false, createdAt: now });
+    tx.set(reqRef, { kind, usageDoc: usageRef.path, refunded: false, createdAt: now, startedAt: now });
     return {
       ok: true as const,
       used: used + 1,
@@ -86,8 +91,35 @@ export async function refund(db: Firestore, uid: string, requestId: string): Pro
     const usageSnap = await tx.get(usageRef);
     const count = (usageSnap.data()?.count as number | undefined) ?? 0;
     tx.set(usageRef, { count: Math.max(0, count - 1) }, { merge: true });
-    tx.update(reqRef, { refunded: true });
+    tx.update(reqRef, { refunded: true, startedAt: FieldValue.delete() }); // 처리 중 표시를 지운다
     return { refunded: true };
+  });
+}
+
+const toDate = (t: unknown): Date | null =>
+  t instanceof Date ? t : t && typeof (t as { toDate?: unknown }).toDate === "function" ? (t as { toDate(): Date }).toDate() : null;
+
+/** 저장된 결과가 아직 유효한지. expiresAt이 없는 옛 문서는 유효로 본다. */
+export function resultFresh(data: { items?: unknown; expiresAt?: unknown } | undefined, now: Date): boolean {
+  if (data?.items === undefined) return false;
+  const exp = toDate(data.expiresAt);
+  return !exp || now < exp;
+}
+
+/**
+ * 결과가 없거나 만료된 중복 요청을 다시 처리할 권리를 얻는다(추가 차감 없음).
+ * 트랜잭션 안에서 멈춘 것으로 보일 때만 startedAt을 now로 갱신하므로 동시에 둘이 재실행하지 못한다.
+ */
+export async function claimRerun(db: Firestore, uid: string, requestId: string, now: Date): Promise<boolean> {
+  const reqRef = db.doc(`users/${uid}/usageRequests/${requestId}`);
+  return db.runTransaction(async (tx) => {
+    const data = (await tx.get(reqRef)).data();
+    if (!data || data.refunded || resultFresh(data, now)) return false;
+    const started = toDate(data.startedAt) ?? toDate(data.createdAt); // 옛 문서는 createdAt 기준, 둘 다 없으면 멈춘 것으로 본다
+    // 만료된 결과(items 있음)는 이미 끝난 요청이라 대기 없이 바로 다시 처리한다
+    if (data.items === undefined && started && now.getTime() - started.getTime() <= STALE_MS) return false;
+    tx.update(reqRef, { startedAt: now, items: FieldValue.delete(), completedAt: FieldValue.delete(), expiresAt: FieldValue.delete() });
+    return true;
   });
 }
 

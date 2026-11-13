@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { ApiError, ExtractRequest, Extractor, handleExtractFromImage, handleExtractFromText, handleGetUsage } from "../src/handlers";
-import { consume } from "../src/usage";
+import { consume, RESULT_TTL_MS, STALE_MS } from "../src/usage";
 
 const kst = (y: number, m: number, d: number, h = 12) => new Date(Date.UTC(y, m - 1, d, h - 9));
 const now = () => kst(2026, 11, 10);
@@ -148,5 +148,87 @@ describe("getUsage", () => {
   });
   it("입력이 있으면 거절한다", async () => {
     expect((await fail(handleGetUsage(deps(), uid, { kind: "ocr" }))).code).toBe("INVALID_ARGUMENT");
+  });
+});
+
+describe("requestId 중복 처리 보완", () => {
+  const reqDoc = (id: string) => db.doc(`users/${uid}/usageRequests/${id}`);
+  // 결과 저장(set)만 실패시키는 db. 나머지는 실제 Firestore로 위임한다.
+  const failingSetDb = () => new Proxy(db, {
+    get: (t, k) => k === "doc"
+      ? (path: string) => new Proxy(t.doc(path), { get: (r, p) => p === "set" ? async () => { throw new Error("저장 실패"); } : Reflect.get(r, p, r) })
+      : Reflect.get(t, k, t),
+  });
+  const stale = () => new Date(now().getTime() - STALE_MS - 1000);
+
+  it("결과 저장이 실패하면 환불하고 처리 중 표시를 지우며, 같은 requestId로 다시 처리할 수 있다", async () => {
+    const body = text();
+    const e = await fail(handleExtractFromText({ db: failingSetDb(), extractor: ok, now }, uid, body));
+    expect(e.code).toBe("EXTRACTION_FAILED");
+    expect(await countDocs("ai_extract")).toEqual([0]);
+    const left = (await reqDoc(body.requestId).get()).data()!;
+    expect(left.refunded).toBe(true);
+    expect(left.startedAt).toBeUndefined();
+    const r = await handleExtractFromText(deps(ok), uid, body);
+    expect(r.usage.used).toBe(1);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+  });
+
+  it("5분 넘게 멈춘 요청은 추가 차감 없이 다시 추출하고 startedAt을 갱신한다", async () => {
+    const body = text();
+    await consume(db, uid, "ai_extract", body.requestId, { now: stale() });
+    let called = 0; const spy: Extractor = async () => { called++; return [{ title: "재실행" }]; };
+    const r = await handleExtractFromText(deps(spy), uid, body);
+    expect(called).toBe(1);
+    expect(r.items).toEqual([{ title: "재실행" }]);
+    expect(r.usage.used).toBe(1);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+    expect((await reqDoc(body.requestId).get()).data()!.startedAt.toDate()).toEqual(now());
+  });
+
+  it("멈춘 요청을 동시에 재실행해도 한 번만 추출한다", async () => {
+    const body = text();
+    await consume(db, uid, "ai_extract", body.requestId, { now: stale() });
+    let called = 0; const spy: Extractor = async () => { called++; await new Promise((r) => setTimeout(r, 50)); return [{ title: "x" }]; };
+    const results = await Promise.allSettled([handleExtractFromText(deps(spy), uid, body), handleExtractFromText(deps(spy), uid, body)]);
+    expect(called).toBe(1);
+    expect(results.filter((r) => r.status === "fulfilled").length).toBe(1);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+  });
+
+  it("5분 안의 처리 중 요청은 ALREADY_IN_PROGRESS이고 추출기를 부르지 않는다", async () => {
+    const body = text();
+    await consume(db, uid, "ai_extract", body.requestId, { now: new Date(now().getTime() - STALE_MS + 1000) });
+    let called = 0; const spy: Extractor = async () => { called++; return []; };
+    expect((await fail(handleExtractFromText(deps(spy), uid, body))).code).toBe("ALREADY_IN_PROGRESS");
+    expect(called).toBe(0);
+  });
+
+  it("결과와 함께 expiresAt(now+24시간)을 저장한다", async () => {
+    const body = text();
+    await handleExtractFromText(deps(ok), uid, body);
+    expect((await reqDoc(body.requestId).get()).data()!.expiresAt.toDate()).toEqual(new Date(now().getTime() + RESULT_TTL_MS));
+  });
+
+  it("expiresAt이 지난 결과는 돌려주지 않고 추가 차감 없이 다시 추출한다", async () => {
+    const body = text();
+    await handleExtractFromText(deps(ok), uid, body);
+    let called = 0; const spy: Extractor = async () => { called++; return [{ title: "새 결과" }]; };
+    const later = () => new Date(now().getTime() + RESULT_TTL_MS + 1000);
+    const r = await handleExtractFromText({ db, extractor: spy, now: later }, uid, body);
+    expect(called).toBe(1);
+    expect(r.items).toEqual([{ title: "새 결과" }]);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+    expect((await reqDoc(body.requestId).get()).data()!.expiresAt.toDate()).toEqual(new Date(later().getTime() + RESULT_TTL_MS));
+  });
+
+  it("보관 기간 안의 결과는 그대로 돌려준다", async () => {
+    const body = text();
+    await handleExtractFromText(deps(ok), uid, body);
+    const soon = () => new Date(now().getTime() + RESULT_TTL_MS - 1000);
+    let called = 0; const spy: Extractor = async () => { called++; return []; };
+    const r = await handleExtractFromText({ db, extractor: spy, now: soon }, uid, body);
+    expect(called).toBe(0);
+    expect(r.items).toEqual([{ title: "팀플", date: "2026-11-12" }]);
   });
 });

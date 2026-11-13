@@ -16,7 +16,8 @@ async function wrap<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const opts = { region: "asia-northeast3", maxInstances: 10 };
+// timeout은 멈춘 요청 판정(usage.ts STALE_MS, 5분)보다 짧아야 한다
+const opts = { region: "asia-northeast3", maxInstances: 10, timeoutSeconds: 240 };
 export const extractFromText = onCall(opts, (req) => wrap(() => handleExtractFromText(deps(), req.auth?.uid, req.data)));
 export const extractFromImage = onCall({ ...opts, memory: "512MiB" }, (req) => wrap(() => handleExtractFromImage(deps(), req.auth?.uid, req.data)));
 export const getUsage = onCall(opts, (req) => wrap(() => handleGetUsage(deps(), req.auth?.uid, req.data)));

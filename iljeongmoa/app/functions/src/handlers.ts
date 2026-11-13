@@ -1,7 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { UsageConfig, UsageKind } from "./config";
 import { parseImageInput, parseTextInput } from "./input";
-import { consume, peekUsage, refund, UsageError, UsageView } from "./usage";
+import { claimRerun, consume, peekUsage, refund, resultFresh, RESULT_TTL_MS, UsageError, UsageView } from "./usage";
 
 /**
  * 호출형 함수의 본체 뼈대(API.md 1~2장). Firebase에 의존하지 않는 순수 함수라 에뮬레이터 테스트만으로 검증한다.
@@ -49,9 +49,12 @@ async function run(deps: Deps, uid: string, kind: UsageKind, requestId: string, 
   if (!c.ok) throw new ApiError("LIMIT_EXCEEDED", "사용 한도를 모두 썼다", { kind, used: c.used, limit: c.limit, resetsAt: c.resetsAt });
   const requestRef = deps.db.doc(`users/${uid}/usageRequests/${requestId}`);
   if (c.duplicated) {
-    const savedItems = (await requestRef.get()).data()?.items as Item[] | undefined;
-    if (savedItems !== undefined) return { items: savedItems, usage: viewOf(c) };
-    throw new ApiError("ALREADY_IN_PROGRESS", "같은 요청을 처리하고 있다. 잠시 후 다시 시도해 달라");
+    const saved = (await requestRef.get()).data();
+    if (resultFresh(saved, now)) return { items: saved!.items as Item[], usage: viewOf(c) };
+    // 결과가 없거나(처리 중/멈춤) 보관 기간이 지났다(TTL 삭제는 늦을 수 있다). 이미 한 번 차감된 요청이라
+    // 추가 차감 없이, 멈췄거나 만료로 확인될 때만 한 번 더 처리한다. 5분 안의 처리 중이면 기존대로 답한다.
+    if (!(await claimRerun(deps.db, uid, requestId, now)))
+      throw new ApiError("ALREADY_IN_PROGRESS", "같은 요청을 처리하고 있다. 잠시 후 다시 시도해 달라");
   }
   let items: Item[];
   try {
@@ -61,7 +64,13 @@ async function run(deps: Deps, uid: string, kind: UsageKind, requestId: string, 
     await refund(deps.db, uid, requestId).catch(() => undefined); // 되돌리기에 실패해도 사용자에겐 추출 실패만 알린다
     throw new ApiError("EXTRACTION_FAILED", "일정을 뽑지 못했다. 다시 시도해 달라");
   }
-  await requestRef.set({ items, completedAt: now }, { merge: true });
+  try {
+    await requestRef.set({ items, completedAt: now, expiresAt: new Date(now.getTime() + RESULT_TTL_MS) }, { merge: true });
+  } catch {
+    // 결과를 못 남기면 같은 requestId가 계속 막히므로, 차감을 되돌리고 처리 중 표시를 지운다
+    await refund(deps.db, uid, requestId).catch(() => undefined);
+    throw new ApiError("EXTRACTION_FAILED", "결과를 저장하지 못했다. 다시 시도해 달라");
+  }
   return { items, usage: viewOf(c) };
 }
 
