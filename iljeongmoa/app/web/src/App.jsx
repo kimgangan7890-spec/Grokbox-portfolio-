@@ -4,9 +4,10 @@ import { DOW, ymd, day0, bufferOf, addDays, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
 import AddTab from "./components/AddTab.jsx";
 import SettingsTab from "./components/SettingsTab.jsx";
+import TasksTab from "./components/TasksTab.jsx";
 import EventSheet from "./components/EventSheet.jsx";
 
-// 시작 주소의 #add / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
+// 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
 
 export default function App() {
@@ -14,7 +15,7 @@ export default function App() {
   const dataRef = useRef(null);
   const [prefs, setPrefs] = useState(null);
   const [now, setNow] = useState(() => new Date());
-  const [tab, setTab] = useState(() => (["add", "settings"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
+  const [tab, setTab] = useState(() => (["add", "tasks", "settings"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
   const [selKey, setSelKey] = useState(() => ymd(day0()));
   const [viewMonth, setViewMonth] = useState(() => { const t = day0(); return new Date(t.getFullYear(), t.getMonth(), 1); });
   const [sheet, setSheet] = useState(null); // {id, dateKey} (id 없으면 새 일정)
@@ -81,6 +82,7 @@ export default function App() {
             goKey={goKey} shiftMonth={shiftMonth} openSheet={openSheet} goTab={setTab} storageOk={storageOk} />
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
+        {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} />}
       </div>
 
@@ -90,6 +92,7 @@ export default function App() {
           <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
             추가{pend > 0 && <span className="badge">{pend}</span>}
           </button>
+          <button role="tab" aria-selected={tab === "tasks"} onClick={() => setTab("tasks")}>할 일</button>
           <button role="tab" aria-selected={tab === "settings"} onClick={() => setTab("settings")}>설정</button>
         </div>
       </nav>

@@ -4,7 +4,7 @@
  * 나중에 Firestore 구현으로 바꿔도 호출부는 그대로다.
  *
  * state = {events, pending, todos, mailSeen, lastMail, settings:{home, buffer, etaTravel}, gcalTrash}
- * todos·bring 은 데이터로만 유지하고 화면은 없다. mailSeen·lastMail·gcalTrash 도 값만 보존한다.
+ * mailSeen·lastMail·gcalTrash 는 값만 보존한다.
  */
 
 export const KEY = "ilmoa.v2";

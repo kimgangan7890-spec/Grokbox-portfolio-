@@ -3,7 +3,7 @@ import { DOW, SRC, fmtDay, hhmm, departMin, normDate, normTime, normMin, uid } f
 
 /**
  * 일정 시트. ev 가 있으면 수정, 없으면 직접 입력(새 일정).
- * 화면에 없는 필드(bring, bringDone, todos 등)는 수정해도 그대로 보존한다.
+ * 화면에 없는 필드(bring, bringDone 등)는 수정해도 그대로 보존한다.
  */
 export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) {
   const isNew = !ev;
