@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { ApiError, ExtractRequest, Extractor, handleExtractFromImage, handleExtractFromText, handleGetUsage } from "../src/handlers";
+import { consume } from "../src/usage";
 
 const kst = (y: number, m: number, d: number, h = 12) => new Date(Date.UTC(y, m - 1, d, h - 9));
 const now = () => kst(2026, 11, 10);
@@ -39,6 +40,51 @@ describe("공통: 로그인과 입력 검증", () => {
 });
 
 describe("extractFromText", () => {
+  it("결과가 저장된 같은 요청은 추출기를 한 번만 부르고 저장된 결과를 반환한다", async () => {
+    let called = 0;
+    const spy: Extractor = async () => [{ title: `일정 ${++called}` }];
+    const body = text();
+    const first = await handleExtractFromText(deps(spy), uid, body);
+    const second = await handleExtractFromText(deps(spy), uid, body);
+    expect(called).toBe(1);
+    expect(second.items).toEqual(first.items);
+    expect(second.usage.used).toBe(1);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+    const saved = (await db.doc(`users/${uid}/usageRequests/${body.requestId}`).get()).data()!;
+    expect(saved.items).toEqual(first.items);
+    expect(saved.completedAt.toDate()).toEqual(now());
+    expect(saved.refunded).toBe(false);
+  });
+  it("결과가 없는 중복 요청은 ALREADY_IN_PROGRESS이고 추출기를 부르지 않는다", async () => {
+    let called = 0;
+    const spy: Extractor = async () => { called++; return []; };
+    const body = text();
+    await consume(db, uid, "ai_extract", body.requestId, { now: now() });
+    const e = await fail(handleExtractFromText(deps(spy), uid, body));
+    expect(e.code).toBe("ALREADY_IN_PROGRESS");
+    expect(e.message).toBe("같은 요청을 처리하고 있다. 잠시 후 다시 시도해 달라");
+    expect(called).toBe(0);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+  });
+  it("환불된 같은 요청은 추출기를 다시 부르고 성공 결과를 저장한다", async () => {
+    const body = text();
+    const boom: Extractor = async () => { throw new Error("추출 실패"); };
+    expect((await fail(handleExtractFromText(deps(boom), uid, body))).code).toBe("EXTRACTION_FAILED");
+    expect(await countDocs("ai_extract")).toEqual([0]);
+    const requestRef = db.doc(`users/${uid}/usageRequests/${body.requestId}`);
+    await requestRef.set({ items: [{ title: "이전 결과" }], completedAt: kst(2026, 11, 9) }, { merge: true });
+    let called = 0;
+    const spy: Extractor = async () => { called++; return [{ title: "새 결과" }]; };
+    const result = await handleExtractFromText(deps(spy), uid, body);
+    expect(called).toBe(1);
+    expect(result.items).toEqual([{ title: "새 결과" }]);
+    expect(result.usage.used).toBe(1);
+    expect(await countDocs("ai_extract")).toEqual([1]);
+    const saved = (await requestRef.get()).data()!;
+    expect(saved.items).toEqual(result.items);
+    expect(saved.completedAt.toDate()).toEqual(now());
+    expect(saved.refunded).toBe(false);
+  });
   it("성공하면 항목과 남은 횟수를 돌려주고 ai_extract 1회만 차감한다", async () => {
     const r = await handleExtractFromText(deps(ok), uid, text());
     expect(r.items).toEqual([{ title: "팀플", date: "2026-11-12" }]);

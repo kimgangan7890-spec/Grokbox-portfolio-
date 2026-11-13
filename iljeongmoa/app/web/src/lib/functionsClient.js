@@ -19,7 +19,7 @@ export function newRequestId(random = globalThis.crypto) {
 }
 
 export class ApiClientError extends Error {
-  /** code: UNAUTHENTICATED | INVALID_ARGUMENT | LIMIT_EXCEEDED | EXTRACTION_FAILED | NETWORK | UNKNOWN */
+  /** code: UNAUTHENTICATED | INVALID_ARGUMENT | LIMIT_EXCEEDED | EXTRACTION_FAILED | ALREADY_IN_PROGRESS | NETWORK | UNKNOWN */
   constructor(code, message, details = {}) { super(message); this.code = code; this.details = details; }
 }
 
@@ -40,14 +40,15 @@ export function describeError(err) {
       return { code, action: "wait", message: when ? `사용 한도를 다 썼어요. ${when}에 초기화돼요.` : "사용 한도를 다 썼어요.", resetsAt: d.resetsAt ?? null };
     }
     case "EXTRACTION_FAILED": return { code, action: "retry", message: "일정을 뽑지 못했어요. 차감된 횟수는 돌려놨으니 다시 시도해 주세요." };
+    case "ALREADY_IN_PROGRESS": return { code, action: "wait", message: "같은 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요." };
     case "NETWORK": return { code, action: "retry", message: "네트워크 연결을 확인하고 다시 시도해 주세요." };
     default: return { code: "UNKNOWN", action: "retry", message: "문제가 생겼어요. 잠시 후 다시 시도해 주세요." };
   }
 }
 
 // Firebase 오류(code "functions/resource-exhausted" 등)와 API.md의 details.code를 우리 코드로 통일한다.
-const FB = { unauthenticated: "UNAUTHENTICATED", "invalid-argument": "INVALID_ARGUMENT", "resource-exhausted": "LIMIT_EXCEEDED", internal: "EXTRACTION_FAILED", unavailable: "NETWORK", "deadline-exceeded": "NETWORK" };
-const KNOWN = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "LIMIT_EXCEEDED", "EXTRACTION_FAILED"]);
+const FB = { unauthenticated: "UNAUTHENTICATED", "invalid-argument": "INVALID_ARGUMENT", "resource-exhausted": "LIMIT_EXCEEDED", internal: "EXTRACTION_FAILED", aborted: "ALREADY_IN_PROGRESS", unavailable: "NETWORK", "deadline-exceeded": "NETWORK" };
+const KNOWN = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "LIMIT_EXCEEDED", "EXTRACTION_FAILED", "ALREADY_IN_PROGRESS"]);
 export function toApiError(e) {
   if (e instanceof ApiClientError) return e;
   const d = e?.details && typeof e.details === "object" ? e.details : {};

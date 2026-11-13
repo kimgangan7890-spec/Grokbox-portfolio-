@@ -22,6 +22,7 @@
 | `INVALID_ARGUMENT` | 입력 형식 오류(requestId, 길이 등) | 입력 확인 안내 |
 | `LIMIT_EXCEEDED` | 한도 초과. `details`에 `{ kind, used, limit, resetsAt }` | "이번 달/학기 한도를 다 썼어요. {resetsAt}에 초기화" 안내 |
 | `EXTRACTION_FAILED` | 추출 실패(차감은 자동으로 되돌림) | 다시 시도 안내 |
+| `ALREADY_IN_PROGRESS` | 같은 requestId 요청이 아직 처리 중(Firebase `aborted`). 추출기는 다시 부르지 않음. 끝난 요청을 같은 requestId로 재시도하면 저장된 결과를 돌려줌 | "같은 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요" |
 
 ## 3. 내부 함수 (프론트가 직접 호출하지 않음)
 - `consume(db, uid, kind, requestId) → { ok:true, used, limit, remaining, resetsAt, duplicated } | { ok:false, code:"LIMIT_EXCEEDED", used, limit, remaining:0, resetsAt }`

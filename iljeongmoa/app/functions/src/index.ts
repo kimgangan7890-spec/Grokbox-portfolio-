@@ -7,7 +7,7 @@ import { ApiError, handleExtractFromImage, handleExtractFromText, handleGetUsage
 if (!getApps().length) initializeApp();
 const deps = (): Deps => ({ db: getFirestore() });
 
-const STATUS = { UNAUTHENTICATED: "unauthenticated", INVALID_ARGUMENT: "invalid-argument", LIMIT_EXCEEDED: "resource-exhausted", EXTRACTION_FAILED: "internal" } as const;
+const STATUS = { UNAUTHENTICATED: "unauthenticated", INVALID_ARGUMENT: "invalid-argument", LIMIT_EXCEEDED: "resource-exhausted", EXTRACTION_FAILED: "internal", ALREADY_IN_PROGRESS: "aborted" } as const;
 
 async function wrap<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (e) {

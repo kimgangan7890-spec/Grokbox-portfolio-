@@ -8,7 +8,7 @@ import { consume, peekUsage, refund, UsageError, UsageView } from "./usage";
  * 흐름: 로그인 확인 → 입력 검증 → 차감 → 추출 → (실패하면 차감 되돌림) → 응답.
  * 실제 AI 호출은 아직 없다. Extractor를 주입하며, 기본값은 "아직 연결 안 됨"으로 실패시켜 차감을 되돌린다.
  */
-export type ApiErrorCode = "UNAUTHENTICATED" | "INVALID_ARGUMENT" | "LIMIT_EXCEEDED" | "EXTRACTION_FAILED";
+export type ApiErrorCode = "UNAUTHENTICATED" | "INVALID_ARGUMENT" | "LIMIT_EXCEEDED" | "EXTRACTION_FAILED" | "ALREADY_IN_PROGRESS";
 
 export class ApiError extends Error {
   constructor(public code: ApiErrorCode, message: string, public details: Record<string, unknown> = {}) {
@@ -47,6 +47,12 @@ async function run(deps: Deps, uid: string, kind: UsageKind, requestId: string, 
   const now = deps.now?.() ?? new Date();
   const c = await consume(deps.db, uid, kind, requestId, { now, config: deps.config });
   if (!c.ok) throw new ApiError("LIMIT_EXCEEDED", "사용 한도를 모두 썼다", { kind, used: c.used, limit: c.limit, resetsAt: c.resetsAt });
+  const requestRef = deps.db.doc(`users/${uid}/usageRequests/${requestId}`);
+  if (c.duplicated) {
+    const savedItems = (await requestRef.get()).data()?.items as Item[] | undefined;
+    if (savedItems !== undefined) return { items: savedItems, usage: viewOf(c) };
+    throw new ApiError("ALREADY_IN_PROGRESS", "같은 요청을 처리하고 있다. 잠시 후 다시 시도해 달라");
+  }
   let items: Item[];
   try {
     items = await (deps.extractor ?? notConnectedExtractor)(req);
@@ -55,6 +61,7 @@ async function run(deps: Deps, uid: string, kind: UsageKind, requestId: string, 
     await refund(deps.db, uid, requestId).catch(() => undefined); // 되돌리기에 실패해도 사용자에겐 추출 실패만 알린다
     throw new ApiError("EXTRACTION_FAILED", "일정을 뽑지 못했다. 다시 시도해 달라");
   }
+  await requestRef.set({ items, completedAt: now }, { merge: true });
   return { items, usage: viewOf(c) };
 }
 
