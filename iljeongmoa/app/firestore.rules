@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 본인 문서만. 한도·플랜·체험 정보는 서버(Functions)만 쓴다.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && !('plan' in request.resource.data) && !('trialEndsAt' in request.resource.data);
+      allow update: if request.auth != null && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['plan', 'trialEndsAt']);
+      allow delete: if false;
+
+      match /usage/{doc} {
+        allow read: if request.auth != null && request.auth.uid == uid;
+        allow write: if false;
+      }
+      match /usageRequests/{doc} {
+        allow read, write: if false;
+      }
+      match /{coll}/{doc} {
+        allow read, write: if request.auth != null && request.auth.uid == uid
+          && coll in ['events', 'pending', 'todos'];
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

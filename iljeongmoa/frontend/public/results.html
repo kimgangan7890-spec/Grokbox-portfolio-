@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일정모아 - 결과</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+  <header class="top"><a href="/">일정모아</a></header>
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <div id="content" class="hidden">
+    <section class="card">
+      <h1 id="title"></h1>
+      <p class="muted" id="total"></p>
+      <table>
+        <thead><tr><th>순위</th><th>날짜</th><th>인원</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+    <section class="card">
+      <h2>참가자</h2>
+      <ul id="participants" class="chips"></ul>
+      <p id="no-participants" class="muted hidden">아직 참가자가 없습니다.</p>
+    </section>
+    <a id="join-link" class="btn block">참여하기</a>
+  </div>
+</div>
+<script src="/app.js"></script>
+<script>
+(async function () {
+  const id = getEventId();
+  if (!id) return showError('잘못된 링크입니다.');
+  try {
+    const r = await api('/api/events/' + encodeURIComponent(id) + '/results');
+    document.title = r.title + ' 결과 - 일정모아';
+    document.getElementById('title').textContent = r.title;
+    document.getElementById('total').textContent = '총 ' + r.totalParticipants + '명 참여';
+    document.getElementById('join-link').href = '/e/' + encodeURIComponent(id);
+
+    const rows = document.getElementById('rows');
+    r.ranking.forEach(function (it) {
+      const top = it.rank === 1 && it.count > 0;
+      const tr = document.createElement('tr');
+      if (top) tr.className = 'top1';
+      const dateTd = el('td', fmtDate(it.date));
+      if (it.names.length) dateTd.append(el('div', it.names.join(', '), 'names'));
+      tr.append(el('td', (top ? '🏆 ' : '') + it.rank + '위'), dateTd, el('td', it.count + '명'));
+      rows.appendChild(tr);
+    });
+
+    const ul = document.getElementById('participants');
+    r.participants.forEach(function (n) { ul.appendChild(el('li', n)); });
+    if (!r.participants.length) document.getElementById('no-participants').classList.remove('hidden');
+    document.getElementById('content').classList.remove('hidden');
+  } catch (err) {
+    showError(err.message);
+  }
+})();
+</script>
+</body>
+</html>

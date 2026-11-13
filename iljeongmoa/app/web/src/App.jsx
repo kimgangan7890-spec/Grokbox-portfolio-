@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { store } from "./lib/store.js";
+import { DOW, ymd, day0, bufferOf, addDays, parseYmd } from "./lib/time.js";
+import CalendarTab from "./components/CalendarTab.jsx";
+import AddTab from "./components/AddTab.jsx";
+import SettingsTab from "./components/SettingsTab.jsx";
+import EventSheet from "./components/EventSheet.jsx";
+
+// 시작 주소의 #add / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
+const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
+
+export default function App() {
+  const [data, setData] = useState(null);
+  const dataRef = useRef(null);
+  const [prefs, setPrefs] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+  const [tab, setTab] = useState(() => (["add", "settings"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
+  const [selKey, setSelKey] = useState(() => ymd(day0()));
+  const [viewMonth, setViewMonth] = useState(() => { const t = day0(); return new Date(t.getFullYear(), t.getMonth(), 1); });
+  const [sheet, setSheet] = useState(null); // {id, dateKey} (id 없으면 새 일정)
+  const [storageOk, setStorageOk] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    Promise.all([store.get(), store.getPrefs()]).then(([s, p]) => {
+      if (!alive) return;
+      dataRef.current = s;
+      setData(s);
+      setPrefs(p);
+      const m = hash().match(/^edit=(.+)$/);
+      if (m && s.events.some((e) => e.id === m[1])) {
+        const ev = s.events.find((e) => e.id === m[1]);
+        setSheet({ id: ev.id, dateKey: ev.date || ev.recur?.from || ymd(day0()) });
+      }
+    });
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  const commit = useCallback((fn) => {
+    const next = fn(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+    store.save(next).then(setStorageOk);
+  }, []);
+
+  const setPref = useCallback((name, value) => {
+    setPrefs((p) => ({ ...p, [name]: value }));
+    store.savePref(name, value);
+  }, []);
+
+  const goKey = useCallback((key) => {
+    setSelKey(key);
+    const d = parseYmd(key);
+    setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+  }, []);
+  const shiftMonth = useCallback((n) => setViewMonth((v) => new Date(v.getFullYear(), v.getMonth() + n, 1)), []);
+  const openSheet = useCallback((id, dateKey) => setSheet({ id, dateKey }), []);
+  const closeSheet = useCallback(() => setSheet(null), []);
+
+  if (!data || !prefs) return null;
+
+  const ctx = { events: data.events, buffer: bufferOf(data.settings), now };
+  const todayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DOW[now.getDay()]}요일`;
+  const sheetEv = sheet?.id ? data.events.find((e) => e.id === sheet.id) : null;
+  const pend = data.pending.length;
+
+  return (
+    <>
+      <div className="wrap">
+        <div className="top">
+          <h1>일정모아</h1>
+          <span className="muted" style={{ fontSize: 13 }}>{todayLabel}</span>
+        </div>
+        {tab === "cal" && (
+          <CalendarTab data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} viewMonth={viewMonth}
+            goKey={goKey} shiftMonth={shiftMonth} openSheet={openSheet} goTab={setTab} storageOk={storageOk} />
+        )}
+        {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} />}
+      </div>
+
+      <nav className="tabs" role="tablist">
+        <div className="in">
+          <button role="tab" aria-selected={tab === "cal"} onClick={() => setTab("cal")}>달력</button>
+          <button role="tab" aria-selected={tab === "add"} onClick={() => setTab("add")}>
+            추가{pend > 0 && <span className="badge">{pend}</span>}
+          </button>
+          <button role="tab" aria-selected={tab === "settings"} onClick={() => setTab("settings")}>설정</button>
+        </div>
+      </nav>
+
+      {sheet && (sheet.id ? sheetEv : true) && (
+        <EventSheet key={sheet.id || "new"} ev={sheetEv} dateKey={sheet.dateKey} data={data} ctx={ctx} commit={commit} onClose={closeSheet} />
+      )}
+    </>
+  );
+}
