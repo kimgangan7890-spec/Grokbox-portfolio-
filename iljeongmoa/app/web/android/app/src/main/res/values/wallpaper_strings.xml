@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_name">일정모아 배경화면</string>
+    <string name="wallpaper_description">이 배경화면은 일정모아 앱의 일정을 보여줍니다</string>
+</resources>

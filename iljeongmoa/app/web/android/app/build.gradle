@@ -1,4 +1,11 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
+}
 
 android {
     namespace = "com.ilmoa.app"
@@ -21,6 +28,10 @@ android {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+    sourceSets {
+        // Both Vitest and JVM tests read the exact same checked-in input/plan JSON.
+        test.resources.srcDir '../../src/lib/design/fixtures'
     }
 }
 

@@ -1,11 +1,16 @@
 import { TRAVEL_MODES } from "../lib/travel.js";
+import { useState } from "react";
+import DesignPreview from "./DesignPreview.jsx";
 
 export default function SettingsTab({ data, commit, notificationPermission }) {
+  const [preview, setPreview] = useState(false);
   const st = data.settings;
   const set = (k, v) => commit((s) => ({ ...s, settings: { ...s.settings, [k]: v } }));
   const num = (v) => (v === "" ? "" : Number(v));
+  if (preview) return <DesignPreview onClose={() => setPreview(false)} />;
   return (
     <section>
+      <button onClick={() => setPreview(true)}>배경화면 미리보기</button>
       <h2>출발 시각 계산</h2>
       <div className="panel">
         {/* TODO(DQ-55): 출발지는 PRD 제안의 집 설정을 유지한다. 좌표 조회/현재 위치는 연결하지 않는다. */}
