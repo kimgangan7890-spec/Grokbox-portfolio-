@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { DOW, SRC, ymd, day0, normTime, normDate, normMin, uid } from "../lib/time.js";
+import { DOW, SRC, ymd, day0, normTime, normDate, uid } from "../lib/time.js";
+import { manualTravelFields, MISSING_TRAVEL, travelQuality, travelQualityLabel } from "../lib/travel.js";
 
 export default function AddTab({ data, ctx, commit, selKey, openSheet }) {
   const tKey = ymd(day0(ctx.now));
@@ -42,7 +43,9 @@ function PendingCard({ p, tKey, commit }) {
     const ev = {
       id: uid(), title, detail: (p.detail || "").trim() || null, start: p.start || null, end: p.end || null,
       location: (p.location || "").trim() || null, note: p.note || null, source: p.source || "other",
-      travelMin: p.travelMin ?? null, bring: p.bring || [], bringDone: [],
+      travelMin: p.travelMin ?? null, travelQuality: travelQuality(p),
+      ...(p.travelMode ? { travelMode: p.travelMode } : {}),
+      ...(p.travelUpdatedAt != null ? { travelUpdatedAt: p.travelUpdatedAt } : {}), bring: p.bring || [], bringDone: [],
     };
     if (p.recur) ev.recur = { dow: p.recur.dow, from: p.recur.from, until: p.recur.until, skip: [] };
     else ev.date = p.date;
@@ -75,7 +78,11 @@ function PendingCard({ p, tKey, commit }) {
       </div>
       <label>무슨 일정인지<textarea value={p.detail || ""} onChange={(e) => patch({ detail: e.target.value })} /></label>
       <label>장소·주소<input value={p.location || ""} onChange={(e) => patch({ location: e.target.value })} /></label>
-      <label>이동 시간(분)<input type="number" min="0" max="600" value={p.travelMin ?? ""} onChange={(e) => patch({ travelMin: normMin(e.target.value) })} /></label>
+      <label>이동 시간(분)<input type="number" min="0" max="600" step="1" value={travelQuality(p) === "none" ? "" : p.travelMin} onChange={(e) => {
+        try { patch(manualTravelFields(e.target.value, p.travelMode, Date.now())); setErr(""); }
+        catch (error) { setErr(error.message); }
+      }} /></label>
+      <p className="note">{travelQuality(p) === "none" ? MISSING_TRAVEL : travelQualityLabel(p, Date.now())}</p>
       {p.note && <div className="why">근거: {p.note}</div>}
       <p className="note err">{err}</p>
       <div className="actions"><button className="primary" onClick={register}>등록</button><button onClick={drop}>버리기</button></div>

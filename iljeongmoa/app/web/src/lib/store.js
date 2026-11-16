@@ -8,7 +8,8 @@
  */
 
 export const KEY = "ilmoa.v2";
-export const PREF_KEYS = { mode: "ilmoa.mode", ring: "ilmoa.ring", view: "ilmoa.view" };
+export const PREF_KEYS = { mode: "ilmoa.mode", ring: "ilmoa.ring", view: "ilmoa.view",
+  departureRecords: "ilmoa.departureRecords", departureNoticeDismissed: "ilmoa.departureNoticeDismissed" };
 
 export const departureDefaults = () => ({
   // TODO(DQ-48): 제안값 20분·home. 간격은 미정(null)이므로 첫 출발에만 적용한다.
@@ -96,14 +97,24 @@ export function createLocalStore(storage = globalThis.localStorage) {
     },
     /** 보기 설정(세로/원형, 24/12시간, 달력 보기) */
     async getPrefs() {
+      let departureRecords = [];
+      try {
+        const records = JSON.parse(read(PREF_KEYS.departureRecords) || "[]");
+        if (Array.isArray(records)) departureRecords = records.filter((r) => r && typeof r.eventId === "string"
+          && typeof r.date === "string" && typeof r.occurrenceId === "string" && Number.isFinite(Date.parse(r.departedAt)));
+      } catch { /* 깨진 보조 기록은 무시하고 원본 일정은 그대로 읽는다. */ }
       return {
         mode: read(PREF_KEYS.mode) || "vert",
         ring: read(PREF_KEYS.ring) || "24",
         view: read(PREF_KEYS.view) || "month",
+        departureRecords,
+        departureNoticeDismissed: read(PREF_KEYS.departureNoticeDismissed) === "true",
       };
     },
     async savePref(name, value) {
-      write(PREF_KEYS[name], value);
+      // TODO(DQ-75): 출발 기록 정리 기한은 미정. 하루 경과/재계산으로 지우지 않는다.
+      // TODO(DQ-16): 앱용 보조 기록만 저장한다. 네이티브 공유 파일 계약/연결은 후속 범위다.
+      write(PREF_KEYS[name], name === "departureRecords" ? JSON.stringify(value) : String(value));
     },
     isOk: () => ok,
   };

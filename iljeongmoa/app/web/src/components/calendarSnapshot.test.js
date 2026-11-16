@@ -86,13 +86,14 @@ describe("실제 화면 렌더링과 저장된 SNAP 숫자 동일성", () => {
       [event({ id: "first", start: "11:00", end: "12:00", travelMin: null }), event()]]) {
       const { data, ctx, result } = await saveAndRead(events);
       expect(result.snapshot.upcoming.every((r) => r.leaveAt === null)).toBe(true);
-      expect(calendar(data, ctx)).not.toContain("출발");
-      expect(calendar(data, ctx, "vert")).not.toContain("출발");
+      expect(calendar(data, ctx)).not.toContain('class="banner depart');
+      expect(calendar(data, ctx, "vert")).not.toContain('class="banner depart');
+      expect(calendar(data, ctx)).toContain("이동 시간을 넣으면 출발 시각을 알려 드려요");
     }
   });
   it("자정 전 출발은 내일의 음수 분을 파일과 동일한 시각으로 표시한다", async () => {
     const events = [event({ date: "2026-11-17", start: "00:30", end: "01:30", travelMin: 60 })];
-    const { data, ctx, result } = await saveAndRead(events, { buffer: 20, departure: { prepFrom: "never" } });
+    const { data, ctx, result } = await saveAndRead(events, { buffer: 20, departure: { prepFrom: "never" } }, new Date(2026, 10, 16, 22, 38));
     expect(result.snapshot.upcoming[0].leaveAt).toBe(-50);
     expect(calendar(data, ctx)).toContain('<div class="big">23:10 출발</div>');
     expect(render(TimeGrid, { keys: ["2026-11-17"], ctx })).toContain("23:10 출발");

@@ -89,6 +89,36 @@ describe("App commit → 원본 저장 → 스냅샷 연결", () => {
     await Promise.all([app.save(before, a), app.save(a, b)]);
     expect(JSON.parse(await files.read(SNAPSHOT_PATH)).upcoming[0].title).toBe("최종");
   });
+  it("느린 쓰기 중 연속 설정 입력 10회도 원본은 모두 저장하고 대기 파일 쓰기는 1회로 합친다", async () => {
+    let release, started;
+    const begin = new Promise((resolve) => { started = resolve; });
+    const files = { writeAtomic: vi.fn().mockImplementationOnce(() => {
+      started();
+      return new Promise((resolve) => { release = resolve; });
+    }).mockResolvedValue(undefined) };
+    const { app, store } = setup({ files });
+    const save = vi.spyOn(store, "save");
+    let previous = { ...emptyState(), events: [event] };
+    await store.save(previous);
+    const first = app.writer.trigger("app-foreground");
+    await begin;
+    const writes = [];
+    for (let buffer = 1; buffer <= 10; buffer++) {
+      const next = { ...previous, settings: { ...previous.settings, buffer } };
+      let stored;
+      const saved = new Promise((resolve) => { stored = resolve; });
+      writes.push(app.save(previous, next, stored));
+      expect(await saved).toBe(true);
+      previous = next;
+    }
+    expect(save).toHaveBeenCalledTimes(11);
+    expect(files.writeAtomic).toHaveBeenCalledTimes(1);
+    release();
+    expect((await first).status).toBe("written");
+    expect((await Promise.all(writes)).every((result) => result.status === "written")).toBe(true);
+    expect(files.writeAtomic).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(files.writeAtomic.mock.lastCall[1]).upcoming[0]).toMatchObject({ bufferMin: 10, leaveAt: 735 });
+  });
 });
 
 describe("App 수명주기 연결", () => {

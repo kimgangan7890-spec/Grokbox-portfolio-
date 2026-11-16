@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createLocalStore, emptyState } from "./store.js";
 import { createAtomicFileStore, createMemoryFileAdapter } from "./largeDataStore.js";
 import { createSnapshotWriter, SNAPSHOT_TRIGGERS } from "./snapshotWriter.js";
@@ -87,5 +87,50 @@ describe("SNAP-2 트리거", () => {
     last.todos = [{ done: false }, { done: false }];
     await Promise.all([writer.save(first, "todos-changed"), writer.save(last, "todos-changed")]);
     expect(JSON.parse(await files.read(SNAPSHOT_PATH)).counts.todoOpen).toBe(2);
+  });
+  it("실행 전의 여러 트리거는 같은 Promise와 한 번 쓰기로 합친다", async () => {
+    const files = { writeAtomic: vi.fn(async () => {}) };
+    const { writer } = setup({ files });
+    const first = writer.trigger("app-foreground");
+    const rest = SNAPSHOT_TRIGGERS.map((reason) => writer.trigger(reason));
+    expect(rest.every((promise) => promise === first)).toBe(true);
+    expect((await first).status).toBe("written");
+    expect(files.writeAtomic).toHaveBeenCalledTimes(1);
+  });
+  it.each([false, true])("쓰기 중 요청은 최신 원본으로 다음 한 번만 쓴다 (첫 쓰기 실패 %s)", async (fail) => {
+    let release, started;
+    const begin = new Promise((resolve) => { started = resolve; });
+    const files = { writeAtomic: vi.fn().mockImplementationOnce(() => {
+      started();
+      return new Promise((resolve, reject) => { release = () => fail ? reject(new Error("disk")) : resolve(); });
+    }).mockResolvedValue(undefined) };
+    const { writer, store, advance } = setup({ files });
+    const first = writer.trigger("app-foreground");
+    await begin;
+    const queued = writer.trigger("event-updated");
+    expect(queued).not.toBe(first);
+    for (let count = 1; count <= 10; count++) {
+      await store.save({ ...emptyState(), todos: Array.from({ length: count }, (_, id) => ({ id, done: false })) });
+      expect(writer.trigger("todos-changed")).toBe(queued);
+    }
+    advance();
+    release();
+    expect((await first).status).toBe(fail ? "failed" : "written");
+    expect((await queued).status).toBe("written");
+    expect(files.writeAtomic).toHaveBeenCalledTimes(2);
+    const final = JSON.parse(files.writeAtomic.mock.lastCall[1]);
+    expect(final.counts.todoOpen).toBe(10);
+    expect(final.generatedAt).toBe("2026-11-16T00:00:01.000Z");
+  });
+  it("실행 전 숨김으로 바뀌면 합쳐진 대기도 쓰지 않고 복귀 시 최신 상태를 쓴다", async () => {
+    const files = { writeAtomic: vi.fn(async () => {}) };
+    const { writer } = setup({ files });
+    const pending = writer.trigger("event-saved");
+    writer.trigger("travel-updated");
+    writer.setAppActive(false);
+    expect(await pending).toEqual({ status: "skipped", reason: "app-inactive" });
+    expect(files.writeAtomic).not.toHaveBeenCalled();
+    expect((await writer.trigger("app-foreground")).status).toBe("written");
+    expect(files.writeAtomic).toHaveBeenCalledTimes(1);
   });
 });

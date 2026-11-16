@@ -12,13 +12,16 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
  * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone }) {
-  let active = true, tail = Promise.resolve();
+  let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
     if (!SNAPSHOT_TRIGGERS.includes(reason)) return Promise.resolve({ status: "skipped", reason: "unknown-trigger" });
     if (reason === "app-foreground") active = true;
     if (platform !== "android") return Promise.resolve({ status: "skipped", reason: "web" });
     if (!active) return Promise.resolve({ status: "skipped", reason: "app-inactive" });
+    // 실행 전 요청은 같은 Promise로 합친다. 실행 중 들어온 요청은 최신 원본을 읽는 다음 1회로 모은다.
+    if (pending) return pending;
     const work = tail.then(async () => {
+      pending = null;
       if (!active) return { status: "skipped", reason: "app-inactive" };
       try {
         const snapshot = createSnapshot(await store.get(), { now: now(), tz: tz() });
@@ -31,6 +34,7 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
       }
     });
     tail = work.catch(() => {});
+    pending = work;
     return work;
   };
   return {

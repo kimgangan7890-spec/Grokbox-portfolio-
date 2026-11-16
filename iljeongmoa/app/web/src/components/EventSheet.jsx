@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { DOW, SRC, fmtDay, hhmm, normDate, normTime, normMin, uid } from "../lib/time.js";
+import { DOW, SRC, fmtDay, hhmm, normDate, uid } from "../lib/time.js";
 import { calendarDay } from "../lib/calendarDay.js";
+import { eventDraft, eventEditFields } from "../lib/eventEdit.js";
+import { MISSING_TRAVEL, TRAVEL_MODES, travelQuality, travelQualityLabel } from "../lib/travel.js";
 
 /**
  * 일정 시트. ev 가 있으면 수정, 없으면 직접 입력(새 일정).
@@ -8,20 +10,15 @@ import { calendarDay } from "../lib/calendarDay.js";
  */
 export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) {
   const isNew = !ev;
-  const [f, setF] = useState(() => ({
-    title: ev?.title || "",
-    date: ev ? ev.date || "" : dateKey,
-    start: ev?.start || "",
-    end: ev?.end || "",
-    location: ev?.location || "",
-    travel: ev?.travelMin ?? "",
-    detail: ev?.detail || "",
-    note: ev?.note || "",
-  }));
+  const [f, setF] = useState(() => eventDraft(ev, dateKey));
+  const dirty = useRef(new Set());
   const [err, setErr] = useState("");
   const [armed, setArmed] = useState(false);
   const first = useRef(null);
-  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    dirty.current.add(k);
+    setF((p) => ({ ...p, [k]: e.target.value }));
+  };
 
   useEffect(() => {
     first.current?.focus();
@@ -31,29 +28,27 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
   }, [onClose]);
 
   const previewKey = ev?.recur ? dateKey : normDate(f.date) || dateKey;
-  const preview = ev && { ...ev, date: previewKey, travelMin: normMin(f.travel), start: normTime(f.start), end: normTime(f.end) };
-  const dm = ev ? calendarDay(previewKey, { ...ctx, settings: data.settings,
-    events: data.events.map((e) => e.id === ev.id ? preview : e) }).occurrences
-    .find((r) => r.date === previewKey && r.eventId === ev.id)?.leaveAt : null;
+  let preview = null;
+  try { preview = { ...(ev || { id: "draft" }), ...eventEditFields(ev, f, dirty.current, ctx.now) }; }
+  catch { /* 입력 중 잘못된 숫자는 저장할 때 안내한다. */ }
+  const previewEvents = ev ? data.events.map((e) => e.id === ev.id ? preview : e).filter(Boolean)
+    : [...data.events, ...(preview ? [preview] : [])];
+  const row = preview && calendarDay(previewKey, { ...ctx, settings: data.settings, events: previewEvents }).occurrences
+    .find((r) => r.date === previewKey && r.eventId === preview.id);
+  const dm = row?.leaveAt;
 
   const save = () => {
     const title = f.title.trim();
     const date = ev?.recur ? null : normDate(f.date);
     if (!title) return setErr("제목을 입력하세요.");
     if (!ev?.recur && !date) return setErr("날짜를 고르세요.");
-    const fields = {
-      title,
-      start: normTime(f.start),
-      end: normTime(f.end),
-      location: f.location.trim() || null,
-      note: f.note.trim() || null,
-      detail: f.detail.trim() || null,
-      travelMin: normMin(f.travel),
-    };
+    let fields;
+    try { fields = eventEditFields(ev, f, dirty.current, Date.now()); }
+    catch (error) { return setErr(error.message); }
     if (isNew) {
       commit((s) => ({ ...s, events: [...s.events, { id: uid(), source: "manual", bring: [], bringDone: [], ...fields, date }] }));
     } else {
-      commit((s) => ({ ...s, events: s.events.map((x) => (x.id === ev.id ? { ...x, ...fields, ...(date ? { date } : {}) } : x)) }));
+      commit((s) => ({ ...s, events: s.events.map((x) => (x.id === ev.id ? { ...x, ...fields } : x)) }));
     }
     onClose();
   };
@@ -83,8 +78,13 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
         </div>
         <p className="note">시간을 비우면 종일 일정이에요.</p>
         <label>장소·주소<input value={f.location} onChange={set("location")} /></label>
-        <label>이동 시간(분)<input type="number" min="0" max="600" value={f.travel} onChange={set("travel")} placeholder="비우면 출발 계산 안 함" /></label>
-        {dm != null && <p className="note">출발 {hhmm(dm)} (이동 {normMin(f.travel)}분 + 여유 {ctx.buffer}분)</p>}
+        <label>이동 시간(분)<input type="number" min="0" max="600" step="1" value={f.travel} onChange={set("travel")} placeholder="비우면 출발 계산 안 함" /></label>
+        <label>이동 수단<select value={f.travelMode} onChange={set("travelMode")}>
+          <option value="">{TRAVEL_MODES.find(([key]) => key === data.settings.departure?.mode)?.[1] || "기본 수단 미설정"}</option>
+          {TRAVEL_MODES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select></label>
+        {preview && <p className="note">{travelQuality(preview) === "none" ? MISSING_TRAVEL : travelQualityLabel(preview, ctx.now)}</p>}
+        {dm != null && <p className="note">출발 {hhmm(dm)} (이동 {row.travelMin}분 + 여유 {row.bufferMin}분)</p>}
         <label>무슨 일정인지<textarea value={f.detail} onChange={set("detail")} placeholder="누구와, 무엇을, 왜 하는지" /></label>
         <label>메모<input value={f.note} onChange={set("note")} /></label>
         {!isNew && <p className="note">출처: {SRC[ev.source] || "기타"}</p>}

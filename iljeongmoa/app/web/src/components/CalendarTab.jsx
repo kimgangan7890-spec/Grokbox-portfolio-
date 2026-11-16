@@ -1,7 +1,9 @@
 import {
   DOW, ymd, parseYmd, addDays, day0, fmtDay, hhmm, dayList, clashSet, weekKeys,
 } from "../lib/time.js";
-import { calendarDay, calendarDepartures } from "../lib/calendarDay.js";
+import { calendarDay } from "../lib/calendarDay.js";
+import { MISSING_TRAVEL } from "../lib/travel.js";
+import DepartureBanner from "./DepartureBanner.jsx";
 import TimeGrid from "./TimeGrid.jsx";
 import { Dial, MiniRing } from "./Dial.jsx";
 
@@ -11,9 +13,6 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
   const { now } = ctx;
   const tKey = ymd(day0(now));
   const view = prefs.view;
-
-  const deps = calendarDepartures(ctx);
-  const dep = deps[0];
 
   let label, onPrev, onNext;
   if (view === "month") {
@@ -37,15 +36,7 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
     <section>
       {!storageOk && <p className="banner warn">이 브라우저에 저장할 수 없는 상태예요(비공개 창 등). 새로고침하면 일정이 사라질 수 있어요.</p>}
       {!data.events.length && <p className="banner">아직 일정이 없어요. ‘추가’ 탭에서 직접 입력해 보세요.</p>}
-      {dep && (
-        <div className={`banner depart${dep.late ? " warn" : ""}`}>
-          <div>
-            {dep.late ? <b>지금 출발해야 해요</b> : "다음 출발"} · {dep.key === tKey ? "오늘" : "내일"} {dep.ev.start} {dep.ev.title}
-          </div>
-          <div className="big">{hhmm(dep.dm)} 출발</div>
-          <div className="note">이동 약 {dep.travelMin}분 + 여유 {dep.bufferMin}분{dep.ev.location ? ` · ${dep.ev.location}` : ""}</div>
-        </div>
-      )}
+      <DepartureBanner ctx={ctx} prefs={prefs} setPref={setPref} goTab={goTab} />
       {data.pending.length > 0 && (
         <p className="banner warn">확인 대기 {data.pending.length}건이 있어요. <button className="link" onClick={() => goTab("add")}>확인하러 가기</button></p>
       )}
@@ -70,6 +61,7 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
         <div className="day-card" style={{ marginTop: 8, padding: "14px 8px" }}>
           <TimeGrid keys={weekKeys(selKey)} ctx={ctx} selKey={selKey} compact onOpen={openSheet}
             onPickDay={(k) => { goKey(k); setPref("view", "day"); }} />
+          {weekKeys(selKey).map((key) => <MissingTravelEvents key={key} dateKey={key} ctx={ctx} openSheet={openSheet} />)}
         </div>
       )}
       {view === "day" && <DayView data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} openSheet={openSheet} />}
@@ -106,6 +98,7 @@ function MonthView({ ctx, viewMonth, selKey, goKey, openSheet, setPref }) {
           <h3>{fmtDay(selKey)} {DOW[sd.getDay()]}요일{selKey === tKey ? " · 오늘" : ""}</h3>
           <button className="small primary" onClick={() => setPref("view", "day")}>일 보기</button>
         </div>
+        <MissingTravelEvents dateKey={selKey} ctx={ctx} openSheet={openSheet} />
         {sel.length ? (
           <ul className="agenda">
             {sel.map((ev) => (
@@ -147,6 +140,7 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
           {allday.map((ev) => <button key={ev.id} className="small" onClick={() => openSheet(ev.id, selKey)}>{ev.title} · 종일</button>)}
         </div>
       )}
+      <MissingTravelEvents dateKey={selKey} ctx={ctx} openSheet={openSheet} />
       {mode === "vert" ? (
         <>
           {!list.length && <p className="empty">일정이 없어요. 아래 버튼이나 ‘추가’ 탭에서 넣을 수 있어요.</p>}
@@ -191,4 +185,14 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
       <div className="actions"><button className="small" onClick={() => openSheet(null, selKey)}>+ 이 날 일정 추가</button></div>
     </div>
   );
+}
+
+function MissingTravelEvents({ dateKey, ctx, openSheet }) {
+  const missing = calendarDay(dateKey, ctx).occurrences.filter((r) => r.date === dateKey && r.travelQuality === "none");
+  return missing.map((row) => {
+    const event = ctx.events.find((e) => e.id === row.eventId);
+    return <p className="note" key={row.eventId}>{fmtDay(dateKey)} {event.start} {event.title} · {MISSING_TRAVEL}{" "}
+      <button className="link" onClick={() => openSheet(row.eventId, dateKey)}>이동 시간 입력</button>
+    </p>;
+  });
 }

@@ -42,7 +42,7 @@ describe("store (localStorage, 키 ilmoa.v2)", () => {
   });
   it("보기 설정 저장·읽기", async () => {
     const s = createLocalStore(fakeStorage());
-    expect(await s.getPrefs()).toEqual({ mode: "vert", ring: "24", view: "month" });
+    expect(await s.getPrefs()).toEqual({ mode: "vert", ring: "24", view: "month", departureRecords: [], departureNoticeDismissed: false });
     await s.savePref("mode", "ring");
     await s.savePref("ring", "12");
     expect((await s.getPrefs()).mode).toBe("ring");

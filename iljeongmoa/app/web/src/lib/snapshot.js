@@ -1,6 +1,7 @@
 /* SNAP-1/3: 렌더러는 이 파일의 계약만 읽는다. 네트워크/원본 저장소 접근은 없다. */
 import { normalizeState } from "./store.js";
 import { SRC } from "./time.js";
+import { departureStage } from "./departureStages.js";
 import { calculateDay, compareId, readFreeTime, selectNextAppointment,
   deviceTimeZone, zonedParts, shiftDate, minuteTimestamp, readyTimestamp } from "./depart.js";
 
@@ -103,7 +104,7 @@ function failure(status, reason) {
     message: status === "missing" ? "일정모아를 열어 일정을 불러와 주세요" : "앱을 열어 주세요" };
 }
 
-export function readSnapshot(input, { now = new Date(), tz = deviceTimeZone() } = {}) {
+export function readSnapshot(input, { now = new Date(), tz = deviceTimeZone(), records = [] } = {}) {
   if (input === null || input === undefined) return failure("missing", "file-missing");
   let snapshot;
   try { snapshot = typeof input === "string" ? JSON.parse(input) : input; }
@@ -118,8 +119,9 @@ export function readSnapshot(input, { now = new Date(), tz = deviceTimeZone() } 
   if (!day) return failure("expired", "day-not-covered");
   const next = selectNextAppointment(snapshot.upcoming, now, tz, true);
   const departureRows = snapshot.upcoming.filter((r) => !r.allDay && r.leaveAt !== null && minuteTimestamp(r.date, r.start, tz) > currentTime)
-    .map((r) => ({ eventId: r.eventId, leaveAt: minuteTimestamp(r.date, r.leaveAt, tz), readyAt: readyTimestamp(r, tz) }))
-    .sort((a, b) => a.leaveAt - b.leaveAt);
+    .map((r) => ({ eventId: r.eventId, leaveAt: minuteTimestamp(r.date, r.leaveAt, tz), readyAt: readyTimestamp(r, tz),
+      ...departureStage(r, { now, tz, records }) }))
+    .sort((a, b) => a.leaveAt - b.leaveAt || compareId(a, b));
   const dep = departureRows[0];
   const departure = dep ? { ...dep, ready: dep.readyAt <= currentTime && currentTime < dep.leaveAt,
     remainingMin: Math.ceil((dep.leaveAt - currentTime) / 60000) } : null;

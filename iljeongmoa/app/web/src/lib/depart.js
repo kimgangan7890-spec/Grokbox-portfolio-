@@ -3,6 +3,7 @@
  */
 import { dayList, departMin, span, normTime, normMin, bufferOf } from "./time.js";
 import { departureDefaults } from "./store.js";
+import { travelQuality } from "./travel.js";
 
 export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const MINUTE = 60000;
@@ -53,7 +54,7 @@ export function calculateDepartures(events, date, settings = {}, tz = deviceTime
   const valid = list.map((ev) => ({ ...ev, start: normTime(ev.start), end: normTime(ev.end) }));
   const rows = valid.map((ev) => {
     // TODO(DQ-60): 옛 품질명을 임의 치환하지 않는다. 품질 없는 기존 분 값만 manual로 읽는다.
-    const quality = ev.travelQuality ?? (normMin(ev.travelMin) === null ? "none" : "manual");
+    const quality = travelQuality(ev);
     const travelMin = ["manual", "route", "approx"].includes(quality) ? normMin(ev.travelMin) : null;
     const [start, end] = span(ev);
     const leaveAt = departMin({ ...ev, travelMin }, date, valid, bufferOf(settings));

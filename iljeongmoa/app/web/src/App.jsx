@@ -3,6 +3,7 @@ import { store } from "./lib/store.js";
 import { Capacitor } from "@capacitor/core";
 import { largeDataFiles } from "./lib/largeDataStore.js";
 import { createAppPersistence, connectSnapshotLifecycle } from "./lib/appPersistence.js";
+import { connectVisibleMinuteClock } from "./lib/visibleMinuteClock.js";
 import { DOW, ymd, day0, bufferOf, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
 import AddTab from "./components/AddTab.jsx";
@@ -41,12 +42,9 @@ export default function App() {
     return () => { alive = false; };
   }, []);
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60000);
-    return () => clearInterval(t);
-  }, []);
+  useEffect(() => connectVisibleMinuteClock(document, window, setNow), []);
 
-  useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window, () => setNow(new Date())), []);
+  useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window), []);
 
   const commit = useCallback((fn) => {
     const previous = dataRef.current;
@@ -72,7 +70,9 @@ export default function App() {
 
   if (!data || !prefs) return null;
 
-  const ctx = { events: data.events, settings: data.settings, buffer: bufferOf(data.settings), now };
+  // 권한은 읽기만 한다. 요청 창/알림 발송 및 네이티브 권한 연결은 이번 범위 밖이다.
+  const notificationPermission = globalThis.Notification?.permission ?? "unavailable";
+  const ctx = { events: data.events, settings: data.settings, buffer: bufferOf(data.settings), now, notificationPermission };
   const todayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DOW[now.getDay()]}요일`;
   const sheetEv = sheet?.id ? data.events.find((e) => e.id === sheet.id) : null;
   const pend = data.pending.length;
@@ -90,7 +90,7 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "settings" && <SettingsTab data={data} commit={commit} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} notificationPermission={notificationPermission} />}
       </div>
 
       <nav className="tabs" role="tablist">
