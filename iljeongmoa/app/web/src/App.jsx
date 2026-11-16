@@ -9,11 +9,16 @@ import AddTab from "./components/AddTab.jsx";
 import SettingsTab from "./components/SettingsTab.jsx";
 import TasksTab from "./components/TasksTab.jsx";
 import EventSheet from "./components/EventSheet.jsx";
+import MeetingTab from "./components/MeetingTab.jsx";
+import { parseInviteInput, stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
 // 출발 알림 예약 결과를 화면 상태로 전달한다. 실패는 다음 성공 작성 때 사라진다(DEP-2).
 let onDepartureResult = () => {};
+// 축2 P0-A: #join=<코드>로 열면 참여 화면에 코드를 넣고 주소에서 바로 지운다(MEET-2 규칙 2). #meet는 모임방 목록.
+const startJoinCode = parseInviteInput(hash().startsWith("join=") ? `#${hash()}` : "");
+if (startJoinCode) stripInviteFromUrl();
 const persistence = createAppPersistence({ store, onResult: (r) => onDepartureResult(r) });
 
 export default function App() {
@@ -21,7 +26,7 @@ export default function App() {
   const dataRef = useRef(null);
   const [prefs, setPrefs] = useState(null);
   const [now, setNow] = useState(() => new Date());
-  const [tab, setTab] = useState(() => (["add", "tasks", "settings"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
+  const [tab, setTab] = useState(() => (startJoinCode ? "meet" : ["add", "tasks", "settings", "meet"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
   const [selKey, setSelKey] = useState(() => ymd(day0()));
   const [viewMonth, setViewMonth] = useState(() => { const t = day0(); return new Date(t.getFullYear(), t.getMonth(), 1); });
   const [sheet, setSheet] = useState(null); // {id, dateKey} (id 없으면 새 일정)
@@ -113,7 +118,9 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} openMeetings={() => setTab("meet")} />}
+        {/* 모임 화면은 개인 일정을 바꾸지 않으므로 commit을 넘기지 않는다(생성·참여만으로 일정 저장 0건). */}
+        {tab === "meet" && <MeetingTab events={data.events} initialJoinCode={startJoinCode} onClose={() => setTab("settings")} />}
       </div>
 
       <nav className="tabs" role="tablist">

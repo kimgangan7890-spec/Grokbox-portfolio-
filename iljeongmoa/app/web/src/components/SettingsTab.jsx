@@ -3,7 +3,7 @@ import { useState } from "react";
 import DesignPreview from "./DesignPreview.jsx";
 import DesignLibrary from "./DesignLibrary.jsx";
 
-export default function SettingsTab({ data, commit, getState, notificationPermission, android = false, exactAlarm = true }) {
+export default function SettingsTab({ data, commit, getState, notificationPermission, android = false, exactAlarm = true, openMeetings }) {
   const [preview, setPreview] = useState(false);
   const [library, setLibrary] = useState(false);
   const st = data.settings;
@@ -15,6 +15,8 @@ export default function SettingsTab({ data, commit, getState, notificationPermis
     <section>
       <button onClick={() => setLibrary(true)}>배경화면 디자인</button>
       <button onClick={() => setPreview(true)}>배경화면 미리보기</button>
+      {/* TODO(DQ-20·DQ-21): 실제 서버·계정 전이라 개발용 모의 서버로 연다. */}
+      {openMeetings && <button onClick={openMeetings}>모임방 (개발용)</button>}
       <h2>출발 시각 계산</h2>
       <div className="panel">
         {/* TODO(DQ-55): 출발지는 PRD 제안의 집 설정을 유지한다. 좌표 조회/현재 위치는 연결하지 않는다. */}
