@@ -6,6 +6,20 @@ export function calendarDay(date, ctx) {
     date, now: ctx.now, tz: ctx.tz ?? deviceTimeZone() });
 }
 
+/** DQ-76의 기존 표시 후보: 10분 미만 빈 시간은 뒤 준비/이동에 붙이되 계산값은 보존한다. */
+export function calendarDisplaySegments(day) {
+  const segments = day.segments.map((s) => ({ ...s }));
+  for (let i = 0; i < segments.length - 1; i++) {
+    const s = segments[i], next = segments[i + 1];
+    const from = Math.max(s.from, day.from);
+    if (s.kind === "free" && s.to > from && s.to - from < 10 && ["prep", "travel"].includes(next.kind)) {
+      next.from = from;
+      next.compactLabel = "이동 준비";
+    }
+  }
+  return segments.filter((s) => ["prep", "travel"].includes(s.kind));
+}
+
 /** 기존 배너의 24시간 출발 범위와 모양을 유지한다. */
 export function calendarDepartures(ctx) {
   const tz = ctx.tz ?? deviceTimeZone();

@@ -1,6 +1,6 @@
-import { ymd, day0, minutesOf, span, fmtDay, fmtDur } from "../lib/time.js";
+import { ymd, day0, minutesOf, span, fmtDay, fmtDur, hhmm } from "../lib/time.js";
 import { arc, polar } from "../lib/ring.js";
-import { calendarDay } from "../lib/calendarDay.js";
+import { calendarDay, calendarDisplaySegments } from "../lib/calendarDay.js";
 
 /**
  * 시계 하나. [r0, r1) 분 구간을 한 바퀴로 본다: 24시간이면 0–1440, 오전 0–720, 오후 720–1440.
@@ -38,16 +38,25 @@ export function Dial({ dateKey, list, r0, r1, name, ctx }) {
     <svg className={`clock${past ? " past" : ""}`} viewBox="0 0 340 340" role="img" aria-label={`${fmtDay(dateKey)} ${name || "24시간"} 생활계획표`}>
       <circle cx={C} cy={C} r={R} fill="none" stroke={`var(--${live ? "accent" : "line"})`} strokeWidth={live ? 2 : 1} />
       <circle cx={C} cy={C} r={RA} fill="none" stroke="var(--track)" strokeWidth={W} />
+      {calendarDisplaySegments(ft).map((s) => {
+        const a = A(RA, s.from, s.to);
+        const ev = ctx.events.find((e) => e.id === s.eventId);
+        const prep = s.kind === "prep";
+        const label = `${s.compactLabel || (prep ? "준비" : "이동")} ${hhmm(s.from)}–${hhmm(s.to)}${s.tight ? " · 시간이 빠듯해요" : ""}`;
+        return a && <path key={`${s.kind}-${s.from}`} data-kind={s.kind} data-from={Math.max(r0, s.from)} data-to={Math.min(r1, s.to)}
+          d={a.d} fill="none" stroke={prep ? "var(--muted)" : `var(--src-${ev?.source || "other"})`}
+          strokeOpacity={prep ? ".45" : ".3"} strokeWidth={W} strokeDasharray={prep ? "1 5" : "3 3"}>
+          <title>{label}</title>
+        </path>;
+      })}
       {list.map((ev) => {
         const row = rows.get(ev.id);
         if (!row) return null;
         const sp = [row.start, row.end];
-        const dm = row.leaveAt, src = `var(--src-${ev.source || "other"})`;
-        const g = dm != null ? A(RA, Math.max(0, dm), sp[0]) : null;
+        const src = `var(--src-${ev.source || "other"})`;
         const a = A(RA, sp[0], sp[1]);
         return (
           <g key={ev.id}>
-            {g && <path d={g.d} fill="none" stroke={src} strokeOpacity=".3" strokeWidth={W} strokeDasharray="3 3" />}
             {a && <path className="arc" style={{ "--len": a.len }} strokeDasharray={a.len} d={a.d} fill="none" stroke={src} strokeWidth={W} />}
           </g>
         );

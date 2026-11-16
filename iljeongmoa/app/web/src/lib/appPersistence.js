@@ -1,4 +1,6 @@
 import { createSnapshotWriter } from "./snapshotWriter.js";
+import { Capacitor } from "@capacitor/core";
+import { largeDataFiles } from "./largeDataStore.js";
 
 // 모든 화면의 commit이 이 경계를 지난다. 확인함 초안만 바뀐 경우에는 쓰지 않는다.
 export function snapshotReason(previous, next) {
@@ -19,7 +21,8 @@ export function snapshotReason(previous, next) {
 }
 
 export function createAppPersistence(options) {
-  const writer = createSnapshotWriter(options);
+  const writer = createSnapshotWriter({ files: largeDataFiles,
+    platform: Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web", ...options });
   let saves = Promise.resolve();
   return {
     writer,

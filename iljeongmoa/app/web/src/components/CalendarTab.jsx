@@ -121,6 +121,8 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
   const rel = selKey === tKey ? " · 오늘" : selKey === ymd(addDays(day0(now), 1)) ? " · 내일" : "";
   const list = dayList(events, selKey);
   const day = calendarDay(selKey, ctx);
+  const prepTotal = day.segments.filter((s) => s.kind === "prep")
+    .reduce((sum, s) => sum + Math.max(0, s.to - Math.max(day.from, s.from)), 0);
   const rows = new Map(day.occurrences.filter((r) => r.date === selKey).map((r) => [r.eventId, r]));
   const clash = clashSet(list);
   const allday = list.filter((e) => !e.start);
@@ -135,6 +137,10 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
           <button aria-pressed={mode === "ring"} onClick={() => setPref("mode", "ring")}>원형</button>
         </div>
       </div>
+      {/* DEP-1 규칙 10: 준비 시간만큼 빈 시간이 줄어든 이유. PRD는 "처음 켤 때 한 줄"이라 하나
+          한 번만 보일지(닫기·저장 표시) 정한 규칙이 없어 준비 구간이 있는 날에는 계속 보인다. */}
+      {prepTotal > 0 && <p className="note">준비 시간 {prepTotal}분을 빼고 계산했어요</p>}
+      {day.segments.some((s) => s.kind === "prep") && <p className="note">점무늬는 준비 · 빗금/점선은 이동</p>}
       {allday.length > 0 && (
         <div className="allday">
           {allday.map((ev) => <button key={ev.id} className="small" onClick={() => openSheet(ev.id, selKey)}>{ev.title} · 종일</button>)}
@@ -171,6 +177,7 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
                     <span style={{ color: "var(--ink)" }}>
                       {ev.title}
                       {dm != null && <span className="muted"> ({hhmm(dm)} 출발)</span>}
+                      {rows.get(ev.id)?.tight && <span className="chip clash">시간이 빠듯해요</span>}
                       {clash.has(ev) && <> <span className="chip clash">겹침</span></>}
                       {ev.detail && <span className="dt">{ev.detail}</span>}
                     </span>

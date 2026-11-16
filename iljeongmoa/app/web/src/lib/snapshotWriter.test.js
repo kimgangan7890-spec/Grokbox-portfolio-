@@ -133,4 +133,48 @@ describe("SNAP-2 트리거", () => {
     expect((await writer.trigger("app-foreground")).status).toBe("written");
     expect(files.writeAtomic).toHaveBeenCalledTimes(1);
   });
+  it("원본을 읽는 사이 숨김으로 바뀌면 쓰지 않는다", async () => {
+    const files = { writeAtomic: vi.fn(async () => {}) };
+    const base = setup();
+    let writer;
+    const store = { get: async () => { writer.setAppActive(false); return base.store.get(); }, save: base.store.save };
+    ({ writer } = setup({ files, store }));
+    expect(await writer.trigger("event-saved")).toEqual({ status: "skipped", reason: "app-inactive" });
+    expect(files.writeAtomic).not.toHaveBeenCalled();
+  });
+  it("R3: 10초 넘게 멈춘 쓰기는 실패로 돌려주고 뒤 요청을 진행한다", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const files = { writeAtomic: vi.fn().mockImplementationOnce(() => new Promise(() => {})).mockResolvedValue(undefined) };
+      const { writer } = setup({ files });
+      const first = writer.trigger("app-foreground");
+      await vi.advanceTimersByTimeAsync(0);
+      const queued = writer.trigger("event-saved");
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(files.writeAtomic).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await first).toEqual({ status: "failed", reason: "snapshot-write-timeout", message: "배경화면에 아직 반영되지 않았어요" });
+      expect((await queued).status).toBe("written");
+      expect(files.writeAtomic).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+  it("R3: 실제 파일 저장소가 멈춰도 다음 스냅샷이 파일에 남는다", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const adapter = createMemoryFileAdapter();
+      let stuck = true;
+      const files = createAtomicFileStore({ ...adapter, async write(path, value) {
+        if (stuck) { stuck = false; await new Promise(() => {}); }
+        await adapter.write(path, value);
+      } });
+      const { writer } = setup({ files });
+      const first = writer.trigger("app-foreground");
+      await vi.advanceTimersByTimeAsync(10000);
+      expect((await first).reason).toBe("snapshot-write-timeout");
+      const next = writer.trigger("event-saved");
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await next).status).toBe("written");
+      expect(JSON.parse(await files.read(SNAPSHOT_PATH)).generatedAt).toBe("2026-11-16T00:00:00.000Z");
+    } finally { vi.useRealTimers(); }
+  });
 });

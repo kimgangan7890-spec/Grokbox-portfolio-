@@ -44,6 +44,33 @@ describe("App commit → 원본 저장 → 스냅샷 연결", () => {
     expect(Date.parse(snapshot.generatedAt) - Date.parse(before.generatedAt)).toBe(1000);
     if (next.settings.wallpaper.privacy === "color") expect(JSON.stringify(snapshot)).not.toContain(event.title);
   });
+  it("I: 가리기 단계를 바꾸면 다시 쓰고, 색만/숨긴 일정은 파일에 제목이 남지 않는다", async () => {
+    const { app, store, files, advance } = setup();
+    const titled = { ...event, title: "비밀 병원 예약", placeName: "공학관" };
+    let state = { ...emptyState(), events: [titled] };
+    await store.save(state);
+    const steps = [
+      [{ privacy: "title", hiddenEventIds: [] }, "비밀 병원 예약"],
+      [{ privacy: "short", hiddenEventIds: [] }, "비"],
+      [{ privacy: "color", hiddenEventIds: [] }, null],
+      [{ privacy: "title", hiddenEventIds: ["e"] }, null],
+      [{ privacy: "title", hiddenEventIds: [] }, "비밀 병원 예약"],
+    ];
+    for (const [wallpaper, title] of steps) {
+      advance();
+      const next = { ...state, settings: { ...state.settings, wallpaper } };
+      expect(await app.save(state, next)).toMatchObject({ status: "written" });
+      state = next;
+      const raw = await files.read(SNAPSHOT_PATH), snapshot = JSON.parse(raw);
+      expect(snapshot.privacy).toBe(wallpaper.privacy);
+      expect(snapshot.upcoming[0].title).toBe(title ?? undefined);
+      if (title === null) {
+        expect(raw).not.toContain("비밀");
+        expect(raw).not.toContain("공학관");
+      }
+      if (wallpaper.privacy === "short") expect(raw).not.toContain("비밀 병원");
+    }
+  });
   it("초안만 수정하거나 웹에서 저장하면 원본만 저장한다", async () => {
     for (const platform of ["android", "web"]) {
       const { app, store, files } = setup({ platform });

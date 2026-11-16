@@ -1,6 +1,7 @@
 /* SNAP-2: 앱 수명주기/저장 호출부가 사용할 트리거 경계. 네이티브 연결 전에도 주입해 검증한다. */
 import { createSnapshot, isSnapshot, SNAPSHOT_PATH } from "./snapshot.js";
 import { deviceTimeZone } from "./depart.js";
+import { withTimeout, FILE_WRITE_TIMEOUT_MS } from "./largeDataStore.js";
 
 export const SNAPSHOT_TRIGGERS = Object.freeze([
   "event-saved", "event-updated", "event-deleted", "pending-confirmed", "settings-changed",
@@ -10,8 +11,10 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
 /** files는 STO-2 createAtomicFileStore. 웹에서는 파일을 쓰지 않는다.
  * store.save 성공 뒤 trigger를 호출하거나 아래 save를 사용한다.
  * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
+ * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
  */
-export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone }) {
+export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
+  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS }) {
   let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
     if (!SNAPSHOT_TRIGGERS.includes(reason)) return Promise.resolve({ status: "skipped", reason: "unknown-trigger" });
@@ -24,12 +27,17 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
       pending = null;
       if (!active) return { status: "skipped", reason: "app-inactive" };
       try {
-        const snapshot = createSnapshot(await store.get(), { now: now(), tz: tz() });
+        const state = await store.get();
+        // 원본을 읽는 사이 숨김으로 바뀌었으면 쓰지 않는다. 복귀 시 최신 상태로 다시 쓴다.
+        if (!active) return { status: "skipped", reason: "app-inactive" };
+        const snapshot = createSnapshot(state, { now: now(), tz: tz() });
         // TODO(결정필요: 전체 실패 vs 해당 일정만 제외) PRD에 누락 ID 등의 처리 규칙이 없어 전체 갱신 실패를 유지한다.
         if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
-        await files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot));
+        await withTimeout(files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot)), writeTimeoutMs);
         return { status: "written", generatedAt: snapshot.generatedAt };
-      } catch {
+      } catch (error) {
+        if (error?.message === "FILE_WRITE_TIMEOUT")
+          return { status: "failed", reason: "snapshot-write-timeout", message: "배경화면에 아직 반영되지 않았어요" };
         return { status: "failed", reason: "snapshot-write-failed", message: "배경화면에 아직 반영되지 않았어요" };
       }
     });

@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { store } from "./lib/store.js";
-import { Capacitor } from "@capacitor/core";
-import { largeDataFiles } from "./lib/largeDataStore.js";
 import { createAppPersistence, connectSnapshotLifecycle } from "./lib/appPersistence.js";
 import { connectVisibleMinuteClock } from "./lib/visibleMinuteClock.js";
 import { DOW, ymd, day0, bufferOf, parseYmd } from "./lib/time.js";
@@ -13,7 +11,7 @@ import EventSheet from "./components/EventSheet.jsx";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
-const persistence = createAppPersistence({ store, files: largeDataFiles, platform: Capacitor.getPlatform() });
+const persistence = createAppPersistence({ store });
 
 export default function App() {
   const [data, setData] = useState(null);

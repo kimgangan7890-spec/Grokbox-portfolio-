@@ -53,6 +53,7 @@ export function normalizeState(raw) {
   const object = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
   s.settings = { ...base.settings, ...object(raw.settings) };
   for (const k of ["dial", "wallpaper", "departure"]) {
+    // TODO(DQ-52·J: 기존 기기 false 처리 사용자 확인 필요) 저장된 persistent:false는 기본 true보다 우선하며 그대로 보존한다.
     s.settings[k] = { ...base.settings[k], ...object(raw.settings?.[k]) };
   }
   s.schemaRev = Number.isInteger(raw.schemaRev) ? Math.max(3, raw.schemaRev) : 3;

@@ -11,6 +11,7 @@ import { createAtomicFileStore, createMemoryFileAdapter } from "../lib/largeData
 import { SNAPSHOT_PATH, readSnapshot } from "../lib/snapshot.js";
 import { deviceTimeZone, readFreeTime } from "../lib/depart.js";
 import { fmtDur, hhmm, dayList, parseYmd } from "../lib/time.js";
+import { calendarDay, calendarDisplaySegments } from "../lib/calendarDay.js";
 
 const date = "2026-11-16", tz = deviceTimeZone();
 const now = new Date(2026, 10, 16, 11, 45);
@@ -97,6 +98,31 @@ describe("실제 화면 렌더링과 저장된 SNAP 숫자 동일성", () => {
     expect(result.snapshot.upcoming[0].leaveAt).toBe(-50);
     expect(calendar(data, ctx)).toContain('<div class="big">23:10 출발</div>');
     expect(render(TimeGrid, { keys: ["2026-11-17"], ctx })).toContain("23:10 출발");
+  });
+  it("H: Dial·세로 시간표에 준비 구간을 이동과 구분해 그리고, G: 준비 시간 안내 한 줄을 보인다", async () => {
+    const { data, ctx, result } = await saveAndRead([event()]);
+    const prep = result.snapshot.days[0].segments.find((s) => s.kind === "prep");
+    expect(prep).toMatchObject({ from: 715, to: 735 });
+    const dial = render(Dial, { dateKey: date, list: ctx.events, r0: 0, r1: 1440, ctx });
+    expect(dial).toContain('data-kind="prep" data-from="715" data-to="735"');
+    expect(dial).toContain('data-kind="travel" data-from="735" data-to="780"');
+    expect(dial).toContain("<title>준비 11:55–12:15</title>");
+    const grid = render(TimeGrid, { keys: [date], ctx, selKey: date });
+    expect(grid).toMatch(/class="prep"[^>]*data-kind="prep" data-from="715" data-to="735"/);
+    expect(grid).toContain("11:55 준비");
+    expect(grid).toMatch(/class="go"[^>]*data-from="735" data-to="780"/);
+    for (const mode of ["ring", "vert"]) expect(calendar(data, ctx, mode)).toContain("준비 시간 20분을 빼고 계산했어요");
+    const never = await saveAndRead([event()], { ...settings, departure: { prepFrom: "never" } });
+    expect(calendar(never.data, never.ctx)).not.toContain("빼고 계산했어요");
+    expect(render(Dial, { dateKey: date, list: never.ctx.events, r0: 0, r1: 1440, ctx: never.ctx })).not.toContain('data-kind="prep"');
+  });
+  it("H: 10분 미만 빈 시간은 뒤 준비 구간에 붙여 그리되 합계는 그대로다", async () => {
+    const { ctx, result } = await saveAndRead([event({ prepMin: 26 })]);
+    expect(result.free.freeToday).toBe(604);
+    const day = calendarDay(date, ctx);
+    expect(calendarDisplaySegments(day).find((s) => s.kind === "prep")).toMatchObject({ from: 705, to: 735, compactLabel: "이동 준비" });
+    expect(day.segments.find((s) => s.kind === "prep")).toMatchObject({ from: 709, to: 735 });
+    expect(render(TimeGrid, { keys: [date], ctx, selKey: date })).toContain("이동 준비");
   });
   it("잘못된 시작은 제외하고 이른 끝은 60분으로 대체하여 화면도 깨지지 않는다", async () => {
     const events = [event({ end: "12:00" }), event({ id: "bad", start: "bad" })];

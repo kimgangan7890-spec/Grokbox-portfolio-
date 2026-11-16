@@ -93,6 +93,8 @@ h3 { font-family: var(--f-display); font-weight: 600; font-size: 19px; margin: 0
 .tg-wk .blk b { font-weight: 600; line-height: 1.2; word-break: break-all; }
 .go { position: absolute; border-radius: 8px; font-size: 10.5px; color: var(--muted); padding: 2px 8px; font-family: var(--f-mono); background: repeating-linear-gradient(135deg, transparent 0 5px, var(--track) 5px 8px); overflow: hidden; }
 .tg-wk .go { padding: 0; border-radius: 4px; }
+.prep { position: absolute; border-radius: 8px; font-size: 10.5px; color: var(--muted); padding: 2px 8px; font-family: var(--f-mono); background: radial-gradient(var(--muted) .7px, transparent .7px) 0 0 / 5px 5px; overflow: hidden; }
+.tg-wk .prep { padding: 0; border-radius: 4px; }
 .now { position: absolute; left: -4px; right: 0; border-top: 1.5px solid var(--warn); pointer-events: none; z-index: 2; }
 .now::before { content: ""; position: absolute; left: 0; top: -4.5px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 

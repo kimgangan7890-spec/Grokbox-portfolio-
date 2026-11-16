@@ -1,7 +1,7 @@
 import {
   dayList, clashSet, assignLanes, hhmm, pad, ymd, day0, minutesOf, parseYmd, DOW,
 } from "../lib/time.js";
-import { calendarDay } from "../lib/calendarDay.js";
+import { calendarDay, calendarDisplaySegments } from "../lib/calendarDay.js";
 
 /**
  * 세로 시간표. 일 보기(keys 1개)와 주 보기(keys 7개)가 같이 쓴다.
@@ -15,13 +15,14 @@ export default function TimeGrid({ keys, ctx, selKey, onOpen, onPickDay, compact
     const list = dayList(events, key);
     const day = calendarDay(key, ctx);
     const rows = new Map(day.occurrences.filter((r) => r.date === key).map((r) => [r.eventId, r]));
-    return { key, list, rows, timed: list.filter((e) => rows.has(e.id)), clash: clashSet(list) };
+    return { key, list, rows, day, segments: calendarDisplaySegments(day),
+      timed: list.filter((e) => rows.has(e.id)), clash: clashSet(list) };
   });
   let h0 = 24, h1 = 0;
   for (const c of cols) {
     const rows = [...c.rows.values()];
-    const a = Math.floor(Math.min(480, ...rows.map((r) => Math.max(0, r.leaveAt ?? r.start))) / 60);
-    const b = Math.min(24, Math.ceil(Math.max(1320, ...rows.map((r) => r.end)) / 60));
+    const a = Math.floor(Math.min(480, ...rows.map((r) => r.start), ...c.segments.map((s) => s.from)) / 60);
+    const b = Math.min(24, Math.ceil(Math.max(1320, ...rows.map((r) => r.end), ...c.segments.map((s) => s.to)) / 60));
     h0 = Math.min(h0, a);
     h1 = Math.max(h1, b);
   }
@@ -60,17 +61,28 @@ export default function TimeGrid({ keys, ctx, selKey, onOpen, onPickDay, compact
             {hours.map((hr) => (
               <div key={hr} className="tg-line" style={{ top: (hr - h0) * PX }} />
             ))}
+            {c.segments.map((s) => {
+              const ev = c.timed.find((e) => e.id === s.eventId), L = laneOf.get(ev) ?? 0;
+              const prep = s.kind === "prep";
+              const row = c.day.occurrences.find((r) => {
+                const offset = r.date === c.key ? 0 : 1440;
+                return r.eventId === s.eventId && r.leaveAt !== null
+                  && offset + r.leaveAt < s.to && offset + r.start > s.from;
+              });
+              const label = s.compactLabel || (prep ? `${hhmm(s.from)} 준비` : `${hhmm(row?.leaveAt ?? s.from)} 출발`);
+              const detail = `${label} · ${hhmm(s.from)}–${hhmm(s.to)}${s.tight ? " · 시간이 빠듯해요" : ""}`;
+              return <div key={`${s.kind}-${s.from}`} className={prep ? "prep" : "go"}
+                data-kind={s.kind} data-from={s.from} data-to={s.to} title={detail} aria-label={detail}
+                style={{ top: y(s.from), height: y(s.to) - y(s.from),
+                  left: `calc(${L * w}% + ${compact ? 1 : 4}px)`, width: `calc(${w}% - ${compact ? 2 : 8}px)` }}>
+                {compact ? "" : label}
+              </div>;
+            })}
             {c.timed.map((ev) => {
-              const { start: s, end: e, leaveAt: dm } = c.rows.get(ev.id), L = laneOf.get(ev);
+              const { start: s, end: e } = c.rows.get(ev.id), L = laneOf.get(ev);
               const left = `calc(${L * w}% + ${compact ? 1 : 4}px)`, width = `calc(${w}% - ${compact ? 2 : 8}px)`;
-              const goTop = dm != null ? y(Math.max(dm, h0 * 60)) : 0;
               return (
                 <div key={ev.id} style={{ display: "contents" }}>
-                  {dm != null && (
-                    <div className="go" style={{ top: goTop, height: Math.max(compact ? 8 : 16, y(s) - goTop), left, width }}>
-                      {compact ? "" : `${hhmm(dm)} 출발`}
-                    </div>
-                  )}
                   <div
                     className={`blk src-${ev.source || "other"}${compact && c.clash.has(ev) ? " clash-o" : ""}`}
                     data-ev={ev.id}
