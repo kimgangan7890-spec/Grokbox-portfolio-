@@ -4,7 +4,7 @@
  */
 
 export const DOW = "일월화수목금토";
-export const SRC = { kakao: "카톡", mail: "메일", eta: "에타", assistant: "비서", other: "기타", manual: "직접", plan: "계획" };
+export const SRC = { kakao: "카톡", mail: "메일", eta: "에타", assistant: "비서", other: "기타", manual: "직접", plan: "계획", meeting: "모임" };
 export const DEFAULT_BUFFER = 20;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

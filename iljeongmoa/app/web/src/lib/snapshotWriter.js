@@ -1,0 +1,46 @@
+/* SNAP-2: 앱 수명주기/저장 호출부가 사용할 트리거 경계. 네이티브 연결 전에도 주입해 검증한다. */
+import { createSnapshot, isSnapshot, SNAPSHOT_PATH } from "./snapshot.js";
+import { deviceTimeZone } from "./depart.js";
+
+export const SNAPSHOT_TRIGGERS = Object.freeze([
+  "event-saved", "event-updated", "event-deleted", "pending-confirmed", "settings-changed",
+  "app-foreground", "travel-updated", "meeting-summary-changed", "design-applied", "todos-changed",
+]);
+
+/** files는 STO-2 createAtomicFileStore. 웹에서는 파일을 쓰지 않는다.
+ * store.save 성공 뒤 trigger를 호출하거나 아래 save를 사용한다.
+ * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
+ */
+export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone }) {
+  let active = true, tail = Promise.resolve();
+  const run = (reason) => {
+    if (!SNAPSHOT_TRIGGERS.includes(reason)) return Promise.resolve({ status: "skipped", reason: "unknown-trigger" });
+    if (reason === "app-foreground") active = true;
+    if (platform !== "android") return Promise.resolve({ status: "skipped", reason: "web" });
+    if (!active) return Promise.resolve({ status: "skipped", reason: "app-inactive" });
+    const work = tail.then(async () => {
+      if (!active) return { status: "skipped", reason: "app-inactive" };
+      try {
+        const snapshot = createSnapshot(await store.get(), { now: now(), tz: tz() });
+        if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
+        await files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot));
+        return { status: "written", generatedAt: snapshot.generatedAt };
+      } catch {
+        return { status: "failed", reason: "snapshot-write-failed", message: "배경화면에 아직 반영되지 않았어요" };
+      }
+    });
+    tail = work.catch(() => {});
+    return work;
+  };
+  return {
+    trigger: (reason) => run(reason),
+    setAppActive(value) { active = Boolean(value); },
+    async save(state, reason = "event-saved") {
+      // 저장 실패 시 새 원본으로 스냅샷을 만들지 않는다. 실패는 UI 대신 상태로 돌려준다.
+      try {
+        if (!await store.save(state)) return { status: "failed", reason: "state-save-failed" };
+      } catch { return { status: "failed", reason: "state-save-failed" }; }
+      return run(reason);
+    },
+  };
+}

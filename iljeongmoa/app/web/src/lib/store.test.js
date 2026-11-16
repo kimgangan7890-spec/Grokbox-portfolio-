@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createLocalStore, normalizeState, KEY } from "./store.js";
+import { createLocalStore, normalizeState, emptyState, KEY } from "./store.js";
 import { arc, polar } from "./ring.js";
 
 const fakeStorage = (init = {}) => {
@@ -47,6 +47,53 @@ describe("store (localStorage, 키 ilmoa.v2)", () => {
     await s.savePref("ring", "12");
     expect((await s.getPrefs()).mode).toBe("ring");
     expect((await s.getPrefs()).ring).toBe("12");
+  });
+});
+
+describe("STO-1 구 데이터 마이그레이션", () => {
+  it("기존 일정·T9 체크·설정을 보존하고 새 기본값만 채운다", async () => {
+    const legacy = { events: [{ id: "e", bring: ["책"], bringDone: ["책"], prepMin: 0 }],
+      todos: [{ id: "t", done: true }], settings: { home: "집", buffer: 35, etaTravel: "40" },
+      mailSeen: ["m"], lastMail: "last", gcalTrash: ["g"] };
+    const migrated = await createLocalStore(fakeStorage({ [KEY]: JSON.stringify(legacy) })).get();
+    expect(migrated).toMatchObject({ ...legacy, schemaRev: 3, designIndex: [], activeDesignId: null,
+      prevDesignId: null, meetingLinks: [], deleted: [] });
+    expect(migrated.settings.departure).toEqual({ prepMin: 20, prepFrom: "home", prepGapMin: null, persistent: false, mode: null });
+    expect(migrated.settings.dial).toEqual({ currentTimeStyle: "hand", showSecondHand: false });
+    expect(migrated.settings.wallpaper).toEqual({ privacy: "title", hiddenEventIds: [] });
+  });
+  it("중첩 선택·미래 필드·미래 schemaRev를 왕복 보존한다", async () => {
+    const raw = { ...emptyState(), schemaRev: 8, future: { value: 1 },
+      settings: { dial: { currentTimeStyle: "dot", showSecondHand: true, future: 2 },
+        departure: { prepMin: 0, prepFrom: "never", prepGapMin: 180, persistent: true, notifyOver: false },
+        wallpaper: { privacy: "color", hiddenEventIds: ["e"], future: 3 }, other: { custom: 4 } },
+      events: [{ id: "e", source: "meeting", travelQuality: "manual", travelUpdatedAt: 123, custom: 5 }],
+      meetingLinks: [{ acceptedMeetingVersion: 1, acceptedVersion: 2, updatedAt: 123 }], deleted: [{ id: "gone" }] };
+    const migrated = normalizeState(raw);
+    const storage = createLocalStore(fakeStorage());
+    await storage.save(migrated);
+    expect(await storage.get()).toEqual(migrated);
+    expect(migrated).toMatchObject(raw);
+    expect(raw.settings.departure.mode).toBeUndefined();
+  });
+  it("옛 빌드의 normalizeState를 거쳐 저장해도 새 필드가 남는다", () => {
+    const newState = normalizeState({ settings: { dial: { currentTimeStyle: "dot" } },
+      designIndex: [{ id: "d1" }], activeDesignId: "d1", prevDesignId: "d0", custom: true });
+    // 변경 전 알고리즘을 그대로 실행해 구버전의 모르는 필드 보존을 검증한다.
+    const oldBase = { events: [], pending: [], todos: [], mailSeen: [], lastMail: null,
+      settings: { home: "", buffer: 20, etaTravel: "" }, gcalTrash: [] };
+    const raw = JSON.parse(JSON.stringify(newState)), s = { ...raw };
+    for (const k of ["events", "pending", "todos", "mailSeen", "gcalTrash"]) s[k] = Array.isArray(raw[k]) ? raw[k] : [];
+    s.lastMail = raw.lastMail || null;
+    s.settings = Object.assign(oldBase.settings, raw.settings || {});
+    expect(normalizeState(JSON.parse(JSON.stringify(Object.assign(oldBase, s))))).toEqual(newState);
+  });
+  it("각 기본 상태는 독립적이고 깨진 중첩 객체는 복구한다", () => {
+    const a = emptyState();
+    a.settings.wallpaper.hiddenEventIds.push("x");
+    expect(emptyState().settings.wallpaper.hiddenEventIds).toEqual([]);
+    expect(normalizeState({ settings: { departure: null, dial: [] }, designIndex: "bad" }).settings.departure.prepMin).toBe(20);
+    expect(normalizeState([])).toEqual(emptyState());
   });
 });
 

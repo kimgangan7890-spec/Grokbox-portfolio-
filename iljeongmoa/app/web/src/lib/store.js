@@ -10,24 +10,52 @@
 export const KEY = "ilmoa.v2";
 export const PREF_KEYS = { mode: "ilmoa.mode", ring: "ilmoa.ring", view: "ilmoa.view" };
 
+export const departureDefaults = () => ({
+  // TODO(DQ-48): 제안값 20분·home. 간격은 미정(null)이므로 첫 출발에만 적용한다.
+  prepMin: 20, prepFrom: "home", prepGapMin: null,
+  // TODO(DQ-52): STO 예시 true 대신 DEP-4의 기본 끔 제안을 따른다.
+  persistent: false,
+  // TODO(DQ-4): 기본 이동수단은 답이 없어 미설정으로 보존한다.
+  mode: null,
+});
+
 export const emptyState = () => ({
+  schemaRev: 3,
+  designIndex: [],
+  activeDesignId: null,
+  prevDesignId: null,
+  meetingLinks: [],
+  deleted: [],
   events: [],
   pending: [],
   todos: [],
   mailSeen: [],
   lastMail: null,
-  settings: { home: "", buffer: 20, etaTravel: "" },
+  settings: {
+    home: "", buffer: 20, etaTravel: "",
+    // TODO(DQ-79): 기본값 제안이 없어 기존 바늘·분 단위 동작을 보존한다.
+    dial: { currentTimeStyle: "hand", showSecondHand: false },
+    // TODO(DQ-6): 제목 표시 기본 제안을 사용한다.
+    wallpaper: { privacy: "title", hiddenEventIds: [] },
+    departure: departureDefaults(),
+  },
   gcalTrash: [],
 });
 
 /** 저장된 값을 안전하게 정리. 모르는 필드는 버리지 않는다 */
 export function normalizeState(raw) {
   const base = emptyState();
-  if (!raw || typeof raw !== "object") return base;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const s = { ...raw };
-  for (const k of ["events", "pending", "todos", "mailSeen", "gcalTrash"]) s[k] = Array.isArray(raw[k]) ? raw[k] : [];
+  for (const k of ["events", "pending", "todos", "mailSeen", "gcalTrash", "designIndex", "meetingLinks", "deleted"]) s[k] = Array.isArray(raw[k]) ? raw[k] : [];
   s.lastMail = raw.lastMail || null;
-  s.settings = Object.assign(base.settings, raw.settings || {});
+  const object = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  s.settings = { ...base.settings, ...object(raw.settings) };
+  for (const k of ["dial", "wallpaper", "departure"]) {
+    s.settings[k] = { ...base.settings[k], ...object(raw.settings?.[k]) };
+  }
+  s.schemaRev = Number.isInteger(raw.schemaRev) ? Math.max(3, raw.schemaRev) : 3;
+  for (const k of ["activeDesignId", "prevDesignId"]) s[k] = typeof raw[k] === "string" ? raw[k] : null;
   return Object.assign(base, s);
 }
 
