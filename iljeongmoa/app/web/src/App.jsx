@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { departureBridge } from "./lib/departureBridge.js";
 import { store } from "./lib/store.js";
-import { createAppPersistence, connectSnapshotLifecycle } from "./lib/appPersistence.js";
+import { createAppPersistence, connectSnapshotLifecycle, snapshotReason } from "./lib/appPersistence.js";
+import { nextWallpaperNotice } from "./lib/wallpaperNotice.js";
 import { connectVisibleMinuteClock } from "./lib/visibleMinuteClock.js";
 import { DOW, ymd, day0, bufferOf, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
@@ -11,6 +12,7 @@ import TasksTab from "./components/TasksTab.jsx";
 import EventSheet from "./components/EventSheet.jsx";
 import MeetingTab from "./components/MeetingTab.jsx";
 import { parseInviteInput, stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
+import WallpaperNotice from "./components/WallpaperNotice.jsx";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
@@ -52,8 +54,14 @@ export default function App() {
 
   const [departureFailed, setDepartureFailed] = useState(false);
   const [deviceStatus, setDeviceStatus] = useState(null); // Android: {notifications, exactAlarm}
+  // WP-10: 스냅샷 쓰기 실패 안내 {message, reason, privacy}. 어떤 경로든 성공 작성이면 지운다.
+  const [wallpaperNotice, setWallpaperNotice] = useState(null);
+  const [wallpaperRetrying, setWallpaperRetrying] = useState(false);
   useEffect(() => {
-    onDepartureResult = (r) => { if (r?.departure === "failed") setDepartureFailed(true); else if (r?.departure === "scheduled") setDepartureFailed(false); };
+    onDepartureResult = (r) => {
+      if (r?.departure === "failed") setDepartureFailed(true); else if (r?.departure === "scheduled") setDepartureFailed(false);
+      if (r?.status === "written") setWallpaperNotice(null);
+    };
     return () => { onDepartureResult = () => {}; };
   }, []);
 
@@ -73,8 +81,20 @@ export default function App() {
     const next = fn(previous);
     dataRef.current = next;
     setData(next);
-    void persistence.save(previous, next, setStorageOk);
+    const reason = snapshotReason(previous, next);
+    // 저장·스냅샷 결과를 버리지 않는다: 실패(더 가리는 쪽 재시도 실패 포함)면 WP-10 안내를 띄운다.
+    void persistence.save(previous, next, setStorageOk)
+      .then((r) => setWallpaperNotice((n) => nextWallpaperNotice(n, r, reason)), () => {});
   }, []);
+
+  const retryWallpaper = useCallback(() => {
+    if (!wallpaperNotice) return;
+    const { reason } = wallpaperNotice;
+    setWallpaperRetrying(true);
+    void persistence.writer.trigger(reason)
+      .then((r) => setWallpaperNotice((n) => nextWallpaperNotice(n, r, reason)), () => {})
+      .finally(() => setWallpaperRetrying(false));
+  }, [wallpaperNotice]);
 
   const getState = useCallback(() => dataRef.current, []);
 
@@ -112,6 +132,7 @@ export default function App() {
           <h1>일정모아</h1>
           <span className="muted" style={{ fontSize: 13 }}>{todayLabel}</span>
         </div>
+        <WallpaperNotice notice={wallpaperNotice} busy={wallpaperRetrying} onRetry={retryWallpaper} />
         {tab === "cal" && (
           <CalendarTab data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} viewMonth={viewMonth}
             goKey={goKey} shiftMonth={shiftMonth} openSheet={openSheet} goTab={setTab} storageOk={storageOk} />
