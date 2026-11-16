@@ -10,6 +10,11 @@ class DeparturePolicyTest {
         val stream = requireNotNull(javaClass.classLoader?.getResourceAsStream(name)) { "missing $name" }
         return stream.bufferedReader(Charsets.UTF_8).use { Json.parse(it.readText()).obj() }
     }
+    @Test fun deviceStatusShowsNotificationsAndExactAlarm() {
+        assertEquals(mapOf("notifications" to true, "exactAlarm" to true), DeparturePolicy.deviceStatus(true, 30, false))
+        assertEquals(mapOf("notifications" to false, "exactAlarm" to false), DeparturePolicy.deviceStatus(false, 31, false))
+        assertEquals(true, DeparturePolicy.deviceStatus(true, 34, true)["exactAlarm"])
+    }
     private val hand = load("departure-hand.json")
     private val tz = "Asia/Seoul"
     private fun item(plan: Obj, ref: Any?): Obj = if (ref is Number) plan.list("items")[ref.toInt()].obj() else ref.obj()

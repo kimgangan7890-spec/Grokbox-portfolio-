@@ -12,7 +12,9 @@ import EventSheet from "./components/EventSheet.jsx";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
-const persistence = createAppPersistence({ store });
+// 출발 알림 예약 결과를 화면 상태로 전달한다. 실패는 다음 성공 작성 때 사라진다(DEP-2).
+let onDepartureResult = () => {};
+const persistence = createAppPersistence({ store, onResult: (r) => onDepartureResult(r) });
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -43,7 +45,15 @@ export default function App() {
 
   useEffect(() => connectVisibleMinuteClock(document, window, setNow), []);
 
+  const [departureFailed, setDepartureFailed] = useState(false);
+  const [deviceStatus, setDeviceStatus] = useState(null); // Android: {notifications, exactAlarm}
+  useEffect(() => {
+    onDepartureResult = (r) => { if (r?.departure === "failed") setDepartureFailed(true); else if (r?.departure === "scheduled") setDepartureFailed(false); };
+    return () => { onDepartureResult = () => {}; };
+  }, []);
+
   useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window, () => {
+    void departureBridge.status().then(setDeviceStatus).catch(() => {});
     void departureBridge.records().then((records) => {
       if (records) { setPrefs((p) => p ? { ...p, departureRecords: records } : p); store.savePref("departureRecords", records); }
     }).catch(() => {});
@@ -81,8 +91,11 @@ export default function App() {
   if (!data || !prefs) return null;
 
   // 권한은 읽기만 한다. 요청 창/알림 발송 및 네이티브 권한 연결은 이번 범위 밖이다.
-  const notificationPermission = globalThis.Notification?.permission ?? "unavailable";
-  const ctx = { events: data.events, settings: data.settings, buffer: bufferOf(data.settings), now, notificationPermission };
+  // Android WebView는 브라우저 Notification이 없어 네이티브 상태를 우선한다.
+  const notificationPermission = deviceStatus ? (deviceStatus.notifications ? "granted" : "denied")
+    : (globalThis.Notification?.permission ?? "unavailable");
+  const ctx = { events: data.events, settings: data.settings, buffer: bufferOf(data.settings), now, notificationPermission,
+    exactAlarm: deviceStatus ? deviceStatus.exactAlarm : true, departureFailed };
   const todayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DOW[now.getDay()]}요일`;
   const sheetEv = sheet?.id ? data.events.find((e) => e.id === sheet.id) : null;
   const pend = data.pending.length;
@@ -100,7 +113,7 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} />}
       </div>
 
       <nav className="tabs" role="tablist">

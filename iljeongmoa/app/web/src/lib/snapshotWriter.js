@@ -14,7 +14,8 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
  * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
-  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, departurePublisher = null }) {
+  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, departurePublisher = null, onResult = null }) {
+  const notify = (result) => { try { onResult?.(result); } catch { /* UI listener must not break writing */ } return result; };
   let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
     if (!SNAPSHOT_TRIGGERS.includes(reason)) return Promise.resolve({ status: "skipped", reason: "unknown-trigger" });
@@ -45,8 +46,8 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
           catch { departure = "failed"; }
         }
         // 스냅샷은 써졌다. 예약 실패는 따로 알려 배너가 "출발 알림을 걸지 못했어요"를 보일 수 있게 한다(DEP-2).
-        if (departure === "failed") return { status: "written", generatedAt: snapshot.generatedAt, departure, message: "출발 알림을 걸지 못했어요" };
-        return { status: "written", generatedAt: snapshot.generatedAt, ...(departure ? { departure } : {}) };
+        if (departure === "failed") return notify({ status: "written", generatedAt: snapshot.generatedAt, departure, message: "출발 알림을 걸지 못했어요" });
+        return notify({ status: "written", generatedAt: snapshot.generatedAt, ...(departure ? { departure } : {}) });
       } catch (error) {
         if (error?.message === "FILE_WRITE_TIMEOUT")
           return { status: "failed", reason: "snapshot-write-timeout", message: "배경화면에 아직 반영되지 않았어요" };

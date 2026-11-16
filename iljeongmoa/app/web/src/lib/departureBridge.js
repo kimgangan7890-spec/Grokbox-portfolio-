@@ -42,6 +42,14 @@ export function createDepartureBridge(plugin = native, android = isAndroid) {
   return {
     async records() { return android() ? (await plugin.records()).records ?? [] : null; },
     async record(records) { if (android()) await plugin.record({ records }); },
+    /** Display-only device state. Android: {notifications, exactAlarm}; web/failure: null (callers fall back to the Notification API). */
+    async status() {
+      if (!android()) return null;
+      try {
+        const s = await plugin.status();
+        return { notifications: s?.notifications !== false, exactAlarm: s?.exactAlarm !== false };
+      } catch { return null; }
+    },
     async openDate() { return android() ? (await plugin.openDate()).date ?? null : null; },
   };
 }

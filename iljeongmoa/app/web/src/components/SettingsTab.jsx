@@ -3,7 +3,7 @@ import { useState } from "react";
 import DesignPreview from "./DesignPreview.jsx";
 import DesignLibrary from "./DesignLibrary.jsx";
 
-export default function SettingsTab({ data, commit, getState, notificationPermission }) {
+export default function SettingsTab({ data, commit, getState, notificationPermission, android = false, exactAlarm = true }) {
   const [preview, setPreview] = useState(false);
   const [library, setLibrary] = useState(false);
   const st = data.settings;
@@ -32,7 +32,10 @@ export default function SettingsTab({ data, commit, getState, notificationPermis
           <option value="">미설정</option>
           {TRAVEL_MODES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select></label>
-        {notificationPermission === "denied" && <p className="note">알림이 꺼져 있어요. 브라우저의 사이트 설정에서 알림 권한을 바꿀 수 있어요.</p>}
+        {notificationPermission === "denied" && <p className="note">{android
+          ? "알림이 꺼져 있어요. 폰 설정에서 일정모아 알림을 켤 수 있어요."
+          : "알림이 꺼져 있어요. 브라우저의 사이트 설정에서 알림 권한을 바꿀 수 있어요."}</p>}
+        {android && exactAlarm === false && <p className="note">알림이 몇 분 늦을 수 있어요. 폰 설정의 알람 및 리마인더에서 정확한 알람을 허용할 수 있어요.</p>}
         {/* TODO: 기기 알림 권한 조회·폰 설정 열기는 네이티브 연결 단계에서 구현한다. */}
         <p className="note">출발 시각 = 약속 시각 − 이동 시간 − 여유 시간. 에타 이동 시간은 시간표 수업에 붙일 이동 시간이에요(에타 가져오기는 다음 단계에서 연결).</p>
         <p className="note">설정은 바꾸는 즉시 이 기기에 저장돼요. 집 주소는 이 기기 밖으로 보내지 않아요.</p>

@@ -8,6 +8,9 @@ import java.util.TimeZone
 
 /** Platform-free preflight. The same JSON fixtures exercise JS and this implementation. */
 internal object DeparturePolicy {
+    /** Display-only device state. Exact alarms need no grant below API 31. */
+    fun deviceStatus(notificationsEnabled: Boolean, sdk: Int, canExact: Boolean): Map<String, Boolean> =
+        mapOf("notifications" to notificationsEnabled, "exactAlarm" to (sdk < 31 || canExact))
     fun iso(now: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(now))
     fun sound(item: Obj) = item.s("kind") in listOf("go", "over")
     fun stopped(records: List<Obj>, id: String) = records.any { it.s("occurrenceId") == id && listOf("departedAt", "arrivedAt", "cancelledAt").any { key -> it.s(key).isNotEmpty() } }

@@ -8,7 +8,9 @@ export default function DepartureBanner({ ctx, prefs, setPref, goTab }) {
   const tz = ctx.tz ?? deviceTimeZone();
   const today = zonedParts(ctx.now, tz).date;
   const deps = calendarDepartures(ctx), dep = deps[0];
-  if (!dep) return null;
+  // 예약 실패는 다음 성공 작성 때 사라진다(DEP-2). 출발할 일정이 없어도 보인다.
+  const failed = ctx.departureFailed && <div className="note" role="alert" data-testid="departure-failed">출발 알림을 걸지 못했어요</div>;
+  if (!dep) return failed ? <div className="banner depart warn" data-stage="idle">{failed}</div> : null;
   const { stage, message } = departureStage({ ...dep, title: dep.ev.title }, { now: ctx.now, tz, records: prefs.departureRecords });
   const day = calendarDay(today, ctx);
   const quality = travelQualityLabel(dep.ev, ctx.now);
@@ -29,6 +31,8 @@ export default function DepartureBanner({ ctx, prefs, setPref, goTab }) {
         {stage !== "moving" && <button className="small" onClick={() => setPref("departureRecords",
           recordDeparture(prefs.departureRecords || [], dep, ctx.now))}>출발했어요</button>}
       </>}
+      {failed}
+      {ctx.exactAlarm === false && <div className="note">알림이 몇 분 늦을 수 있어요</div>}
       {ctx.notificationPermission === "denied" && !prefs.departureNoticeDismissed && (
         <div className="note">알림이 꺼져 있어 앱을 열어야 볼 수 있어요{" "}
           <button className="link" onClick={() => goTab("settings")}>설정</button>{" "}

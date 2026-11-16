@@ -35,6 +35,13 @@ class DeparturePlugin : Plugin() {
         DepartureRuntime.refresh(context)
         JSObject()
     }
+    /** Display only: no permission request and no settings navigation (TODO(DQ-49)). */
+    @PluginMethod fun status(call: PluginCall) = run(call) {
+        val manager = context.getSystemService(android.app.AlarmManager::class.java)
+        val s = DeparturePolicy.deviceStatus(NotificationManagerCompat.from(context).areNotificationsEnabled(), android.os.Build.VERSION.SDK_INT,
+            android.os.Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms())
+        JSObject().put("notifications", s["notifications"]).put("exactAlarm", s["exactAlarm"])
+    }
     @PluginMethod fun openDate(call: PluginCall) = run(call) {
         val uri = activity.intent?.data
         val date = if (uri?.scheme == "ilmoa" && uri.host == "day") uri.lastPathSegment else null
