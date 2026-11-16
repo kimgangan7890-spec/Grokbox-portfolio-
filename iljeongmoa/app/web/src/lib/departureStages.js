@@ -2,7 +2,7 @@ import { deviceTimeZone, minuteTimestamp, readyTimestamp, zonedParts } from "./d
 import { hhmm } from "./time.js";
 
 const MINUTE = 60000;
-export const occurrenceId = (row) => `${row.eventId}@${row.date}`;
+export const occurrenceId = (row) => row.occurrenceId ?? `${row.eventId}@${row.date}`;
 export function recordDeparture(records, row, now) {
   const id = occurrenceId(row);
   if (records.some((r) => r.occurrenceId === id)) return records;
@@ -40,7 +40,7 @@ export function departureStage(row, { now, tz = deviceTimeZone(), records = [] }
   const context = { now: +now, startAt, leaveAt, readyAt, title: row.title,
     startLabel: hhmm(row.start), leaveLabel: hhmm(row.leaveAt),
     arrivalLabel: arrival ? `${arrival.date === currentDate ? "" : `${arrival.date} `}${hhmm(arrival.minute)}` : null,
-    moving: records.some((r) => r.occurrenceId === occurrenceId(row) && Date.parse(r.departedAt) <= +now) };
+    moving: records.some((r) => (r.occurrenceId === occurrenceId(row) || (r.eventId === row.eventId && r.date === row.date)) && Date.parse(r.departedAt) <= +now) };
   const rule = DEPARTURE_STAGES.find((candidate) => candidate.when(context));
   return { stage: rule.stage, message: rule.text(context), startAt, leaveAt, readyAt,
     remainingMin: Math.ceil((leaveAt - +now) / MINUTE) };

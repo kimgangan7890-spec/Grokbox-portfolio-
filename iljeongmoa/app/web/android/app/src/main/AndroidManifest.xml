@@ -2,6 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- TODO(DQ-49): exact-alarm policy/permission UI requires user review. No request is launched. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -35,6 +40,22 @@
             </intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/ilmoa_wallpaper" />
         </service>
+
+        <receiver android:name=".departure.DepartureAlarmReceiver" android:exported="false" />
+        <receiver android:name=".departure.DepartureActionReceiver" android:exported="false" />
+        <receiver android:name=".departure.DepartureRescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".departure.DepartureWidget" android:exported="false" android:label="일정모아 출발">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/departure_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

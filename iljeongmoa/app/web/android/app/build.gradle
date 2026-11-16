@@ -32,6 +32,7 @@ android {
     sourceSets {
         // Both Vitest and JVM tests read the exact same checked-in input/plan JSON.
         test.resources.srcDir '../../src/lib/design/fixtures'
+        test.resources.srcDir '../../src/lib/departureFixtures'
     }
 }
 

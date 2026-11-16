@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { departureBridge } from "./lib/departureBridge.js";
 import { store } from "./lib/store.js";
 import { createAppPersistence, connectSnapshotLifecycle } from "./lib/appPersistence.js";
 import { connectVisibleMinuteClock } from "./lib/visibleMinuteClock.js";
@@ -42,7 +43,15 @@ export default function App() {
 
   useEffect(() => connectVisibleMinuteClock(document, window, setNow), []);
 
-  useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window), []);
+  useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window, () => {
+    void departureBridge.records().then((records) => {
+      if (records) { setPrefs((p) => p ? { ...p, departureRecords: records } : p); store.savePref("departureRecords", records); }
+    }).catch(() => {});
+    void departureBridge.openDate().then((date) => {
+      if (date) { setSelKey(date); const d = parseYmd(date); setViewMonth(new Date(d.getFullYear(), d.getMonth(), 1)); setTab("cal");
+        setPrefs((p) => p ? { ...p, view: "day" } : p); store.savePref("view", "day"); }
+    }).catch(() => {});
+  }), []);
 
   const commit = useCallback((fn) => {
     const previous = dataRef.current;
@@ -55,6 +64,7 @@ export default function App() {
   const setPref = useCallback((name, value) => {
     setPrefs((p) => ({ ...p, [name]: value }));
     store.savePref(name, value);
+    if (name === "departureRecords") void departureBridge.record(value).catch(() => setStorageOk(false));
   }, []);
 
   const goKey = useCallback((key) => {

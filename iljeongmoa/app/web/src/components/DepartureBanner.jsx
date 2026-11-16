@@ -25,7 +25,7 @@ export default function DepartureBanner({ ctx, prefs, setPref, goTab }) {
         {/* TODO(DQ-76): calculateDay의 짧은 빈 시간 표시 축소 후보를 그대로 따른다. */}
         <div className="note">{day.compactLabel || `지금 쓸 수 있는 시간 ${day.usableNow}분`}</div>
         {dep.tight && <div className="note">시간이 빠듯해요</div>}
-        {/* TODO(DQ-56): PRD 제안대로 버튼을 둔다. 위치 공유/알림 취소는 연결하지 않는다. */}
+        {/* TODO(DQ-56): PRD 제안대로 버튼을 둔다. 출발 기록으로 네이티브 후속 알림을 중지한다. TODO(DQ-54): 위치 공유는 시작하지 않는다. */}
         {stage !== "moving" && <button className="small" onClick={() => setPref("departureRecords",
           recordDeparture(prefs.departureRecords || [], dep, ctx.now))}>출발했어요</button>}
       </>}

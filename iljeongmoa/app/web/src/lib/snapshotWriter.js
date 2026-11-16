@@ -14,7 +14,7 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
  * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
-  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS }) {
+  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, departurePublisher = null }) {
   let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
     if (!SNAPSHOT_TRIGGERS.includes(reason)) return Promise.resolve({ status: "skipped", reason: "unknown-trigger" });
@@ -30,11 +30,23 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
         const state = await store.get();
         // 원본을 읽는 사이 숨김으로 바뀌었으면 쓰지 않는다. 복귀 시 최신 상태로 다시 쓴다.
         if (!active) return { status: "skipped", reason: "app-inactive" };
-        const snapshot = createSnapshot(state, { now: now(), tz: tz() });
+        let snapshot = createSnapshot(state, { now: now(), tz: tz() });
         // TODO(결정필요: 전체 실패 vs 해당 일정만 제외) PRD에 누락 ID 등의 처리 규칙이 없어 전체 갱신 실패를 유지한다.
         if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
+        // DEP-2/3: alarm plan + widget frames are recalculated at every snapshot write (Android only).
+        let prepared = null, departure = null;
+        if (departurePublisher) {
+          try { prepared = await withTimeout(departurePublisher.prepare({ state, snapshot }), writeTimeoutMs); snapshot = prepared.snapshot; }
+          catch { departure = "failed"; }
+        }
         await withTimeout(files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot)), writeTimeoutMs);
-        return { status: "written", generatedAt: snapshot.generatedAt };
+        if (prepared) {
+          try { await withTimeout(departurePublisher.publish({ snapshot, prepared }), writeTimeoutMs); departure = "scheduled"; }
+          catch { departure = "failed"; }
+        }
+        // 스냅샷은 써졌다. 예약 실패는 따로 알려 배너가 "출발 알림을 걸지 못했어요"를 보일 수 있게 한다(DEP-2).
+        if (departure === "failed") return { status: "written", generatedAt: snapshot.generatedAt, departure, message: "출발 알림을 걸지 못했어요" };
+        return { status: "written", generatedAt: snapshot.generatedAt, ...(departure ? { departure } : {}) };
       } catch (error) {
         if (error?.message === "FILE_WRITE_TIMEOUT")
           return { status: "failed", reason: "snapshot-write-timeout", message: "배경화면에 아직 반영되지 않았어요" };

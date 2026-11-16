@@ -1,4 +1,5 @@
 import { createSnapshotWriter } from "./snapshotWriter.js";
+import { createDeparturePublisher } from "./departureBridge.js";
 import { Capacitor } from "@capacitor/core";
 import { largeDataFiles } from "./largeDataStore.js";
 
@@ -22,6 +23,7 @@ export function snapshotReason(previous, next) {
 
 export function createAppPersistence(options) {
   const writer = createSnapshotWriter({ files: largeDataFiles,
+    departurePublisher: Capacitor.getPlatform() === "android" ? createDeparturePublisher(largeDataFiles) : null,
     platform: Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web", ...options });
   let saves = Promise.resolve();
   return {
