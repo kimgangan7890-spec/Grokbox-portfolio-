@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DOW, SRC, fmtDay, hhmm, normDate, uid } from "../lib/time.js";
 import { calendarDay } from "../lib/calendarDay.js";
 import { eventDraft, eventEditFields } from "../lib/eventEdit.js";
+import { isEventHidden, setEventHidden, pruneHiddenIds } from "../lib/wallpaperPrivacy.js";
 import { MISSING_TRAVEL, TRAVEL_MODES, travelQuality, travelQualityLabel } from "../lib/travel.js";
 
 /**
@@ -58,7 +59,8 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
   };
   const del = () => {
     if (!armed) return setArmed(true);
-    commit((s) => ({ ...s, events: s.events.filter((x) => x.id !== ev.id) }));
+    // WP-10: 지워진 일정의 id는 가리기 목록에서도 뺀다.
+    commit((s) => pruneHiddenIds({ ...s, events: s.events.filter((x) => x.id !== ev.id) }));
     onClose();
   };
 
@@ -88,6 +90,9 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
         <label>무슨 일정인지<textarea value={f.detail} onChange={set("detail")} placeholder="누구와, 무엇을, 왜 하는지" /></label>
         <label>메모<input value={f.note} onChange={set("note")} /></label>
         {!isNew && <p className="note">출처: {SRC[ev.source] || "기타"}</p>}
+        {/* WP-10: 일정 단위(반복 전체)로 배경화면에서 가린다. 바꾸는 즉시 스냅샷을 다시 쓴다. 새 일정은 등록 후 설정. */}
+        {!isNew && <label><input type="checkbox" checked={isEventHidden(data, ev.id)}
+          onChange={(e) => commit((s) => setEventHidden(s, ev.id, e.target.checked))} /> 배경화면에서 가리기</label>}
         <p className="note err">{err}</p>
         <div className="actions">
           <button className="primary" onClick={save}>{isNew ? "등록" : "저장"}</button>

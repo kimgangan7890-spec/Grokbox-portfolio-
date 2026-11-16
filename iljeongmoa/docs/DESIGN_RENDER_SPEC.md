@@ -67,4 +67,14 @@ R1/R2/R3: visible && screenOn && surfaceReady일 때만 그리기. 숨김/화면
 
 `fixtures/parity.json`은 입력 디자인·가짜 SNAP·시각·화면과 기대 계획을 함께 담는다. 웹 Vitest와 Android JVM 테스트가 같은 파일을 읽어 모든 명령을 비교한다. 테스트 fixture는 스타터 디자인이 아니다. fixture 생성 스크립트는 기대값 변경을 명시적으로 검토할 때만 실행한다.
 
+## 축1 P0-B 추가 규칙 (편집·저장·파일 공유)
+
+- 편집기 상태(`editor.js`)는 순수 reducer. 편집 전용 상태(선택·기록·끌기 중 값)는 문서 밖에 둔다. 기록 50단계, 끌기·슬라이더는 손을 뗄 때 1단계. 시계·손그림의 크기 조절은 비율 유지(C8). 잠김/숨김 요소는 탭 선택 불가. 자석 거리 12, 회전 15도(±4도 안에서만), 안전선 40은 TODO(결정필요) 임시값.
+- 손그림(`path`)은 회전 0일 때 레이어 상자를 실제 선 범위(+굵기/2)로 다시 맞춘다. 화면 전체 손그림이 C6를 늘 깨던 문제(교차확인 권장 7)를 이렇게 줄인다. 지우개는 닿은 선을 통째로 지운다. 형광펜은 불투명도 0.4 별도 레이어.
+- 미래 버전(`UPDATE_RENDERER`) 디자인은 편집·저장·공유를 막는다(낮은 버전으로 덮어쓰지 않음, 교차확인 권장 3).
+- `readDesign` 실패에 `reason`(NOT_DESIGN / TOO_LARGE / BROKEN)을 더해 WP-5 실패 문구와 연결한다(교차확인 권장 2). 기존 `error`는 유지.
+- 저장(`library.js`): 정식 저장·적용·공유는 자산 실제 확인(해시·디코드) 뒤 `checkClock`이 `pass`일 때만. 저장은 기준 틀(1000×2000), 적용은 이 기기 화면 픽셀 크기로 다시 검사한다. 초안은 `designs/<id>/draft.json`이며 `design.json`을 덮지 않는다. 정식 저장 뒤 초안 파일은 지우지 않고 색인 `draft:false`로 무효화한다. 적용은 `wallpaper/active.json` = `{schema:"ilmoa.wallpaper.active",version:1,designId}`을 원자 쓰기하고 `activeDesignId/prevDesignId`를 바꾼다(스냅샷 재기록 트리거 `design-applied`). 삭제는 색인에서만 뺀다(폴더 정리 TODO(결정필요)).
+- 꾸러미(`zip.js`/`bundle.js`): 쓰기는 무압축 zip, 항목 시각 1980-01-01 고정. 읽기는 stored/deflate, 중앙 목록으로 경로·중복·링크·디렉터리·선언 크기를 먼저 검사하고, 로컬 머리 이름 일치·겹침·CRC·실제 해제 크기를 확인한다. 디스크에 풀지 않는다. 공유 꾸러미는 새 내보내기 id, `rights.note` 비움, `author.nick`만. 자산 파일은 `assets/<자산 id>.webp`여야 한다. 손상 자산은 그 이미지 레이어만 빼고(배경 이미지는 bleed 단색) 연다.
+- Android `DesignPackageRules.kt`는 같은 사전 검사를 하고 `fixtures/bundles.json`(웹이 만든 바이트)으로 웹과 같은 판정을 시험한다. 공유는 캐시 `share/`에 쓴 뒤 FileProvider + ACTION_SEND, 가져오기는 ACTION_OPEN_DOCUMENT 또는 VIEW/SEND 의도. 저장소 권한을 요청하지 않는다.
+
 위치/크기 자동 비교 허용 오차 0.000001, PRD의 실기기 위치 기준 ±2 기준 좌표. 글리프 가장자리를 제외한 픽셀 허용 범위는 TODO(결정필요)이며 명령 동일성만으로 두 기기 픽셀 검수 통과를 선언하지 않는다. TODO(DQ-77): 지원 OS/런처/기기, 분 갱신 지연, 메모리/16ms/배터리 수치 승인 및 실제 꺼짐 그리기 0회 측정은 미검수. TODO(DQ-15): 읽기 전용 샘플 미리보기만 연결하며 브라우저 편집 제공을 결정하지 않는다. TODO(DQ-79): 기본값/문구 위치는 fixture 후보이고 설정 정책 확정이 아니다.

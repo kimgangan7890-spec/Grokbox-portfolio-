@@ -2,6 +2,7 @@ import { createSnapshotWriter } from "./snapshotWriter.js";
 import { createDeparturePublisher } from "./departureBridge.js";
 import { Capacitor } from "@capacitor/core";
 import { largeDataFiles } from "./largeDataStore.js";
+import { writeWithPrivacyRetry } from "./wallpaperPrivacy.js";
 
 // 모든 화면의 commit이 이 경계를 지난다. 확인함 초안만 바뀐 경우에는 쓰지 않는다.
 export function snapshotReason(previous, next) {
@@ -40,8 +41,11 @@ export function createAppPersistence(options) {
       return saved.then(async (ok) => {
         if (!ok) return { status: "failed", reason: "state-save-failed" };
         const reason = snapshotReason(previous, next);
-        // TODO: WP-10 가리기 강화 실패의 안내·재시도·재실패 시 삭제 연결. 이번 파일 삭제 금지·화면 유지 범위에서는 기존 실패 결과를 반환한다.
-        return reason ? writer.trigger(reason) : { status: "skipped", reason: "no-snapshot-change" };
+        if (!reason) return { status: "skipped", reason: "no-snapshot-change" };
+        // WP-10: 더 가리는 쪽 변경이 실패하면 한 번 재시도. 재실패 시 삭제는 TODO(결정필요, wallpaperPrivacy.js).
+        if (reason === "settings-changed")
+          return writeWithPrivacyRetry(() => writer.trigger(reason), previous.settings?.wallpaper, next.settings?.wallpaper);
+        return writer.trigger(reason);
       });
     },
   };

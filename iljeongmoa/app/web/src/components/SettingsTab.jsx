@@ -1,15 +1,19 @@
 import { TRAVEL_MODES } from "../lib/travel.js";
 import { useState } from "react";
 import DesignPreview from "./DesignPreview.jsx";
+import DesignLibrary from "./DesignLibrary.jsx";
 
-export default function SettingsTab({ data, commit, notificationPermission }) {
+export default function SettingsTab({ data, commit, getState, notificationPermission }) {
   const [preview, setPreview] = useState(false);
+  const [library, setLibrary] = useState(false);
   const st = data.settings;
   const set = (k, v) => commit((s) => ({ ...s, settings: { ...s.settings, [k]: v } }));
   const num = (v) => (v === "" ? "" : Number(v));
   if (preview) return <DesignPreview onClose={() => setPreview(false)} />;
+  if (library) return <DesignLibrary data={data} commit={commit} getState={getState} onClose={() => setLibrary(false)} />;
   return (
     <section>
+      <button onClick={() => setLibrary(true)}>배경화면 디자인</button>
       <button onClick={() => setPreview(true)}>배경화면 미리보기</button>
       <h2>출발 시각 계산</h2>
       <div className="panel">

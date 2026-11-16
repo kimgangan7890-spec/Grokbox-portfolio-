@@ -61,6 +61,8 @@ export default function App() {
     void persistence.save(previous, next, setStorageOk);
   }, []);
 
+  const getState = useCallback(() => dataRef.current, []);
+
   const setPref = useCallback((name, value) => {
     setPrefs((p) => ({ ...p, [name]: value }));
     store.savePref(name, value);
@@ -98,7 +100,7 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "settings" && <SettingsTab data={data} commit={commit} notificationPermission={notificationPermission} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} />}
       </div>
 
       <nav className="tabs" role="tablist">

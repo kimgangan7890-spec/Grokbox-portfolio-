@@ -104,8 +104,10 @@ function layer(l) {
 export function readDesign(input) {
   try {
     if (typeof input === 'string' && new TextEncoder().encode(input).length > LIMITS.packed) fail('DESIGN_SIZE');
-    const d = typeof input === 'string' ? JSON.parse(input) : input;
-    if (!obj(d) || d.schema !== 'ilmoa.design' || !Number.isInteger(d.version) || d.version < 1
+    let d;
+    try { d = typeof input === 'string' ? JSON.parse(input) : input; } catch { fail('INVALID_JSON'); }
+    if (!obj(d) || d.schema !== 'ilmoa.design') fail('NOT_DESIGN');
+    if (!Number.isInteger(d.version) || d.version < 1
       || !obj(d.canvas) || d.canvas.frameW !== 1000 || d.canvas.frameH !== 2000 || d.canvas.fit !== 'contain'
       || !Array.isArray(d.layers)) fail('INVALID_DESIGN');
     if (d.layers.length > LIMITS.layers || (d.assets !== undefined && !Array.isArray(d.assets)) || (d.assets?.length ?? 0) > LIMITS.images) fail('DESIGN_SIZE');
@@ -133,8 +135,23 @@ export function readDesign(input) {
     if (d.version > DESIGN_VERSION || minRenderer > DESIGN_VERSION) warnings.push('UPDATE_RENDERER');
     if (layers.length !== d.layers.length) warnings.push('SKIPPED_LAYERS');
     return { status: 'ok', design, warnings };
-  } catch { return { status: 'broken', design: null, warnings: [], error: 'INVALID_DESIGN' }; }
+  } catch (e) {
+    // error 'INVALID_DESIGN' is kept for older callers; reason lets the UI pick the WP-5 failure text.
+    return { status: 'broken', design: null, warnings: [], error: 'INVALID_DESIGN', reason: readFailure(e?.message) };
+  }
 }
+/** WP-5 failure screens: NOT_DESIGN "일정모아 디자인 파일이 아니에요", TOO_LARGE "너무 커서…", BROKEN "열 수 없는 디자인". */
+export function readFailure(code) {
+  if (code === 'NOT_DESIGN') return 'NOT_DESIGN';
+  if (['DESIGN_SIZE', 'TOO_MANY_POINTS', 'BUNDLE_SIZE', 'BUNDLE_CONTENTS'].includes(code)) return 'TOO_LARGE';
+  return 'BROKEN';
+}
+export const FAILURE_TEXT = Object.freeze({
+  NOT_DESIGN: '일정모아 디자인 파일이 아니에요',
+  TOO_LARGE: '이 디자인은 너무 커서 가져올 수 없어요',
+  BROKEN: '열 수 없는 디자인이에요',
+  UPDATE_RENDERER: '일부 요소가 안 보일 수 있어요. 앱을 업데이트해 주세요',
+});
 export function serializeDesign(value) {
   const result = readDesign(value);
   if (!result.design) fail('INVALID_DESIGN');
