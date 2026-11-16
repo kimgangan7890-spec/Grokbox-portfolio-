@@ -1,12 +1,13 @@
-import { ymd, day0, minutesOf, span, departMin, freeTime, fmtDay, fmtDur } from "../lib/time.js";
+import { ymd, day0, minutesOf, span, fmtDay, fmtDur } from "../lib/time.js";
 import { arc, polar } from "../lib/ring.js";
+import { calendarDay } from "../lib/calendarDay.js";
 
 /**
  * 시계 하나. [r0, r1) 분 구간을 한 바퀴로 본다: 24시간이면 0–1440, 오전 0–720, 오후 720–1440.
- * ctx = {events, buffer, now}
+ * ctx = {events, settings, now}
  */
 export function Dial({ dateKey, list, r0, r1, name, ctx }) {
-  const { events, buffer, now } = ctx;
+  const { now } = ctx;
   const SPAN = r1 - r0, twelve = SPAN === 720;
   const C = 170, R = 158, RA = twelve ? 108 : 112, W = twelve ? 40 : 34, RF = RA - W / 2 - 10;
   const fs = twelve ? 1.55 : 1;
@@ -15,13 +16,15 @@ export function Dial({ dateKey, list, r0, r1, name, ctx }) {
   const isToday = dateKey === ymd(day0(now)), nm = minutesOf(now);
   const past = isToday && nm >= r1;
   const live = isToday && nm >= r0 && nm < r1;
-  const ft = freeTime(dateKey, list, ctx);
+  const ft = calendarDay(dateKey, ctx);
+  const rows = new Map(ft.occurrences.filter((r) => r.date === dateKey).map((r) => [r.eventId, r]));
   let free = 0;
   const freeArcs = [];
-  for (const [a0, b0] of ft.gaps) {
-    const a = Math.max(a0, r0), b = Math.min(b0, r1);
-    if (b - a < 5) continue;
+  for (const s of ft.segments.filter((s) => s.kind === "free")) {
+    const a = Math.max(s.from, ft.from, r0), b = Math.min(s.to, r1);
+    if (b <= a) continue;
     free += b - a;
+    if (b - a < 10) continue;
     freeArcs.push(A(RF, a, b));
   }
   const marks = [];
@@ -36,9 +39,10 @@ export function Dial({ dateKey, list, r0, r1, name, ctx }) {
       <circle cx={C} cy={C} r={R} fill="none" stroke={`var(--${live ? "accent" : "line"})`} strokeWidth={live ? 2 : 1} />
       <circle cx={C} cy={C} r={RA} fill="none" stroke="var(--track)" strokeWidth={W} />
       {list.map((ev) => {
-        const sp = span(ev);
-        if (!sp) return null;
-        const dm = departMin(ev, dateKey, events, buffer), src = `var(--src-${ev.source || "other"})`;
+        const row = rows.get(ev.id);
+        if (!row) return null;
+        const sp = [row.start, row.end];
+        const dm = row.leaveAt, src = `var(--src-${ev.source || "other"})`;
         const g = dm != null ? A(RA, Math.max(0, dm), sp[0]) : null;
         const a = A(RA, sp[0], sp[1]);
         return (

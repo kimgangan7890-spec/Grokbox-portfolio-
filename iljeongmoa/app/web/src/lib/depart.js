@@ -1,5 +1,5 @@
 /* DEP-1: 확인 일정만 입력받는 공통 순수 계산. 시각 단위는 날짜 자정 기준 분이다.
- * 출발은 기존 departMin을 재사용한다. 기존 Dial/freeTime의 표시 동작은 바꾸지 않는다.
+ * 출발은 기존 departMin을 재사용한다. 앱 화면과 스냅샷은 calculateDay 결과를 함께 쓴다.
  */
 import { dayList, departMin, span, normTime, normMin, bufferOf } from "./time.js";
 import { departureDefaults } from "./store.js";
@@ -38,8 +38,9 @@ export function minuteTimestamp(date, minute, tz) {
   return matches.length ? Math.min(...matches) : NaN;
 }
 
-const prepValue = (v) => v !== null && v !== "" && Number.isInteger(Number(v)) && +v >= 0 && +v <= 120 ? +v : null;
-const compareId = (a, b) => String(a.eventId) < String(b.eventId) ? -1 : String(a.eventId) > String(b.eventId) ? 1 : 0;
+const prepValue = (v) => (typeof v === "number" || typeof v === "string") && String(v).trim() !== ""
+  && Number.isInteger(Number(v)) && +v >= 0 && +v <= 120 ? +v : null;
+export const compareId = (a, b) => String(a.eventId) < String(b.eventId) ? -1 : String(a.eventId) > String(b.eventId) ? 1 : 0;
 
 export function calculateDepartures(events, date, settings = {}, tz = deviceTimeZone()) {
   const departure = { ...departureDefaults(), ...settings.departure };
@@ -119,7 +120,7 @@ export function calculateDay({ events, settings = {}, date, now, tz = deviceTime
   const segments = buildDaySegments(date, occurrences);
   const current = zonedParts(now, tz);
   const from = current.date === date ? current.minute : 480;
-  return { date, segments, occurrences, ...readFreeTime(segments, from) };
+  return { date, from, segments, occurrences, ...readFreeTime(segments, from) };
 }
 
 /** 다음 약속은 출발 순서와 별개. 스냅샷도 동일 함수를 사용한다. */

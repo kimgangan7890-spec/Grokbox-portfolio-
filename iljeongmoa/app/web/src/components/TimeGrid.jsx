@@ -1,22 +1,27 @@
 import {
-  dayList, span, departMin, clashSet, assignLanes, hourRange, hhmm, pad, ymd, day0, minutesOf, parseYmd, DOW,
+  dayList, clashSet, assignLanes, hhmm, pad, ymd, day0, minutesOf, parseYmd, DOW,
 } from "../lib/time.js";
+import { calendarDay } from "../lib/calendarDay.js";
 
 /**
  * 세로 시간표. 일 보기(keys 1개)와 주 보기(keys 7개)가 같이 쓴다.
  * 겹침 칸 분할 · 출발 구간 · 현재 시각선 · 종일은 호출한 쪽에서 위에 따로 그린다.
  */
 export default function TimeGrid({ keys, ctx, selKey, onOpen, onPickDay, compact = false }) {
-  const { events, buffer, now } = ctx;
+  const { events, now } = ctx;
   const PX = compact ? 40 : 46;
   const tKey = ymd(day0(now));
   const cols = keys.map((key) => {
     const list = dayList(events, key);
-    return { key, list, timed: list.filter((e) => e.start), clash: clashSet(list) };
+    const day = calendarDay(key, ctx);
+    const rows = new Map(day.occurrences.filter((r) => r.date === key).map((r) => [r.eventId, r]));
+    return { key, list, rows, timed: list.filter((e) => rows.has(e.id)), clash: clashSet(list) };
   });
   let h0 = 24, h1 = 0;
   for (const c of cols) {
-    const [a, b] = hourRange(c.timed, c.key, events, buffer);
+    const rows = [...c.rows.values()];
+    const a = Math.floor(Math.min(480, ...rows.map((r) => Math.max(0, r.leaveAt ?? r.start))) / 60);
+    const b = Math.min(24, Math.ceil(Math.max(1320, ...rows.map((r) => r.end)) / 60));
     h0 = Math.min(h0, a);
     h1 = Math.max(h1, b);
   }
@@ -56,7 +61,7 @@ export default function TimeGrid({ keys, ctx, selKey, onOpen, onPickDay, compact
               <div key={hr} className="tg-line" style={{ top: (hr - h0) * PX }} />
             ))}
             {c.timed.map((ev) => {
-              const [s, e] = span(ev), dm = departMin(ev, c.key, events, buffer), L = laneOf.get(ev);
+              const { start: s, end: e, leaveAt: dm } = c.rows.get(ev.id), L = laneOf.get(ev);
               const left = `calc(${L * w}% + ${compact ? 1 : 4}px)`, width = `calc(${w}% - ${compact ? 2 : 8}px)`;
               const goTop = dm != null ? y(Math.max(dm, h0 * 60)) : 0;
               return (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { DOW, SRC, fmtDay, hhmm, departMin, normDate, normTime, normMin, uid } from "../lib/time.js";
+import { DOW, SRC, fmtDay, hhmm, normDate, normTime, normMin, uid } from "../lib/time.js";
+import { calendarDay } from "../lib/calendarDay.js";
 
 /**
  * 일정 시트. ev 가 있으면 수정, 없으면 직접 입력(새 일정).
@@ -29,7 +30,11 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
 
-  const dm = ev ? departMin({ ...ev, travelMin: normMin(f.travel), start: normTime(f.start) }, dateKey, data.events, ctx.buffer) : null;
+  const previewKey = ev?.recur ? dateKey : normDate(f.date) || dateKey;
+  const preview = ev && { ...ev, date: previewKey, travelMin: normMin(f.travel), start: normTime(f.start), end: normTime(f.end) };
+  const dm = ev ? calendarDay(previewKey, { ...ctx, settings: data.settings,
+    events: data.events.map((e) => e.id === ev.id ? preview : e) }).occurrences
+    .find((r) => r.date === previewKey && r.eventId === ev.id)?.leaveAt : null;
 
   const save = () => {
     const title = f.title.trim();

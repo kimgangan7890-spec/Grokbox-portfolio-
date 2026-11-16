@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { store } from "./lib/store.js";
-import { DOW, ymd, day0, bufferOf, addDays, parseYmd } from "./lib/time.js";
+import { Capacitor } from "@capacitor/core";
+import { largeDataFiles } from "./lib/largeDataStore.js";
+import { createAppPersistence, connectSnapshotLifecycle } from "./lib/appPersistence.js";
+import { DOW, ymd, day0, bufferOf, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
 import AddTab from "./components/AddTab.jsx";
 import SettingsTab from "./components/SettingsTab.jsx";
@@ -9,6 +12,7 @@ import EventSheet from "./components/EventSheet.jsx";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
+const persistence = createAppPersistence({ store, files: largeDataFiles, platform: Capacitor.getPlatform() });
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -42,11 +46,14 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
 
+  useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window, () => setNow(new Date())), []);
+
   const commit = useCallback((fn) => {
-    const next = fn(dataRef.current);
+    const previous = dataRef.current;
+    const next = fn(previous);
     dataRef.current = next;
     setData(next);
-    store.save(next).then(setStorageOk);
+    void persistence.save(previous, next, setStorageOk);
   }, []);
 
   const setPref = useCallback((name, value) => {
@@ -65,7 +72,7 @@ export default function App() {
 
   if (!data || !prefs) return null;
 
-  const ctx = { events: data.events, buffer: bufferOf(data.settings), now };
+  const ctx = { events: data.events, settings: data.settings, buffer: bufferOf(data.settings), now };
   const todayLabel = `${now.getMonth() + 1}월 ${now.getDate()}일 ${DOW[now.getDay()]}요일`;
   const sheetEv = sheet?.id ? data.events.find((e) => e.id === sheet.id) : null;
   const pend = data.pending.length;

@@ -67,3 +67,6 @@ export function createCapacitorFileAdapter() {
   const unavailable = async () => { throw new Error("CAPACITOR_FILES_NOT_CONNECTED"); };
   return { read: unavailable, write: unavailable, rename: unavailable };
 }
+
+// TODO: Capacitor 연결 전 앱의 파일 저장 대상은 휘발성 메모리. 웹 writer는 SNAP-2에 따라 쓰지 않는다.
+export const largeDataFiles = createAtomicFileStore(createMemoryFileAdapter());

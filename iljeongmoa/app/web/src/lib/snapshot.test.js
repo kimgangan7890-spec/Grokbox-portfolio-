@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { emptyState } from "./store.js";
 import { createSnapshot, isSnapshot, readSnapshot } from "./snapshot.js";
-import { calculateDay, calculateDepartures } from "./depart.js";
+import { calculateDay, calculateDepartures, selectNextAppointment } from "./depart.js";
 import { upcomingDepartures } from "./time.js";
 
 const now = new Date("2026-11-16T11:45:00+09:00"), tz = "Asia/Seoul", date = "2026-11-16";
@@ -11,6 +11,15 @@ const snapshot = (s = state()) => createSnapshot(s, { now, tz });
 const read = (s, time = now, zone = tz) => readSnapshot(s, { now: time, tz: zone });
 
 describe("SNAP-1 작성 계약", () => {
+  it("12개 이상 동시 시작의 대소문자 ID 정렬과 다음 약속 선정을 통일한다", () => {
+    const s = state();
+    s.events = ["z", "y", "x", "w", "v", "u", "t", "s", "r", "q", "p", "Z", "A"].map((id) => ev({ id }));
+    const result = snapshot(s);
+    expect(result.upcoming.map((r) => r.eventId)).toEqual(["A", "Z", "p", "q", "r", "s", "t", "u", "v", "w"]);
+    const next = selectNextAppointment(calculateDay({ ...s, date, now, tz }).occurrences, now, tz);
+    expect(read(result).next.nextEventId).toBe(next.nextEventId);
+    expect(result.upcoming.some((r) => r.eventId === next.nextEventId)).toBe(true);
+  });
   it("v2·생성 시각·24시간·오늘 내일·확인 일정만 담는다", () => {
     const s = state();
     s.pending = [ev({ id: "pending", title: "미확인" })];

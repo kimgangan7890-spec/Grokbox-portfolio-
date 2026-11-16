@@ -68,6 +68,18 @@ describe("SNAP-2 트리거", () => {
     expect(await writer.trigger("event-saved")).toMatchObject({ status: "failed", reason: "invalid-snapshot" });
     expect(await files.read(SNAPSHOT_PATH)).toBe(before);
   });
+  it("정상 일정 사이에 ID 없는 일정 하나가 있으면 전체 갱신 실패, 이전 파일은 24시간 뒤 만료", async () => {
+    const { writer, files, store } = setup();
+    const good = { ...emptyState(), events: [{ id: "good", title: "정상", date: "2026-11-16", start: "13:00", end: "14:00" }] };
+    await writer.save(good);
+    const before = await files.read(SNAPSHOT_PATH);
+    const mixed = { ...good, events: [...good.events, { date: "2026-11-16", start: "16:00", end: "17:00" }] };
+    expect(await writer.save(mixed)).toMatchObject({ status: "failed", reason: "invalid-snapshot" });
+    expect((await store.get()).events).toHaveLength(2);
+    expect(await files.read(SNAPSHOT_PATH)).toBe(before);
+    expect(readSnapshot(before, { now: new Date(JSON.parse(before).validUntil), tz: "Asia/Seoul" }).status).toBe("expired");
+    expect((await writer.save(good)).status).toBe("written");
+  });
   it("연속 저장 뒤 마지막 원본을 읽으며 마지막 갱신이 파일에 남는다", async () => {
     const { writer, files } = setup();
     const first = emptyState(), last = emptyState();

@@ -9,6 +9,18 @@ const now = new Date("2026-11-16T11:45:00+09:00");
 const day = (events, config = settings, time = now) => calculateDay({ events, settings: config, date, now: time, tz });
 
 describe("DEP-1 출발과 준비", () => {
+  it.each([true, false])("불리언 준비 시간 %s는 개별 값과 설정에서 모두 거른다", (prepMin) => {
+    expect(day([event({ prepMin })]).occurrences[0].prepMin).toBe(20);
+    expect(day([event({ prepMin })], { ...settings, departure: { prepFrom: "never" } }).occurrences[0].prepMin).toBe(0);
+    expect(day([event()], { ...settings, departure: { prepFrom: "always", prepMin } }).occurrences[0].prepMin).toBe(20);
+  });
+  it("준비 시간 숫자 문자열은 유지하고 잘못된 값은 기존 기본값으로 돌아간다", () => {
+    expect(day([event({ prepMin: "25" })]).occurrences[0].prepMin).toBe(25);
+    expect(day([event({ prepMin: "0" })]).occurrences[0].prepMin).toBe(0);
+    for (const prepMin of ["bad", " ", [], {}, -1, 121, 2.5])
+      expect(day([event({ prepMin })]).occurrences[0].prepMin).toBe(20);
+    expect(day([event()], { departure: { prepFrom: "bad" } }).occurrences[0].prepMin).toBe(0);
+  });
   it("수용 예제: 11:45~11:55 빈 시간, 11:55~12:15 준비, 12:15~13:00 이동", () => {
     const result = day([event()]);
     expect(result).toMatchObject({ usableNow: 10, showUsable: true, freeToday: 610 });

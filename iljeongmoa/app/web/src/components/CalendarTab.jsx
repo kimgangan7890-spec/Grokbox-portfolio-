@@ -1,6 +1,7 @@
 import {
-  DOW, ymd, parseYmd, addDays, day0, fmtDay, hhmm, dayList, clashSet, departMin, weekKeys, upcomingDepartures,
+  DOW, ymd, parseYmd, addDays, day0, fmtDay, hhmm, dayList, clashSet, weekKeys,
 } from "../lib/time.js";
+import { calendarDay, calendarDepartures } from "../lib/calendarDay.js";
 import TimeGrid from "./TimeGrid.jsx";
 import { Dial, MiniRing } from "./Dial.jsx";
 
@@ -11,7 +12,7 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
   const tKey = ymd(day0(now));
   const view = prefs.view;
 
-  const deps = upcomingDepartures(ctx);
+  const deps = calendarDepartures(ctx);
   const dep = deps[0];
 
   let label, onPrev, onNext;
@@ -42,7 +43,7 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
             {dep.late ? <b>지금 출발해야 해요</b> : "다음 출발"} · {dep.key === tKey ? "오늘" : "내일"} {dep.ev.start} {dep.ev.title}
           </div>
           <div className="big">{hhmm(dep.dm)} 출발</div>
-          <div className="note">이동 약 {dep.ev.travelMin}분 + 여유 {ctx.buffer}분{dep.ev.location ? ` · ${dep.ev.location}` : ""}</div>
+          <div className="note">이동 약 {dep.travelMin}분 + 여유 {dep.bufferMin}분{dep.ev.location ? ` · ${dep.ev.location}` : ""}</div>
         </div>
       )}
       {data.pending.length > 0 && (
@@ -122,10 +123,12 @@ function MonthView({ ctx, viewMonth, selKey, goKey, openSheet, setPref }) {
 }
 
 function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
-  const { events, buffer, now } = ctx;
+  const { events, now } = ctx;
   const d = parseYmd(selKey), tKey = ymd(day0(now));
   const rel = selKey === tKey ? " · 오늘" : selKey === ymd(addDays(day0(now), 1)) ? " · 내일" : "";
   const list = dayList(events, selKey);
+  const day = calendarDay(selKey, ctx);
+  const rows = new Map(day.occurrences.filter((r) => r.date === selKey).map((r) => [r.eventId, r]));
   const clash = clashSet(list);
   const allday = list.filter((e) => !e.start);
   const timed = list.filter((e) => e.start);
@@ -166,7 +169,7 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
             )}
             <ul className="legend">
               {timed.map((ev) => {
-                const dm = departMin(ev, selKey, events, buffer);
+                const dm = rows.get(ev.id)?.leaveAt;
                 return (
                   <li key={ev.id} className={`src-${ev.source || "other"}`} onClick={() => openSheet(ev.id, selKey)}>
                     <span className="dot" />

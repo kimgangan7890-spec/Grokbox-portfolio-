@@ -22,6 +22,7 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
       if (!active) return { status: "skipped", reason: "app-inactive" };
       try {
         const snapshot = createSnapshot(await store.get(), { now: now(), tz: tz() });
+        // TODO(결정필요: 전체 실패 vs 해당 일정만 제외) PRD에 누락 ID 등의 처리 규칙이 없어 전체 갱신 실패를 유지한다.
         if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
         await files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot));
         return { status: "written", generatedAt: snapshot.generatedAt };

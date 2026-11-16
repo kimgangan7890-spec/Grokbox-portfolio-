@@ -13,8 +13,8 @@ export const PREF_KEYS = { mode: "ilmoa.mode", ring: "ilmoa.ring", view: "ilmoa.
 export const departureDefaults = () => ({
   // TODO(DQ-48): 제안값 20분·home. 간격은 미정(null)이므로 첫 출발에만 적용한다.
   prepMin: 20, prepFrom: "home", prepGapMin: null,
-  // TODO(DQ-52): STO 예시 true 대신 DEP-4의 기본 끔 제안을 따른다.
-  persistent: false,
+  // TODO(DQ-52): 기본값 결정 전에는 PRD STO-1 예시 true를 사용한다.
+  persistent: true,
   // TODO(DQ-4): 기본 이동수단은 답이 없어 미설정으로 보존한다.
   mode: null,
 });

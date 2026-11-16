@@ -58,14 +58,14 @@ describe("STO-1 구 데이터 마이그레이션", () => {
     const migrated = await createLocalStore(fakeStorage({ [KEY]: JSON.stringify(legacy) })).get();
     expect(migrated).toMatchObject({ ...legacy, schemaRev: 3, designIndex: [], activeDesignId: null,
       prevDesignId: null, meetingLinks: [], deleted: [] });
-    expect(migrated.settings.departure).toEqual({ prepMin: 20, prepFrom: "home", prepGapMin: null, persistent: false, mode: null });
+    expect(migrated.settings.departure).toEqual({ prepMin: 20, prepFrom: "home", prepGapMin: null, persistent: true, mode: null });
     expect(migrated.settings.dial).toEqual({ currentTimeStyle: "hand", showSecondHand: false });
     expect(migrated.settings.wallpaper).toEqual({ privacy: "title", hiddenEventIds: [] });
   });
   it("중첩 선택·미래 필드·미래 schemaRev를 왕복 보존한다", async () => {
     const raw = { ...emptyState(), schemaRev: 8, future: { value: 1 },
       settings: { dial: { currentTimeStyle: "dot", showSecondHand: true, future: 2 },
-        departure: { prepMin: 0, prepFrom: "never", prepGapMin: 180, persistent: true, notifyOver: false },
+        departure: { prepMin: 0, prepFrom: "never", prepGapMin: 180, persistent: false, notifyOver: false },
         wallpaper: { privacy: "color", hiddenEventIds: ["e"], future: 3 }, other: { custom: 4 } },
       events: [{ id: "e", source: "meeting", travelQuality: "manual", travelUpdatedAt: 123, custom: 5 }],
       meetingLinks: [{ acceptedMeetingVersion: 1, acceptedVersion: 2, updatedAt: 123 }], deleted: [{ id: "gone" }] };

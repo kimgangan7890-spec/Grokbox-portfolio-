@@ -1,7 +1,7 @@
 /* SNAP-1/3: 렌더러는 이 파일의 계약만 읽는다. 네트워크/원본 저장소 접근은 없다. */
 import { normalizeState } from "./store.js";
 import { SRC } from "./time.js";
-import { calculateDepartures, buildDaySegments, readFreeTime, selectNextAppointment,
+import { calculateDay, compareId, readFreeTime, selectNextAppointment,
   deviceTimeZone, zonedParts, shiftDate, minuteTimestamp, readyTimestamp } from "./depart.js";
 
 export const SNAPSHOT_SCHEMA = "ilmoa.snapshot";
@@ -15,6 +15,7 @@ function visibleFields(event, privacy, hidden) {
   const out = { title: privacy === "short" ? title.match(/[\p{L}\p{N}]/u)?.[0] ?? "" : title };
   if (Object.hasOwn(SRC, event.source)) out.source = event.source;
   // 기존 location은 '장소·주소' 혼합 입력이다. 원문 주소를 내보내지 않고 명시된 장소 이름만 사용한다.
+  // TODO(결정필요: placeName 신설 vs location 사용 금지 유지)
   if (privacy === "title" && typeof event.placeName === "string") out.place = event.placeName;
   return out;
 }
@@ -27,14 +28,15 @@ export function createSnapshot(rawState, { now = new Date(), tz = deviceTimeZone
   const hidden = new Set(Array.isArray(wallpaper.hiddenEventIds) ? wallpaper.hiddenEventIds : []);
   const events = new Map(state.events.map((e) => [e.id, e]));
   // 48시간 끝은 모레에 걸칠 수 있다. 모레 이른 출발도 내일 구간을 채운다.
-  const rows = [0, 1, 2].flatMap((n) => calculateDepartures(state.events, shiftDate(today, n), state.settings, tz));
+  const calculatedDays = [0, 1].map((n) => calculateDay({ events: state.events, settings: state.settings,
+    date: shiftDate(today, n), now, tz }));
+  const rows = [...calculatedDays[0].occurrences.filter((r) => r.date === today), ...calculatedDays[1].occurrences];
   // TODO(DQ-16): SNAP 예시의 v2·24시간·최대 10개를 사용하며 보조 실행/알림 파일은 포함하지 않는다.
   const upcoming = rows.filter((r) => minuteTimestamp(r.date, r.end, tz) > +now && r.startAt < +now + 48 * HOUR)
-    .sort((a, b) => a.startAt - b.startAt || String(a.eventId).localeCompare(String(b.eventId)))
+    .sort((a, b) => a.startAt - b.startAt || compareId(a, b))
     .slice(0, 10).map(({ startAt, ...r }) => ({ ...r, ...visibleFields(events.get(r.eventId), privacy, hidden) }));
-  const days = [0, 1].map((n) => {
-    const date = shiftDate(today, n);
-    return { date, segments: buildDaySegments(date, rows).map((s) => {
+  const days = calculatedDays.map(({ date, segments }) => {
+    return { date, segments: segments.map((s) => {
       const fields = s.kind === "event" ? visibleFields(events.get(s.eventId), privacy, hidden) : {};
       const { place, ...segmentFields } = fields;
       return { ...s, ...segmentFields };
