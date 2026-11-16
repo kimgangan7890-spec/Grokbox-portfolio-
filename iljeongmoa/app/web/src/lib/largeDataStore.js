@@ -9,7 +9,12 @@ const safeId = (id) => {
   if (typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) throw new TypeError("INVALID_FILE_ID");
   return id;
 };
-const copy = (v) => typeof v === "string" ? v : v.slice();
+// 디자인 형식·렌더러(assets/<영숫자>.webp)와 같은 규칙.
+const safeAssetId = (id) => {
+  if (typeof id !== "string" || !/^[A-Za-z0-9]+$/.test(id)) throw new TypeError("INVALID_FILE_ID");
+  return id;
+};
+const copy =(v) => typeof v === "string" ? v : v.slice();
 
 /** 웹/테스트용 휘발성 구현. 브라우저 영속 저장을 제공하지 않는다. */
 export function createMemoryFileAdapter() {
@@ -86,10 +91,15 @@ export function createDesignStore(files) {
       catch { return { status: "broken", message: "디자인을 불러오지 못했어요", body: null }; }
     },
     async putAsset(id, assetId, bytes) {
-      await files.writeAtomic(`${root(id)}/assets/${safeId(assetId)}`, bytes);
+      await files.writeAtomic(`${root(id)}/assets/${safeAssetId(assetId)}.webp`, bytes);
       return assetId;
     },
-    getAsset: (id, assetId) => files.read(`${root(id)}/assets/${safeId(assetId)}`, { binary: true }),
+    async getAsset(id, assetId) {
+      const base = `${root(id)}/assets/${safeAssetId(assetId)}`;
+      const found = await files.read(`${base}.webp`, { binary: true });
+      // 하위 호환: 확장자 없던 옛 파일. 읽기만 하고 지우거나 옮기지 않는다.
+      return found !== null ? found : files.read(base, { binary: true });
+    },
   };
 }
 

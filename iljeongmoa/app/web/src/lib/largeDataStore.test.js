@@ -3,6 +3,7 @@ import { Directory, Encoding } from "@capacitor/filesystem";
 import {
   createMemoryFileAdapter, createAtomicFileStore, createDesignStore, createCapacitorFileAdapter, createPlatformFileAdapter,
 } from "./largeDataStore.js";
+import { allowedBundlePath } from "./design/document.js";
 
 describe("STO-2 큰 파일 저장", () => {
   it("디자인 JSON·이미지를 파일 경계에 저장하고 참조 id만 돌려준다", async () => {
@@ -14,6 +15,29 @@ describe("STO-2 큰 파일 저장", () => {
     expect(await designs.getAsset("d1", "a1")).toEqual(new Uint8Array([1, 2, 3]));
     expect((await designs.getDesign("d1")).body.layers[0].assetId).toBe("a1");
     expect(await files.read("designs/d1/design.json")).toContain('"assetId":"a1"');
+  });
+  it("자산은 assets/<id>.webp로 저장되고 design 검증 함수를 통과한다", async () => {
+    const adapter = createMemoryFileAdapter();
+    const designs = createDesignStore(createAtomicFileStore(adapter));
+    await designs.putAsset("d1", "Ab12", new Uint8Array([1]));
+    expect(await adapter.exists("designs/d1/assets/Ab12.webp")).toBe(true);
+    expect(await adapter.exists("designs/d1/assets/Ab12")).toBe(false);
+    const rel = "designs/d1/assets/Ab12.webp".split("/").slice(2).join("/");
+    expect(allowedBundlePath(rel)).toBe(true);
+  });
+  it.each(["a_b", "a-b", "a.b", "../x", "a/b", "", null])("렌더러 규칙 밖 assetId는 거절: %s", async (assetId) => {
+    const designs = createDesignStore(createAtomicFileStore(createMemoryFileAdapter()));
+    await expect(designs.putAsset("d1", assetId, new Uint8Array([1]))).rejects.toThrow("INVALID_FILE_ID");
+    await expect(designs.getAsset("d1", assetId)).rejects.toThrow("INVALID_FILE_ID");
+  });
+  it("옛 확장자 없는 자산을 읽되 지우지 않고, .webp가 있으면 그쪽을 우선한다", async () => {
+    const adapter = createMemoryFileAdapter();
+    const designs = createDesignStore(createAtomicFileStore(adapter));
+    await adapter.write("designs/d1/assets/old1", new Uint8Array([7]));
+    expect(await designs.getAsset("d1", "old1")).toEqual(new Uint8Array([7]));
+    await designs.putAsset("d1", "old1", new Uint8Array([8]));
+    expect(await designs.getAsset("d1", "old1")).toEqual(new Uint8Array([8]));
+    expect(await adapter.exists("designs/d1/assets/old1")).toBe(true);
   });
   it("파일 없는 색인과 깨진 JSON은 렌더링 가능한 실패 상태", async () => {
     const files = createAtomicFileStore(createMemoryFileAdapter()), designs = createDesignStore(files);
