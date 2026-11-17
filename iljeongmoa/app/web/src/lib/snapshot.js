@@ -89,6 +89,7 @@ export function isSnapshot(value) {
       && integer(r.prepMin) && r.prepMin >= 0 && r.prepMin <= 120
       && ["manual", "route", "approx", "none"].includes(r.travelQuality) && textFields(r)
       && (r.tight === undefined || typeof r.tight === "boolean")
+      && (r.confirmPending === undefined || (r.confirmPending === true && r.leaveAt === null))
       && (r.travelQuality === "none" ? r.travelMin === null && r.leaveAt === null : r.travelMin !== null)
       && (!r.allDay || r.leaveAt === null)
       && (r.leaveAt === null ? r.prepAt === null && r.prepMin === 0

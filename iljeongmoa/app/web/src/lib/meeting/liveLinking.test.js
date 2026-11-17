@@ -15,6 +15,7 @@ import { widgetModel } from '../departureWidget.js';
 import { calendarDepartures } from '../calendarDay.js';
 import { travelInputError } from '../travel.js';
 import MeetingLivePanel from '../../components/MeetingLivePanel.jsx';
+import DepartureBanner from '../../components/DepartureBanner.jsx';
 
 const tz = 'Asia/Seoul', date = '2027-03-04';
 const kst = (time, d = date) => new Date(`${d}T${time}+09:00`);
@@ -91,6 +92,30 @@ describe('R1 종료·도착한 모임의 출발 카운트다운', () => {
       expect(snap.upcoming.every((r) => r.leaveAt === null)).toBe(true); // 일정 자체는 남는다
       expect(snap.upcoming).toHaveLength(1);
     }
+  });
+});
+
+describe('C14 변경 확인 대기 중 카운트다운 보류', () => {
+  const now = new Date(+kst('17:10'));
+  const widget = (s) => widgetModel(createSnapshot(s, { now, tz }), { now, tz });
+  const pending = () => observeMeeting(accept(empty()), meeting({ version: 2, startAt: +kst('18:30'), endAt: +kst('19:30') }), 'A', +kst('10:00'));
+  it('대기 중에는 위젯 countdownAt 없음·"변경 확인 필요", 배너도 카운트다운 대신 확인 필요', () => {
+    const s = pending();
+    expect(widget(accept(empty())).countdownAt).not.toBeNull();
+    expect(widget(s)).toMatchObject({ stage: 'confirm', countdownAt: null, message: '변경 확인 필요', footer: '' });
+    expect(calendarDepartures({ events: s.events, settings, now, tz })).toEqual([]);
+    const ctx = { events: s.events, settings, now, tz, tz2: tz }, html = renderToString(createElement(DepartureBanner, { ctx, prefs: {}, setPref: () => {}, goTab: () => {} }));
+    expect(html).toContain('변경 확인 필요'); expect(html).not.toContain('출발</div>');
+  });
+  it('대기 중 소리 알림 0, 승인 후 새 기준(17:45) 카운트다운, 거절(옛 버전 유지)은 기존 그대로', () => {
+    const s = pending(), alarm = createAlarmPlan(s, createSnapshot(s, { now, tz }), { now: +now, tz });
+    expect(alarm.items.filter((i) => ['go', 'over'].includes(i.kind))).toEqual([]);
+    const ok = accept(s, meeting({ version: 2, startAt: +kst('18:30'), endAt: +kst('19:30') }));
+    expect(widget(ok).countdownAt).toBe(+kst('17:45'));
+    const rejected = observeMeeting(s, meeting({ version: 1 }), 'A', +kst('10:05'));
+    expect(rejected).toBe(s); // 옛 버전 재관찰은 상태를 바꾸지 않는다(거절 동작은 DQ-32 결정 전)
+    const back = { ...s, events: s.events.map((e) => ({ ...e, version: e.acceptedVersion })) };
+    expect(widget(back).countdownAt).toBe(+kst('17:15'));
   });
 });
 

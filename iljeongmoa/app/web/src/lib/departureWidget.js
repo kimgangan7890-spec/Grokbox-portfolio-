@@ -30,8 +30,11 @@ function modelAt(s, now, tz, records) {
   const header = `${dateLabel}${hhmm(row.start)}${shown.title ? ` ${shown.title}` : ''}`;
   const id = occurrenceId(row);
   // TODO(DQ-61): ahead/ready show the system countdown; ahead has no extra line ("위 표대로").
-  const message = !active ? header : d.stage === 'ahead' ? '' : d.message;
-  return { status: 'normal', stage: active ? d.stage : 'idle', header: active ? header : '', message,
+  // C14: 모임 변경 승인 대기 중에는 카운트다운 대신 "변경 확인 필요"만 보인다(countdownAt 없음, 소리 알림 없음).
+  // TODO(DQ-16·DQ-32·DQ-38): 대기 상태의 위젯 문구·만료 규칙은 결정 전. Kotlin은 이 모델의 header/message만 그린다.
+  const confirm = !active && row.confirmPending === true;
+  const message = confirm ? '변경 확인 필요' : !active ? header : d.stage === 'ahead' ? '' : d.message;
+  return { status: 'normal', stage: confirm ? 'confirm' : active ? d.stage : 'idle', header: active || confirm ? header : '', message,
     footer: !active || row.leaveAt === null ? '' : `${hhmm(row.leaveAt)} 출발 · ${row.travelQuality === 'manual' ? '직접 입력' : '예상'}`,
     countdownAt: active && ['ahead', 'ready'].includes(d.stage) ? d.leaveAt : null,
     date: row.date, occurrenceId: id, startLabel: hhmm(row.start),

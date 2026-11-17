@@ -20,6 +20,15 @@ export function calendarDisplaySegments(day) {
   return segments.filter((s) => ["prep", "travel"].includes(s.kind));
 }
 
+/** C14: 모임 변경 승인 대기 중인 오늘 이후 일정. 출발 시각·카운트다운 없이 "변경 확인 필요"만 보여 준다. */
+export function calendarPendingConfirmations(ctx) {
+  const tz = ctx.tz ?? deviceTimeZone();
+  const today = zonedParts(ctx.now, tz).date;
+  const events = new Map(ctx.events.map((e) => [e.id, e]));
+  return calendarDay(today, ctx).occurrences.filter((r) => r.confirmPending && r.startAt > +ctx.now)
+    .map((r) => ({ ...r, ev: events.get(r.eventId) })).sort((a, b) => a.startAt - b.startAt || compareId(a, b));
+}
+
 /** 기존 배너의 24시간 출발 범위와 모양을 유지한다. */
 export function calendarDepartures(ctx) {
   const tz = ctx.tz ?? deviceTimeZone();

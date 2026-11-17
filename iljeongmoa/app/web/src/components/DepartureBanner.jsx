@@ -1,5 +1,5 @@
-import { calendarDay, calendarDepartures } from "../lib/calendarDay.js";
-import { deviceTimeZone, zonedParts, shiftDate } from "../lib/depart.js";
+import { calendarDay, calendarDepartures, calendarPendingConfirmations } from "../lib/calendarDay.js";
+import { deviceTimeZone, zonedParts, shiftDate, minuteTimestamp } from "../lib/depart.js";
 import { departureStage, recordDeparture } from "../lib/departureStages.js";
 import { travelQualityLabel } from "../lib/travel.js";
 import { hhmm } from "../lib/time.js";
@@ -10,6 +10,10 @@ export default function DepartureBanner({ ctx, prefs, setPref, goTab }) {
   const deps = calendarDepartures(ctx), dep = deps[0];
   // 예약 실패는 다음 성공 작성 때 사라진다(DEP-2). 출발할 일정이 없어도 보인다.
   const failed = ctx.departureFailed && <div className="note" role="alert" data-testid="departure-failed">출발 알림을 걸지 못했어요</div>;
+  const pending = calendarPendingConfirmations(ctx)[0];
+  // C14: 승인 대기 중인 모임이 더 이르면 카운트다운 대신 "변경 확인 필요"만 보인다. TODO(DQ-16·DQ-32·DQ-38)
+  if (pending && (!dep || pending.startAt < minuteTimestamp(dep.date, dep.start, tz))) return (
+    <div className="banner depart warn" data-stage="confirm"><div role="status">변경 확인 필요 · {pending.ev?.title}</div>{failed}</div>);
   if (!dep) return failed ? <div className="banner depart warn" data-stage="idle">{failed}</div> : null;
   const { stage, message } = departureStage({ ...dep, title: dep.ev.title }, { now: ctx.now, tz, records: prefs.departureRecords });
   const day = calendarDay(today, ctx);

@@ -57,12 +57,16 @@ export function calculateDepartures(events, date, settings = {}, tz = deviceTime
     const quality = travelQuality(ev);
     // R1: 종료·도착·연결 해제된 모임 일정은 일정으로만 남기고 출발 카운트다운(leaveAt)은 만들지 않는다.
     const spent = Boolean(ev.meetingInactive || ev.arrivedAt);
-    const travelMin = !spent && ["manual", "route", "approx"].includes(quality) ? normMin(ev.travelMin) : null;
+    // C14(MEET-7 규칙 3, [제안]): 모임 변경 승인 대기 중에는 옛 목적지 기준 출발 시각(카운트다운·알림)을 만들지 않고
+    // confirmPending만 표시한다. 승인하면 새 기준으로 다시 계산, 거절(옛 버전 유지)이면 acceptedVersion이 같아 그대로다.
+    // TODO(DQ-16·DQ-32·DQ-38): 대기 중 계산 무효화·스냅샷·예약 취소의 공통 규칙과 만료 시 동작은 결정 전.
+    const confirmPending = !spent && Boolean(ev.meetingId && ev.acceptedVersion != null && ev.acceptedVersion !== ev.version);
+    const travelMin = !spent && !confirmPending && ["manual", "route", "approx"].includes(quality) ? normMin(ev.travelMin) : null;
     const [start, end] = span(ev);
     const leaveAt = departMin({ ...ev, travelMin }, date, valid, bufferOf(settings));
     return { eventId: ev.id, date, start, end, allDay: false, travelMin,
       bufferMin: bufferOf(settings), prepMin: 0, leaveAt, prepAt: null,
-      travelQuality: travelMin === null ? "none" : quality,
+      travelQuality: travelMin === null ? "none" : quality, ...(confirmPending ? { confirmPending: true } : {}),
       startAt: minuteTimestamp(date, start, tz), tight: false };
   }).sort((a, b) => a.start - b.start || compareId(a, b));
   const departures = rows.filter((r) => r.leaveAt !== null).sort((a, b) => a.leaveAt - b.leaveAt || compareId(a, b));
