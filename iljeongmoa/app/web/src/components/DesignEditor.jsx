@@ -1,18 +1,20 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { createEditorState, editorReducer, lightCheck, fixesFor, CHECK_TEXT, LIMIT_TEXT, EDIT_LIMITS, newAssetId, hitTest, snapMove } from '../lib/design/editor.js';
-import { BINDS } from '../lib/design/document.js';
+import { createEditorState, editorReducer, lightCheck, fixesFor, CHECK_TEXT, LIMIT_TEXT, EDIT_LIMITS, newAssetId, hitTest, snapMove, pickDragGesture } from '../lib/design/editor.js';
+import { BINDS, PINS } from '../lib/design/document.js';
+import ProofShotSheet from './ProofShotSheet.jsx';
 import { reencodeImage } from '../lib/design/assets.js';
 import { ingestImage, AUTOSAVE_MS } from '../lib/design/library.js';
 import { drawSample } from '../lib/design/thumb.js';
 import { connectVisibleMinuteClock } from '../lib/visibleMinuteClock.js';
 
-const BIND_LABEL = { 'next.title': '다음 일정 제목', 'next.start': '다음 일정 시작', 'next.place': '다음 일정 장소', 'next.countdown': '다음 약속까지', 'leave.countdown': '출발까지', 'date.today': '오늘 날짜' };
-const TYPE_LABEL = { bg: '배경', 'clock.digital': '숫자 시계', 'clock.analog': '바늘 시계', ring24: '24시간 고리', text: '글자', 'bind.text': '일정 연결', image: '이미지', shape: '도형', path: '손그림' };
+const BIND_LABEL = { 'next.title': '다음 일정 제목', 'next.start': '다음 일정 시작', 'next.place': '다음 일정 장소', 'next.countdown': '다음 약속까지', 'leave.countdown': '출발까지', 'date.today': '오늘 날짜', 'free.today': '오늘 남은 빈 시간' };
+const PIN_LABEL = { top: '위', bottom: '아래', left: '왼쪽', right: '오른쪽' };
+const TYPE_LABEL = { bg: '배경', 'clock.digital': '숫자 시계', 'clock.analog': '바늘 시계', ring24: '24시간 고리', text: '글자', 'bind.text': '일정 연결', image: '이미지', shape: '도형', path: '손그림', timeline: '하루 막대' };
 const W = 360, H = 720;
 const local = (l, px, py) => { const a = -l.rot * Math.PI / 180, dx = px - l.x, dy = py - l.y; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
 
 /** WP-2 편집기. 편집 중 일정 연결 요소는 샘플 일정만(규칙 2), 시계는 실제 현재 시각(규칙 3). */
-export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, assetStates: initialStates = {}, library, store, mySnapshot = null, onClose, onApply }) {
+export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, assetStates: initialStates = {}, library, store, mySnapshot = null, appState = null, onClose, onApply }) {
   const [state, dispatch] = useReducer(editorReducer, design, createEditorState);
   const [bitmaps, setBitmaps] = useState(initialBitmaps);
   const [assetStates, setAssetStates] = useState(initialStates);
@@ -25,6 +27,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
   const [live, setLive] = useState(null); // 그리는 중 선
   const [guides, setGuides] = useState([]);
   const [snapOn, setSnapOn] = useState(true);
+  const [proof, setProof] = useState(false); // WP-11 인증샷(편집기 미리보기에서)
   const canvas = useRef(null), gesture = useRef(null), pointers = useRef(new Map());
   const d = state.design, selected = state.selection.length === 1 ? d.layers.find(l => l.id === state.selection[0]) : null;
   const check = lightCheck(d, assetStates);
@@ -54,6 +57,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
       return;
     }
     if (mode === 'pen' || mode === 'highlighter') { gesture.current = { kind: 'draw' }; setLive([x, y]); return; }
+    if (mode === 'cut') { if (selected?.type === 'image') { gesture.current = { kind: 'cut', id: selected.id }; setLive([x, y]); } return; }
     if (mode === 'eraser') { dispatch({ type: 'begin' }); gesture.current = { kind: 'erase' }; dispatch({ type: 'erase', x, y }); return; }
     if (selected && !selected.locked && selected.type !== 'bg') {
       const [lx, ly] = local(selected, x, y), tol = 40;
@@ -64,16 +68,17 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
     }
     const hit = hitTest(d, x, y);
     if (!hit) { dispatch({ type: 'select', ids: [] }); gesture.current = { kind: 'marquee', x, y }; return; }
-    const multi = state.selection.length > 1 && state.selection.includes(hit);
-    if (!multi) dispatch({ type: 'select', id: hit });
+    // 이미 선택된 요소는 선택을 그대로 둔다(두 번 탭으로 고른 묶음 안 요소가 다시 묶음 전체로 돌아가지 않게).
+    const selection = state.selection.includes(hit) ? state.selection : editorReducer(state, { type: 'select', id: hit }).selection;
+    if (selection !== state.selection) dispatch({ type: 'select', id: hit });
     const l = d.layers.find(o => o.id === hit);
     dispatch({ type: 'begin' });
-    gesture.current = multi ? { kind: 'moveMany', x, y } : { kind: 'move', id: hit, sx: x, sy: y, lx: l.x, ly: l.y };
+    gesture.current = pickDragGesture(selection, hit, l, x, y);
   };
   const move = e => {
     const g = gesture.current; if (!g || !pointers.current.has(e.pointerId)) return;
     const [x, y] = toRef(e); pointers.current.set(e.pointerId, [x, y]);
-    if (g.kind === 'draw') setLive(p => p && p.length / 2 < EDIT_LIMITS.points ? [...p, Math.round(x * 10) / 10, Math.round(y * 10) / 10] : p);
+    if (g.kind === 'draw' || g.kind === 'cut') setLive(p => p && p.length / 2 < EDIT_LIMITS.points ? [...p, Math.round(x * 10) / 10, Math.round(y * 10) / 10] : p);
     else if (g.kind === 'erase') dispatch({ type: 'erase', x, y });
     else if (g.kind === 'move') {
       const nx = g.lx + x - g.sx, ny = g.ly + y - g.sy;
@@ -98,6 +103,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
     pointers.current.delete(e.pointerId);
     const g = gesture.current; if (!g || pointers.current.size) return;
     gesture.current = null; setGuides([]);
+    if (g.kind === 'cut') { if (live) dispatch({ type: 'cut', id: g.id, points: live }); setLive(null); setMode('select'); return; }
     if (g.kind === 'draw') { if (live) dispatch({ type: 'stroke', points: live, color: pen.color, width: pen.width, highlighter: mode === 'highlighter' }); setLive(null); return; }
     if (g.kind === 'marquee' && g.to) {
       const [x1, x2] = [g.x, g.to[0]].sort((a, b) => a - b), [y1, y2] = [g.y, g.to[1]].sort((a, b) => a - b);
@@ -107,7 +113,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
     dispatch({ type: 'end' });
   };
 
-  const addImage = async (as) => {
+  const addImage = async (as, layerId) => {
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
     input.onchange = async () => {
       const file = input.files?.[0]; if (!file) return; // 고르기 취소: 아무 일도 없다
@@ -118,7 +124,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
         const asset = await ingestImage(store, d.id, id, encoded);
         const bitmap = await createImageBitmap(new Blob([encoded.bytes], { type: 'image/webp' }));
         setBitmaps(b => ({ ...b, [id]: bitmap })); setAssetStates(s => ({ ...s, [id]: { status: 'pass' } }));
-        dispatch({ type: 'addAsset', asset, as });
+        dispatch({ type: 'addAsset', asset, as, layerId });
       } catch { setMessage('이 이미지는 넣을 수 없어요(지원: JPG, PNG, WebP)'); }
     };
     input.click();
@@ -151,11 +157,14 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
     {preview && <div className="panel">
       <label>시간 돌려 보기 <input type="range" min="0" max="1439" value={preview.minute} onChange={e => setPreview(p => ({ ...p, minute: Number(e.target.value) }))} aria-label="시각" /> {String(Math.floor(preview.minute / 60)).padStart(2, '0')}:{String(preview.minute % 60).padStart(2, '0')}</label>
       {/* WP-2 규칙 2: "내 일정으로 보기"는 미리보기에서만. 가리기 단계(WP-10)가 적용된 스냅샷을 쓴다. */}
+      {/* WP-11: 편집기 미리보기 → 인증샷. 저장 안 한 변경·초안이면 인증샷 화면이 막는다. */}
+      <button onClick={() => setProof(true)}>인증샷</button>
       <label><input type="checkbox" checked={preview.mine} disabled={!mySnapshot} onChange={e => setPreview(p => ({ ...p, mine: e.target.checked }))} /> 내 일정으로 보기</label>
     </div>}
     <div className="editor-stage" style={{ position: 'relative', width: '100%', maxWidth: W, margin: '8px auto', touchAction: 'none' }}>
       <canvas ref={canvas} width={W} height={H} role="img" aria-label="편집 중인 배경화면" style={{ display: 'block', width: '100%', height: 'auto', borderRadius: 12 }}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onDoubleClick={e => { if (preview || mode !== 'select') return; const [x, y] = toRef(e); const hit = hitTest(d, x, y); if (hit) dispatch({ type: 'select', id: hit, inGroup: true }); }} />
       {!preview && <svg viewBox="0 0 1000 2000" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} aria-hidden="true">
         <line x1="500" y1="0" x2="500" y2="2000" stroke="#ffffff33" strokeWidth="2" /><line x1="0" y1="1000" x2="1000" y2="1000" stroke="#ffffff33" strokeWidth="2" />
         <rect x="40" y="40" width="920" height="1920" fill="none" stroke="#ffffff55" strokeDasharray="12 12" strokeWidth="2" />
@@ -166,7 +175,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
             {box && state.selection.length === 1 && <>{[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => <rect key={`${sx}${sy}`} x={sx * l.w / 2 - 16} y={sy * l.h / 2 - 16} width="32" height="32" fill="#fff" stroke="#4DA3FF" strokeWidth="4" />)}
               <line x1="0" y1={-l.h / 2} x2="0" y2={-l.h / 2 - 70} stroke="#4DA3FF" strokeWidth="4" /><circle cx="0" cy={-l.h / 2 - 70} r="18" fill="#fff" stroke="#4DA3FF" strokeWidth="4" /></>}
           </g>)}
-        {live && <polyline points={live.join(' ')} fill="none" stroke={pen.color} strokeWidth={pen.width} strokeLinecap="round" opacity={mode === 'highlighter' ? 0.4 : 1} />}
+        {live && <polyline points={live.join(' ')} fill="none" stroke={mode === 'cut' ? '#FF5CA8' : pen.color} strokeWidth={pen.width} strokeLinecap="round" opacity={mode === 'highlighter' ? 0.4 : 1} />}
       </svg>}
       {!d.layers.length && !preview && <p style={{ position: 'absolute', top: '40%', width: '100%', textAlign: 'center', pointerEvents: 'none' }}>아래에서 요소를 골라 올려 보세요. 시계는 꼭 하나 있어야 해요</p>}
     </div>
@@ -177,6 +186,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
         <button onClick={() => dispatch({ type: 'add', kind: 'clock.analog' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>바늘 시계</button>
         <button onClick={() => dispatch({ type: 'add', kind: 'ring24' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>24시간 고리</button>
         <button onClick={() => dispatch({ type: 'add', kind: 'bind.text' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>일정</button>
+        <button onClick={() => dispatch({ type: 'add', kind: 'timeline' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>하루 막대</button>
         <button onClick={() => dispatch({ type: 'add', kind: 'text' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>글자</button>
         <button onClick={() => dispatch({ type: 'add', kind: 'shape' })} disabled={d.layers.length >= EDIT_LIMITS.layers}>도형</button>
         <button onClick={() => addImage('layer')} disabled={d.assets.length >= EDIT_LIMITS.images || d.layers.length >= EDIT_LIMITS.layers}>이미지</button>
@@ -186,7 +196,7 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
       </div>
       {d.assets.length >= EDIT_LIMITS.images && <p className="note">{LIMIT_TEXT.images}</p>}
       <div className="editor-tools" role="toolbar" aria-label="그리기">
-        {[['select', '선택'], ['pen', '펜'], ['highlighter', '형광펜'], ['eraser', '지우개']].map(([m, label]) =>
+        {[['select', '선택'], ['pen', '펜'], ['highlighter', '형광펜'], ['eraser', '지우개'], ...(selected?.type === 'image' ? [['cut', '오려 내기']] : [])].map(([m, label]) =>
           <button key={m} aria-pressed={mode === m} onClick={() => { setMode(m); dispatch({ type: 'endDrawing' }); }}>{label}</button>)}
         {(mode === 'pen' || mode === 'highlighter') && <>
           <label>색 <input type="color" value={pen.color} onChange={e => setPen(p => ({ ...p, color: e.target.value.toUpperCase() }))} /></label>
@@ -195,6 +205,10 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
         <label><input type="checkbox" checked={snapOn} onChange={e => setSnapOn(e.target.checked)} /> 자석</label>
       </div>
     </>}
+    {!preview && state.selection.length > 1 && <div className="editor-tools" role="toolbar" aria-label="여러 개 선택">
+      <button onClick={() => dispatch({ type: 'group' })}>묶기</button>
+      {state.selection.some(id => d.layers.find(l => l.id === id)?.group) && <button onClick={() => dispatch({ type: 'ungroup' })}>묶음 풀기</button>}
+    </div>}
     {selected && !preview && <div className="panel" aria-label="속성">
       <strong>{TYPE_LABEL[selected.type]}</strong>
       <div className="editor-tools">
@@ -208,6 +222,10 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
         {['x', 'y', 'w', 'h', 'rot'].map(k => <label key={k}>{{ x: '가로 위치', y: '세로 위치', w: '폭', h: '높이', rot: '회전' }[k]}
           <input type="number" value={Math.round(selected[k] * 10) / 10} onChange={e => num(k, e.target.value)} /></label>)}
       </div>}
+      {/* P1 고정 배치 보조(WP-5 규칙 4): 붙인 요소는 실제 화면 가장자리로부터의 거리로 놓인다. 1:2 편집 판에서는 같아 보인다. */}
+      {selected.type !== 'bg' && <label>화면 가장자리에 붙이기 <select value={selected.pin ?? ''} onChange={e => set({ pin: e.target.value || undefined })}>
+        <option value="">안 붙임</option>{PINS.map(p => <option key={p} value={p}>{PIN_LABEL[p]}</option>)}</select></label>}
+      {selected.group && <p className="note">묶음 {selected.group} · 두 번 탭하면 묶음 안의 요소만 골라요 <button onClick={() => dispatch({ type: 'ungroup', ids: [selected.id] })}>묶음 풀기</button></p>}
       <label>불투명도 <input type="range" min="0" max="1" step="0.05" value={selected.opacity}
         onPointerDown={() => dispatch({ type: 'begin' })} onPointerUp={() => dispatch({ type: 'end' })} onChange={e => set({ opacity: Number(e.target.value) })} /></label>
       {selected.style && <label>색 <input type="color" value={selected.style.color} onChange={e => set({ style: { color: e.target.value.toUpperCase() } })} /></label>}
@@ -229,6 +247,17 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
         <label><input type="checkbox" checked={selected.showDate} onChange={e => set({ showDate: e.target.checked })} /> 날짜</label>
         <label><input type="checkbox" checked={selected.showWeekday} onChange={e => set({ showWeekday: e.target.checked })} /> 요일</label>
       </>}
+      {selected.type === 'timeline' && <label>방향 <select value={selected.orientation} onChange={e => set({ orientation: e.target.value })}><option value="horizontal">가로</option><option value="vertical">세로</option></select></label>}
+      {selected.type === 'clock.analog' && [['hourAsset', 'hourPivot', '시침'], ['minuteAsset', 'minutePivot', '분침']].map(([key, pivot, label]) => <div key={key} className="editor-tools">
+        {/* P1 내 이미지 바늘. TODO(V29): 이미지 바늘 가독성 검증 전에는 이 시계만으로 시계 검사를 통과하지 않는다. */}
+        <button onClick={() => addImage(key, selected.id)} disabled={d.assets.length >= EDIT_LIMITS.images}>{label} 이미지</button>
+        {selected[key] && <>
+          <label>중심 가로 <input type="number" min="0" max="1" step="0.05" value={(selected[pivot] ?? { x: 0.5 }).x} onChange={e => set({ [pivot]: { y: 0.9, ...selected[pivot], x: Number(e.target.value) } })} /></label>
+          <label>중심 세로 <input type="number" min="0" max="1" step="0.05" value={(selected[pivot] ?? { y: 0.9 }).y} onChange={e => set({ [pivot]: { x: 0.5, ...selected[pivot], y: Number(e.target.value) } })} /></label>
+          <button onClick={() => dispatch({ type: 'clearHand', id: selected.id, key })}>기본 바늘로</button>
+        </>}
+      </div>)}
+      {selected.type === 'clock.analog' && (selected.hourAsset || selected.minuteAsset) && <p className="note">이미지 바늘은 아직 시계로 인정되지 않아요. 숫자 시계를 함께 두세요</p>}
       {selected.type === 'clock.analog' && ['face', 'ticks', 'numbers'].map(k => <label key={k}><input type="checkbox" checked={selected.style[k]} onChange={e => set({ style: { [k]: e.target.checked } })} /> {{ face: '판', ticks: '눈금', numbers: '숫자' }[k]}</label>)}
       {selected.type === 'ring24' && <>
         {/* TODO(DQ-79): 바늘형/점형·문구 위치 기본값은 미정. 선택은 디자인에 저장된다. */}
@@ -250,6 +279,9 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
       {selected.type === 'image' && <>
         <label>둥근 모서리 <input type="number" min="0" max="1000" value={selected.radius} onChange={e => set({ radius: Number(e.target.value) })} /></label>
         <label><input type="checkbox" checked={selected.flipX} onChange={e => set({ flipX: e.target.checked })} /> 좌우 뒤집기</label>
+        {/* P1 손가락으로 따라 그려 오려 내기 */}
+        <button onClick={() => setMode('cut')} aria-pressed={mode === 'cut'}>따라 그려 오려 내기</button>
+        {selected.mask && <button onClick={() => dispatch({ type: 'uncut', id: selected.id })}>오려 내기 지우기</button>}
       </>}
       {(selected.type === 'image' || (selected.type === 'bg' && selected.fill.kind === 'image')) && (() => {
         const id = selected.asset ?? selected.fill.asset, a = d.assets.find(x => x.id === id);
@@ -281,6 +313,8 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
       <button onClick={() => { setSheet(null); onApply?.(d.id); }}>배경화면으로 적용</button>
       <button onClick={() => setSheet(null)}>계속 편집</button>
     </div>}
+    {proof && <ProofShotSheet design={d} bitmaps={bitmaps} assetStates={assetStates} appState={appState}
+      isDraft={state.dirty || !library.entry(d.id) || Boolean(library.entry(d.id).draft)} onClose={() => setProof(false)} />}
     {sheet === 'close' && <div className="sheet" role="dialog" aria-label="닫기 전 확인">
       <p>저장하지 않은 변경이 있어요</p>
       <button onClick={async () => { const r = await library.save(d); if (r.status === 'saved') onClose(); else setSheet(r.reason === 'clock' ? 'check' : null); }}>저장</button>

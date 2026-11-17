@@ -99,6 +99,15 @@ object DesignPackageRules {
         else -> Incoming.NONE
     }
 
+    // WP-11 인증샷: PNG 한 장만 공유 시트로 보낸다(디자인 꾸러미가 아니라 받은 사람이 적용할 수 없다).
+    const val PROOF_MIME = "image/png"
+    const val PROOF_FILE = "iljeongmoa_proof.png"
+    // TODO(결정필요): 인증샷 크기 상한 32MB는 PRD에 수치가 없는 임시값(기기 화면 크기 PNG 기준).
+    const val MAX_PROOF = 32 * 1024 * 1024
+    private val PNG = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+    /** PNG 서명과 크기만 본다. 꾸러미(zip)·다른 형식은 거절. */
+    fun proofImageOk(bytes: ByteArray) = bytes.size in 9..MAX_PROOF && PNG.indices.all { bytes[it] == PNG[it] }
+
     enum class ApplyRoute { RELOAD, OPEN_PICKER, UNSUPPORTED }
     /** WP-7 ③ 규칙 2·3: 이미 일정모아 배경화면이면 active.json 변경만으로 다시 읽는다(FileObserver). */
     fun applyRoute(liveWallpaperSupported: Boolean, isOurWallpaper: Boolean): ApplyRoute = when {

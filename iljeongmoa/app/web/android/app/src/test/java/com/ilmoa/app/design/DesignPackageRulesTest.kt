@@ -61,6 +61,12 @@ class DesignPackageRulesTest {
         assertEquals(DesignPackageRules.Incoming.NONE, DesignPackageRules.incomingRoute("android.intent.action.MAIN", null, false))
     }
 
+    @Test fun proofShotShareAcceptsOnlyPng() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13)
+        assertTrue(DesignPackageRules.proofImageOk(png))
+        assertFalse(DesignPackageRules.proofImageOk(byteArrayOf(0x50, 0x4B, 3, 4, 0, 0, 0, 0, 0, 0))) // 디자인 꾸러미(zip)
+        assertFalse(DesignPackageRules.proofImageOk(png.copyOf(8)))
+    }
     @Test fun applyRouteUsesPickerOnlyWhenNotYetOurWallpaper() {
         assertEquals(DesignPackageRules.ApplyRoute.RELOAD, DesignPackageRules.applyRoute(true, true))
         assertEquals(DesignPackageRules.ApplyRoute.OPEN_PICKER, DesignPackageRules.applyRoute(true, false))

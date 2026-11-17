@@ -53,7 +53,11 @@ internal class PlanCanvas {
                     }; return
                 }
                 "image" -> {
-                    val bitmap = assets[c.s("asset")] ?: return; val target = box(); val r = minOf(c.n("radius"), c.n("w") / 2, c.n("h") / 2).toFloat(); val path = Path().apply { addRoundRect(target, r, r, Path.Direction.CW) }; canvas.clipPath(path)
+                    val bitmap = assets[c.s("asset")] ?: return
+                    if (c.n("rot") != 0.0) canvas.rotate(c.n("rot").toFloat()) // P1 이미지 바늘
+                    if (c.containsKey("mask")) { val m = c.list("mask").map { (it as Number).toFloat() } // P1 오려 내기
+                        canvas.clipPath(Path().apply { for (i in m.indices step 2) if (i == 0) moveTo(m[i], m[i + 1]) else lineTo(m[i], m[i + 1]); close() }) }
+                    val target = box(); val r = minOf(c.n("radius"), c.n("w") / 2, c.n("h") / 2).toFloat(); val path = Path().apply { addRoundRect(target, r, r, Path.Direction.CW) }; canvas.clipPath(path)
                     if (c.b("flipX")) { canvas.translate((2 * c.n("x") + c.n("w")).toFloat(), 0f); canvas.scale(-1f, 1f) }
                     val crop = c["crop"].obj(); var sx = crop.n("x") * bitmap.width; var sy = crop.n("y") * bitmap.height; var sw = crop.n("w") * bitmap.width; var sh = crop.n("h") * bitmap.height
                     if (c.s("mode") == "cover") { val scale = max(c.n("w") / sw, c.n("h") / sh); val nw = c.n("w") / scale; val nh = c.n("h") / scale; sx += (sw - nw) / 2; sy += (sh - nh) / 2; sw = nw; sh = nh }

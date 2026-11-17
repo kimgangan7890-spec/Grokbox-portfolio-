@@ -1,6 +1,6 @@
 // WP-2/WP-3 편집기 상태. 화면(React)과 분리한 순수 함수라 조작·되돌리기를 그대로 시험한다.
 // 편집 전용 상태(selection, history, notice, drawLayerId)는 design 밖에 두며 파일에 쓰지 않는다(WP-2 데이터).
-import { readDesign, TYPES, BINDS, DESIGN_VERSION } from './document.js';
+import { readDesign, TYPES, BINDS, PINS, LIMITS } from './document.js';
 import { checkClock } from './clockCheck.js';
 
 // WP-2 한도 표 [제안: 기기 측정 뒤 조정]. 읽기 한도(document.js LIMITS)보다 편집 한도가 같거나 좁다.
@@ -10,7 +10,7 @@ const CLOCKS = ['clock.digital', 'clock.analog'];
 export const LIMIT_TEXT = Object.freeze({
   layers: '요소는 60개까지예요', images: '이미지는 12장까지예요', points: '손그림 점이 너무 많아요(20,000점까지)',
   text: '글자는 200자까지예요', bg: '배경은 하나만 둘 수 있어요', locked: '잠긴 요소예요. 레이어에서 잠금을 풀어 주세요',
-  invalid: '그 값은 쓸 수 없어요',
+  invalid: '그 값은 쓸 수 없어요', group: '묶으려면 요소를 두 개 이상 골라 주세요', mask: '오려 낼 모양을 더 크게 그려 주세요',
 });
 
 const clone = v => structuredClone(v);
@@ -40,9 +40,13 @@ export function defaultLayer(kind, design, options = {}) {
     case 'text': return { ...base, h: 120, name: '글자', text: options.text ?? '글자를 입력하세요', style: { ...white, size: 64, maxLines: 2 } };
     case 'bind.text': {
       const bind = BINDS.includes(options.bind) ? options.bind : 'next.title';
-      return { ...base, h: 100, name: '일정 연결', bind, empty: bind === 'next.title' ? '오늘 일정 없음' : '', style: { ...white, size: 56 } };
+      return { ...base, h: 100, name: '일정 연결', bind, empty: { 'next.title': '오늘 일정 없음', 'free.today': '오늘은 비었어요' }[bind] ?? '', style: { ...white, size: 56 } };
     }
     case 'shape': return { ...base, h: 400, name: '도형', shape: options.shape ?? 'rect', fill: '#7AA2FF', stroke: '#FFFFFF', strokeWidth: 0, radius: 24 };
+    // P1 곧은 막대형 하루. 기본 크기는 WP-3 규칙 3(가운데·폭 60%)을 따른다. 세로는 폭·높이를 바꿔 쓴다.
+    case 'timeline': return options.orientation === 'vertical'
+      ? { ...base, w: 60, h: 600, name: '하루 막대', bind: 'segments', orientation: 'vertical', style: { ...white } }
+      : { ...base, h: 60, name: '하루 막대', bind: 'segments', orientation: 'horizontal', style: { ...white } };
     case 'bg': return { id, type: 'bg', x: 500, y: 1000, w: 1000, h: 2000, rot: 0, opacity: 1, visible: true, locked: false, name: '배경',
       fill: options.fill ?? { kind: 'solid', color: '#101418' } };
     case 'image': {
@@ -55,7 +59,7 @@ export function defaultLayer(kind, design, options = {}) {
 }
 
 export function blankDesign(id, name = '새 디자인', now = new Date()) {
-  return { schema: 'ilmoa.design', version: DESIGN_VERSION, minRenderer: 1, id, name,
+  return { schema: 'ilmoa.design', version: 1, minRenderer: 1, id, name,
     createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString(),
     canvas: { frameW: 1000, frameH: 2000, fit: 'contain', bleed: '#101418' }, assets: [], layers: [] };
 }
@@ -93,6 +97,13 @@ export function hitTest(design, x, y) {
     if (l.visible && !l.locked && containsPoint(l, x, y)) return l.id;
   }
   return null;
+}
+
+/** 누른 요소(hit)에서 시작하는 끌기 제스처. 선택(select 뒤 결과)이 여러 개면 함께(moveMany), 하나면 혼자(move). */
+export function pickDragGesture(selection, hit, layer, x, y) {
+  return selection.length > 1 && selection.includes(hit)
+    ? { kind: 'moveMany', x, y }
+    : { kind: 'move', id: hit, sx: x, sy: y, lx: layer.x, ly: layer.y };
 }
 
 // 자석: 가운데선·가장자리·안전 영역선(40, TODO(결정필요): document 안전 여백과 같은 임시값)·다른 요소. 회전 15도 [제안].
@@ -135,6 +146,28 @@ export function fitPath(l) {
     strokes: l.strokes.map(s => ({ ...s, points: s.points.map((v, i) => round(v + (i % 2 ? top - minY : left - minX))) })) };
 }
 
+// 어느 레이어도 쓰지 않게 된 자산은 목록에서 뺀다(공유 꾸러미에 안 보이는 사진이 따라가지 않게).
+function pruneAssets(d) {
+  const used = new Set(d.layers.flatMap(l => [l.asset, l.fill?.asset, l.hourAsset, l.minuteAsset]).filter(Boolean));
+  return { ...d, assets: d.assets.filter(a => used.has(a.id)) };
+}
+/** 따라 그린 선(기준 틀 좌표) → 이미지 상자 안 0..1 다각형. 점이 많으면 고르게 줄인다. 너무 작으면 null. */
+export function cutMask(l, points) {
+  if (!Array.isArray(points) || points.length < 6 || points.length % 2 || !points.every(Number.isFinite)) return null;
+  const a = -l.rot * Math.PI / 180, out = [];
+  for (let i = 0; i < points.length; i += 2) {
+    const dx = points[i] - l.x, dy = points[i + 1] - l.y;
+    const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
+    out.push([Math.max(0, Math.min(1, rx / l.w + .5)), Math.max(0, Math.min(1, ry / l.h + .5))]);
+  }
+  const step = Math.ceil(out.length / LIMITS.maskPoints), kept = out.filter((_, i) => i % step === 0);
+  if (kept.length < 3) return null;
+  // 신발끈 공식 넓이. TODO(결정필요): 최소 넓이 1%는 PRD에 없는 임시값.
+  const area = Math.abs(kept.reduce((s, [x, y], i) => { const [nx, ny] = kept[(i + 1) % kept.length]; return s + x * ny - nx * y; }, 0)) / 2;
+  if (area < 0.01) return null;
+  return kept.flat().map(v => Math.round(v * 10000) / 10000);
+}
+
 function checkedDesign(state, design) {
   const parsed = readDesign(design);
   return parsed.design && parsed.design.layers.length === design.layers.length ? parsed.design : null;
@@ -145,8 +178,25 @@ export function editorReducer(state, action) {
   if (state.readOnly && !['select', 'undo', 'redo', 'clearNotice'].includes(action.type)) return noted(state, 'readOnly');
   switch (action.type) {
     case 'select': {
-      const ids = (action.ids ?? (action.id ? [action.id] : [])).filter(id => { const l = layerOf(d, id); return l && (!l.locked || action.fromLayers); });
+      let ids = (action.ids ?? (action.id ? [action.id] : [])).filter(id => { const l = layerOf(d, id); return l && (!l.locked || action.fromLayers); });
+      // P1 묶음: 한 요소를 누르면 묶음 전체가 선택된다. 두 번 탭(inGroup)·레이어 시트는 그 요소만.
+      if (!action.inGroup && !action.fromLayers) {
+        const groups = new Set(ids.map(id => layerOf(d, id).group).filter(Boolean));
+        ids = [...new Set([...ids, ...d.layers.filter(l => groups.has(l.group) && l.visible && !l.locked).map(l => l.id)])];
+      }
       return { ...state, selection: action.add ? [...new Set([...state.selection, ...ids])] : ids, notice: null };
+    }
+    case 'group': { // WP-2 "여러 개 선택됨 → 묶기". 묶음은 편집 전용 표시라 그림은 바뀌지 않는다.
+      const ids = (action.ids ?? state.selection).filter(id => { const l = layerOf(d, id); return l && l.type !== 'bg'; });
+      if (ids.length < 2) return noted(state, 'group');
+      const used = new Set(d.layers.map(l => l.group).filter(Boolean));
+      let n = 1; while (used.has(`G${n}`)) n++;
+      return record(state, { ...d, layers: d.layers.map(l => ids.includes(l.id) ? { ...l, group: `G${n}` } : l) }, { selection: ids });
+    }
+    case 'ungroup': {
+      const groups = new Set((action.ids ?? state.selection).map(id => layerOf(d, id)?.group).filter(Boolean));
+      if (!groups.size) return state;
+      return record(state, { ...d, layers: d.layers.map(l => groups.has(l.group) ? (({ group, ...rest }) => rest)(l) : l) });
     }
     case 'clearNotice': return { ...state, notice: null };
     case 'add': {
@@ -163,10 +213,15 @@ export function editorReducer(state, action) {
       if (d.assets.length >= EDIT_LIMITS.images) return noted(state, 'images');
       const a = action.asset;
       if (!a || !/^[A-Za-z0-9]+$/.test(a.id) || d.assets.some(x => x.id === a.id)) return noted(state, 'invalid');
-      const asBg = action.as === 'bg';
-      if (!asBg && d.layers.length >= EDIT_LIMITS.layers) return noted(state, 'layers');
+      const asBg = action.as === 'bg', asHand = ['hourAsset', 'minuteAsset'].includes(action.as);
+      if (asHand && layerOf(d, action.layerId)?.type !== 'clock.analog') return noted(state, 'invalid');
+      if (!asBg && !asHand && d.layers.length >= EDIT_LIMITS.layers) return noted(state, 'layers');
       const withAsset = { ...d, assets: [...d.assets, { id: a.id, kind: 'image', file: `assets/${a.id}.webp`, mime: 'image/webp', w: a.w, h: a.h, bytes: a.bytes, sha256: a.sha256,
         rights: { claim: ['self', 'licensed'].includes(a.claim) ? a.claim : 'unknown', note: '' } }] };
+      if (asHand) { // P1 내 이미지 바늘: 바늘 시계에 연결(옛 바늘 자산은 쓰는 곳이 없으면 뺀다)
+        const next = replaceLayer(withAsset, action.layerId, l => ({ ...l, [action.as]: a.id }));
+        return record(state, pruneAssets(next), { selection: [action.layerId] });
+      }
       if (asBg) {
         const existing = withAsset.layers.find(l => l.type === 'bg');
         const fill = { kind: 'image', asset: a.id, mode: 'cover' };
@@ -243,9 +298,7 @@ export function editorReducer(state, action) {
       const ids = action.ids ?? state.selection;
       if (!ids.length) return state;
       const layers = d.layers.filter(l => !ids.includes(l.id));
-      // 어느 레이어도 쓰지 않게 된 자산은 목록에서 뺀다(공유 꾸러미에 안 보이는 사진이 따라가지 않게).
-      const used = new Set(layers.flatMap(l => [l.asset, l.fill?.asset, l.hourAsset, l.minuteAsset]).filter(Boolean));
-      return record(state, { ...d, layers, assets: d.assets.filter(a => used.has(a.id)) }, { selection: [], drawLayerId: ids.includes(state.drawLayerId) ? null : state.drawLayerId });
+      return record(state, pruneAssets({ ...d, layers }), { selection: [], drawLayerId: ids.includes(state.drawLayerId) ? null : state.drawLayerId });
     }
     case 'duplicate': {
       const l = layerOf(d, action.id);
@@ -253,6 +306,7 @@ export function editorReducer(state, action) {
       if (d.layers.length >= EDIT_LIMITS.layers) return noted(state, 'layers');
       if (l.type === 'path' && totalPoints(d) + l.strokes.reduce((n, s) => n + s.points.length / 2, 0) > EDIT_LIMITS.points) return noted(state, 'points');
       const copy = { ...clone(l), id: newLayerId(d), x: l.x + 40, y: l.y + 40, locked: false };
+      delete copy.group; // 복제본은 원래 묶음에 끼지 않는다
       const i = d.layers.indexOf(l), layers = [...d.layers]; layers.splice(i + 1, 0, copy);
       return record(state, { ...d, layers }, { selection: [copy.id] });
     }
@@ -264,6 +318,9 @@ export function editorReducer(state, action) {
       if ('text' in props && textLength(props.text) > EDIT_LIMITS.text) return noted(state, 'text');
       if ('empty' in props && textLength(props.empty) > EDIT_LIMITS.text) return noted(state, 'text');
       if ('bind' in props && (l.type !== 'bind.text' || !BINDS.includes(props.bind))) return noted(state, 'invalid');
+      // P1 고정 배치 보조: undefined = 붙이지 않음. 배경은 붙일 수 없다.
+      if ('pin' in props && props.pin !== undefined && (l.type === 'bg' || !PINS.includes(props.pin))) return noted(state, 'invalid');
+      if ('orientation' in props && l.type !== 'timeline') return noted(state, 'invalid');
       const next = replaceLayer(d, l.id, o => ({ ...o, ...props, ...(props.style ? { style: { ...o.style, ...props.style } } : {}) }));
       const checked = checkedDesign(state, next);
       return checked ? record(state, checked) : noted(state, 'invalid');
@@ -317,6 +374,25 @@ export function editorReducer(state, action) {
       }).filter(Boolean);
       if (!changed) return state;
       return record(state, { ...d, layers }, { selection: state.selection.filter(id => layers.some(l => l.id === id)) });
+    }
+    case 'cut': { // P1 손가락으로 따라 그려 오려 내기. points는 기준 틀 절대 좌표, 1단계.
+      const l = layerOf(d, action.id);
+      if (!l || l.type !== 'image') return state;
+      if (l.locked) return noted(state, 'locked');
+      const mask = cutMask(l, action.points);
+      if (!mask) return noted(state, 'mask');
+      const checked = checkedDesign(state, replaceLayer(d, l.id, o => ({ ...o, mask })));
+      return checked ? record(state, checked) : noted(state, 'invalid');
+    }
+    case 'clearHand': { // 이미지 바늘을 기본 선 바늘로 되돌린다
+      const l = layerOf(d, action.id), key = action.key, pivot = key === 'hourAsset' ? 'hourPivot' : 'minutePivot';
+      if (l?.type !== 'clock.analog' || !['hourAsset', 'minuteAsset'].includes(key) || !l[key]) return state;
+      return record(state, pruneAssets(replaceLayer(d, l.id, o => { const { [key]: _a, [pivot]: _p, ...rest } = o; return rest; })));
+    }
+    case 'uncut': {
+      const l = layerOf(d, action.id);
+      if (!l?.mask) return state;
+      return record(state, replaceLayer(d, l.id, ({ mask, ...rest }) => rest));
     }
     case 'endDrawing': return { ...state, drawLayerId: null };
     case 'undo': {

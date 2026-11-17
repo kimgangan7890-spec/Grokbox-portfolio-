@@ -15,11 +15,18 @@ internal data class Box(val x: Double, val y: Double, val w: Double, val h: Doub
 }
 internal object ClockCheck {
     fun result(status: String, failed: List<String> = emptyList(), id: String? = null) = o("status" to status, "ok" to (status == "pass"), "failed" to failed, "clockId" to id)
+    /** geometry.js layerCenter와 같다. P1 pin은 실제 화면 가장자리로부터의 거리(기준 단위×배율). */
+    fun center(l: Obj, v: Viewport): Pair<Double, Double> {
+        val x = when (l.s("pin")) { "left" -> l.n("x") * v.scale; "right" -> v.width - (1000 - l.n("x")) * v.scale; else -> v.offsetX + l.n("x") * v.scale }
+        val y = when (l.s("pin")) { "top" -> l.n("y") * v.scale; "bottom" -> v.height - (2000 - l.n("y")) * v.scale; else -> v.offsetY + l.n("y") * v.scale }
+        return x to y
+    }
     fun bounds(l: Obj, v: Viewport): Box {
         if (l.s("type") == "bg") return Box(0.0, 0.0, v.width, v.height)
         val angle = l.n("rot") * PI / 180; val extra = if (l.s("type") == "ring24" && l.s("nextCountdownPlacement") == "below") 120.0 else 0.0
         val w = (abs(cos(angle)) * l.n("w") + abs(sin(angle)) * (l.n("h") + extra)) * v.scale; val h = (abs(sin(angle)) * l.n("w") + abs(cos(angle)) * (l.n("h") + extra)) * v.scale
-        return Box(v.offsetX + (l.n("x") - sin(angle) * extra / 2) * v.scale - w / 2, v.offsetY + (l.n("y") + cos(angle) * extra / 2) * v.scale - h / 2, w, h)
+        val (cx, cy) = center(l, v)
+        return Box(cx - sin(angle) * extra / 2 * v.scale - w / 2, cy + cos(angle) * extra / 2 * v.scale - h / 2, w, h)
     }
     fun digitalSize(l: Obj): Double { val s = l["style"].obj(); val advanceEm = if (s.s("format") == "a h:mm") 5.9 else 3.25
         return minOf(s.n("size"), l.n("h") / (if (l.b("showDate") || l.b("showWeekday")) 2 else 1), l.n("w") / advanceEm) }
