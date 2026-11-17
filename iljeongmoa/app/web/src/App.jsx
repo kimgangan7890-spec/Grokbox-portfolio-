@@ -13,6 +13,11 @@ import EventSheet from "./components/EventSheet.jsx";
 import MeetingTab from "./components/MeetingTab.jsx";
 import { parseInviteInput, stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
 import WallpaperNotice from "./components/WallpaperNotice.jsx";
+import { createIntakeController } from "./lib/intake/shareIntake.js";
+import { shareBridge } from "./lib/intake/shareBridge.js";
+import { createMockExtractCall } from "./lib/intake/mockExtractor.js";
+import { createFunctionsClient } from "./lib/functionsClient.js";
+import { uid } from "./lib/time.js";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
@@ -22,6 +27,9 @@ let onDepartureResult = () => {};
 const startJoinCode = parseInviteInput(hash().startsWith("join=") ? `#${hash()}` : "");
 if (startJoinCode) stripInviteFromUrl();
 const persistence = createAppPersistence({ store, onResult: (r) => onDepartureResult(r) });
+// IN-8: TODO(Firebase 연결) 실제 call 주입 전까지 개발용 모의 추출만 쓴다(외부 AI 호출 없음). 확인함까지만 넣는다.
+const extractClient = createFunctionsClient({ call: createMockExtractCall().call });
+const safeJournal = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })();
 
 export default function App() {
   const [data, setData] = useState(null);
@@ -98,6 +106,39 @@ export default function App() {
 
   const getState = useCallback(() => dataRef.current, []);
 
+  // IN-8 방법 1(공유하기): 받은 글은 이 컨트롤러 메모리에만 있다. 기기 기록(journal)엔 세션 ID·상태만.
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+  const [intakeView, setIntakeView] = useState(null);
+  const [intakeNotice, setIntakeNotice] = useState(null);
+  const intakeRef = useRef(null);
+  if (!intakeRef.current) {
+    intakeRef.current = createIntakeController({
+      extract: ({ text, received, requestId }) => extractClient.extractFromText({ source: "text", text, received, requestId }),
+      commit: (fn) => commitRef.current(fn), journal: safeJournal, onDiscard: () => shareBridge.discard(),
+      onChange: setIntakeView, newId: uid,
+    });
+  }
+  const dataReady = Boolean(data);
+  useEffect(() => {
+    if (!dataReady) return undefined;
+    const intake = intakeRef.current;
+    const takeShare = () => shareBridge.take().then((payload) => {
+      if (payload) { setIntakeNotice(null); setTab("add"); return intake.open(payload); }
+      return null;
+    }).catch(() => setIntakeNotice("내용을 읽지 못했어요. 글을 복사해 붙여넣기로 넣어 주세요."));
+    // 재전송보다 잔여 정리 먼저(2.7). 그다음 이번 실행의 공유를 받는다.
+    void intake.recover().then((r) => {
+      if (r.interrupted) setIntakeNotice("지난번 가져오기가 중간에 끝나 받은 글을 지웠어요. 필요하면 다시 공유해 주세요.");
+    }).finally(takeShare);
+    return shareBridge.listen(takeShare);
+  }, [dataReady]);
+  useEffect(() => {
+    if (intakeView?.state !== "failed" || intakeView.retryUntil == null) return undefined;
+    const t = setTimeout(() => intakeRef.current.expireIfStale(), Math.max(0, intakeView.retryUntil - Date.now()) + 1000);
+    return () => clearTimeout(t);
+  }, [intakeView?.state, intakeView?.retryUntil]);
+
   const setPref = useCallback((name, value) => {
     setPrefs((p) => ({ ...p, [name]: value }));
     store.savePref(name, value);
@@ -137,7 +178,8 @@ export default function App() {
           <CalendarTab data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} viewMonth={viewMonth}
             goKey={goKey} shiftMonth={shiftMonth} openSheet={openSheet} goTab={setTab} storageOk={storageOk} />
         )}
-        {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
+        {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet}
+          intake={intakeRef.current} intakeView={intakeView} intakeNotice={intakeNotice} devPaste={!shareBridge.available()} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} openMeetings={() => setTab("meet")} />}
         {/* 생성·참여는 일정 추가 없이, 패널의 명시 확인만 기존 저장 경로로 반영한다. */}

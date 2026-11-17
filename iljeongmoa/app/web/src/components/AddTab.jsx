@@ -1,12 +1,20 @@
 import { useState } from "react";
 import { DOW, SRC, ymd, day0, normTime, normDate, uid } from "../lib/time.js";
 import { manualTravelFields, MISSING_TRAVEL, travelQuality, travelQualityLabel } from "../lib/travel.js";
+import { rebaseCandidate } from "../lib/intake/shareIntake.js";
+import ShareIntakePanel from "./ShareIntakePanel.jsx";
 
-export default function AddTab({ data, ctx, commit, selKey, openSheet }) {
+export default function AddTab({ data, ctx, commit, selKey, openSheet, intake = null, intakeView = null, intakeNotice = null, devPaste = false }) {
   const tKey = ymd(day0(ctx.now));
   const n = data.pending.length;
   return (
     <section>
+      {intake && (intakeView || devPaste || intakeNotice) && <>
+        <h2>공유 받은 글에서 일정 뽑기</h2>
+        {intakeNotice && <p className="note">{intakeNotice}</p>}
+        <ShareIntakePanel session={intakeView} intake={intake} devPaste={devPaste} />
+      </>}
+
       <h2>직접 입력</h2>
       <div className="panel">
         <p className="note">제목·날짜·시간을 적어 바로 달력에 등록해요.</p>
@@ -55,10 +63,15 @@ function PendingCard({ p, tKey, commit }) {
     <div className={`pcard${p.unsure ? " unsure" : ""}`}>
       <div className="meta">
         <span className={`chip src-${p.source || "other"}`}>{SRC[p.source] || "기타"}</span>
-        {p.received && <span>받은 날 {p.received}</span>}
+        {p.received && !p.dateExpr && <span>받은 날 {p.received}</span>}
         {p.unsure && <span className="chip warn">해석 애매 · 날짜 확인</span>}
         {p.date && p.date < tKey && <span className="chip warn">이미 지난 날짜</span>}
       </div>
+      {p.dateExpr && (
+        <label>기준일(받은 날) · “{p.dateExpr}”
+          <input type="date" value={p.received || ""} onChange={(e) => { const next = rebaseCandidate(p, e.target.value); if (next !== p) patch(next); }} />
+        </label>
+      )}
       <label>제목<input value={p.title || ""} onChange={(e) => patch({ title: e.target.value })} /></label>
       {p.recur ? (
         <div className="row">

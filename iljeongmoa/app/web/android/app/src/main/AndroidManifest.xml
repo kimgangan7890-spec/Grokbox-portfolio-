@@ -53,6 +53,13 @@
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/zip" />
             </intent-filter>
+            <!-- IN-8 방법 1 / IN-1·IN-5: 다른 앱 공유 시트에서 글 받기. 권한·서비스 없음. 원문은 메모리에만(ShareIntakePlugin).
+                 TODO(DQ-69): 방법 1만. TODO(DQ-74): image/*·SEND_MULTIPLE은 한도 승인 전이라 선언하지 않는다. TODO(V73): 카톡 실기기 MIME 확인. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
 
         </activity>
 
