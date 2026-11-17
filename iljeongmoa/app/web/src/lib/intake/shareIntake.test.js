@@ -53,6 +53,12 @@ describe("상대 날짜(기준일 계산)", () => {
     expect(findTime("3시 5명")).toMatchObject({ time: "03:00", unsure: true });
     expect(findTime("7시 30분")).toMatchObject({ time: "07:30" });
     expect(findTime("7:30")).toMatchObject({ time: "07:30" });
+    expect(findTime("오후 7시 30 저녁")).toMatchObject({ time: "19:30", unsure: false });
+    expect(findTime("오후 7시30")).toMatchObject({ time: "19:30", unsure: false });
+    expect(findTime("오후 7시 30분")).toMatchObject({ time: "19:30", unsure: false });
+    expect(findTime("오후 7시 3인")).toMatchObject({ time: "19:00", unsure: true });
+    expect(findTime("오후 3시 5명")).toMatchObject({ time: "15:00", unsure: true });
+    expect(findTime("오후 7시 75")).toMatchObject({ time: "19:00", unsure: true });
     expect(ruleExtract("다음 주 화 7시 3인 저녁", "2026-11-15")[0]).toMatchObject({ title: "3인 저녁", start: null, timeUnsure: true });
     expect(findTime("밤 12시")).toMatchObject({ time: "00:00", dayOffset: 1 });
     expect(findTime("오전 12시")?.time).toBe("00:00");

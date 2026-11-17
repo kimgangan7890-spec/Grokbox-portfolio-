@@ -78,13 +78,17 @@ export function resolveDateExpr(expr, referenceDate) {
 /** "오후 3시", "15시 30분", "3:30", "15:00" → 시각 후보. 표시 없는 1~12시는 확인 필요. */
 export function findTime(text) {
   if (typeof text !== "string") return null;
-  const m = text.match(/(오전|오후|저녁|밤|낮|아침)?\s*(\d{1,2})(?::(\d{2})|\s*시(?!간)(?:\s*(반|\d{1,2}\s*분))?)/);
+  const m = text.match(/(오전|오후|저녁|밤|낮|아침)?\s*(\d{1,2})(?::(\d{2})|\s*시(?!간)(?:\s*(반|\d{1,2}\s*분)|\s*(\d{1,2})(?![가-힣\d]))?)/);
   if (!m) return null;
   let h = +m[2];
-  const min = m[3] ? +m[3] : m[4] === "반" ? 30 : m[4] ? parseInt(m[4], 10) : 0;
+  // "7시 30 저녁"·"7시30"처럼 "분" 없이 쓴 분(0~59)도 읽는다. 숫자 뒤에 한글이 붙으면("3인") 분이 아니다.
+  const bare = m[5] !== undefined ? parseInt(m[5], 10) : null;
+  const min = m[3] ? +m[3] : m[4] === "반" ? 30 : m[4] ? parseInt(m[4], 10) : bare !== null && bare <= 59 ? bare : 0;
   if (h > 23 || min > 59) return null;
+  // 분으로 못 읽은 숫자가 시 뒤에 남아 있으면(예: "7시 3인", "7시 75") 분을 버린 것이므로 애매 표시.
+  const droppedMinute = !m[3] && !m[4] && (bare !== null ? bare > 59 : /^\s*\d/.test(text.slice(m.index + m[0].length)));
   // TODO(사용자 결정: 오전·오후 없는 시각): 오후를 기본으로 볼지는 결정 전이다.
-  const unsure = !m[1] && h >= 1 && h <= 12;
+  const unsure = (!m[1] && h >= 1 && h <= 12) || droppedMinute;
   if (["오후", "저녁", "밤"].includes(m[1]) && h < 12) h += 12;
   if (m[1] === "낮" && h < 6) h += 12;
   if ((m[1] === "밤" || m[1] === "오전") && h === 12) h = 0;
