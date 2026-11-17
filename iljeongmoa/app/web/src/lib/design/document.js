@@ -1,6 +1,6 @@
 // WP-5. Only this allowlist may cross the design serialization boundary (S1/S2/S5/S6).
-// 축1 P1: 형식 2(timeline·free.today·mask·pin·group)를 더했다. P1 필드를 쓰지 않는 디자인은 계속 형식 1로
-// 읽고 쓴다(옛 앱이 P0 디자인을 그대로 열도록). P1 그리기 필드가 있으면 minRenderer 2.
+// 축1 P1: 형식 2(timeline·free.today·mask·pin·group)를 더했다. WP-5 버전 규칙 4: 옛 형식(1)도 그대로 읽고,
+// 저장은 항상 현재 형식(DESIGN_VERSION)으로 쓴다. minRenderer는 그리기에 필요한 가장 낮은 렌더러(P1 그리기 필드가 있으면 2).
 export const DESIGN_VERSION = 2;
 export const RENDERER_VERSION = 2;
 export const LIMITS = Object.freeze({ packed: 8 * 1024 * 1024, unpacked: 32 * 1024 * 1024,
@@ -74,7 +74,9 @@ function layer(l) {
   // P1 고정 배치 보조(WP-5 좌표 규칙 4): 실제 화면 가장자리 기준. 모르는 값은 버린다(버전 규칙 1). 배경은 항상 화면 전체.
   if (l.type !== 'bg' && PINS.includes(l.pin)) out.pin = l.pin;
   // P1 묶음(WP-3 group): 편집 전용 묶음 id. 그리기에는 영향이 없어 옛 렌더러도 모든 요소를 그린다.
-  if (l.group !== undefined) out.group = id(l.group);
+  // 올바른 id가 아니면 그 요소의 group만 버린다(묶음에서 뺌, 버전 규칙 1). 디자인은 열린다.
+  // TODO(결정필요): 묶음 저장 방식(속성 방식 제안)은 미확정.
+  if (typeof l.group === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(l.group)) out.group = l.group;
   if (['clock.digital', 'clock.analog', 'ring24', 'text', 'bind.text', 'timeline'].includes(l.type)) out.style = style(l.style);
   if (l.type === 'bg') out.fill = fill(l.fill);
   if (l.type === 'text') out.text = str(l.text);
@@ -122,12 +124,11 @@ function layer(l) {
   }
   return out;
 }
-/** 이 문서를 담을 수 있는 가장 낮은 형식/렌더러 버전. P0 요소만 쓰면 1·1(옛 앱 호환). */
+/** 저장할 형식 버전(항상 현재 형식, 버전 규칙 4)과 그리기에 필요한 가장 낮은 렌더러 버전(P0 그리기만 쓰면 1). */
 export function designFeatures(layers) {
   const render = layers.some(l => l.type === 'timeline' || (l.type === 'bind.text' && l.bind === 'free.today')
     || l.mask || l.pin || l.hourPivot || l.minutePivot);
-  const format = render || layers.some(l => l.group);
-  return { version: format ? 2 : 1, minRenderer: render ? 2 : 1 };
+  return { version: DESIGN_VERSION, minRenderer: render ? 2 : 1 };
 }
 export function readDesign(input) {
   try {

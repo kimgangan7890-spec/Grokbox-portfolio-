@@ -1,7 +1,7 @@
 // 축1 P1: WP-3 P1 요소(timeline·free.today·이미지 바늘·오려 내기·묶음)와 WP-5 pin. 형식 호환과 그리기 계획을 검사한다.
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/parity.json';
-import { readDesign, serializeDesign, designFeatures } from './document.js';
+import { readDesign, serializeDesign, designFeatures, DESIGN_VERSION } from './document.js';
 import { createRenderPlan, freeToday, HAND_PIVOT } from './renderPlan.js';
 import { checkClock } from './clockCheck.js';
 import { bounds, viewport } from './geometry.js';
@@ -15,11 +15,15 @@ const texts = layer => layer.items.filter(i => i.op === 'text').map(i => i.text)
 const base = (layers, extra = {}) => ({ ...structuredClone(sampleDesign), layers: [structuredClone(sampleDesign.layers[1]), ...layers], ...extra });
 const plan = (design, extra = {}) => createRenderPlan({ design, snapshot: sampleSnapshot(), now: new Date('2027-03-04T11:40:00+09:00'), tz: 'Asia/Seoul', width: 1080, height: 2400, ...extra });
 
-describe('WP-5 형식 호환 (P0 디자인은 형식 1 그대로)', () => {
-  it('P0 요소만 쓴 디자인은 version 1 · minRenderer 1로 읽고 쓴다', () => {
+describe('WP-5 형식 호환 (버전 규칙 4: 옛 형식도 읽고, 저장은 현재 형식)', () => {
+  it('옛 형식(version 1) 디자인을 읽으면 경고 없이 열리고, 저장하면 현재 형식으로 쓴다 · P0 그리기만 쓰면 minRenderer 1', () => {
+    expect(sampleDesign.version).toBe(1);
+    const r = readDesign(sampleDesign);
+    expect(r.status).toBe('ok'); expect(r.warnings).toEqual([]);
+    expect(r.design.version).toBe(DESIGN_VERSION);
     const json = JSON.parse(serializeDesign(sampleDesign));
-    expect(json.version).toBe(1); expect(json.minRenderer).toBe(1);
-    expect(readDesign(sampleDesign).warnings).toEqual([]);
+    expect(json.version).toBe(DESIGN_VERSION); expect(DESIGN_VERSION).toBe(2); expect(json.minRenderer).toBe(1);
+    expect(r.design.layers).toEqual(readDesign(json).design.layers); // 다시 읽어도 내용이 같다
   });
   it('P0 고정본(축1 P0 사례)의 기대 계획이 그대로다', () => {
     // 고정본 앞 26건은 P0에서 검토된 것. 뒤에만 더했는지와 내용이 같은지를 parity.test.js가 본다.
@@ -41,15 +45,21 @@ describe('WP-5 형식 호환 (P0 디자인은 형식 1 그대로)', () => {
     expect(r.warnings).toEqual([]); // 이 앱(렌더러 2)은 경고 없이 연다
     expect(JSON.parse(serializeDesign(d)).version).toBe(version);
   });
-  it('P1 기능을 지우면 다시 형식 1로 저장된다(옛 앱이 그대로 연다)', () => {
-    expect(designFeatures([{ type: 'text' }])).toEqual({ version: 1, minRenderer: 1 });
+  it('P1 그리기 기능을 지우면 minRenderer는 1로 돌아가고 형식은 현재 형식 그대로다', () => {
+    expect(designFeatures([{ type: 'text' }])).toEqual({ version: DESIGN_VERSION, minRenderer: 1 });
   });
-  it('모르는 pin 값은 버리고, 잘못된 mask·group·중심점은 문서 실패(알려진 구조의 잘못된 값)', () => {
+  it('잘못된 group 값이 있어도 디자인은 열리고, 그 요소만 묶음이 없다', () => {
+    const r = readDesign(base([{ id: 'a', type: 'text', text: 'a', group: 'G1' }, { id: 'b', type: 'text', text: 'b', group: 'G1' },
+      { id: 'c', type: 'text', text: 'c', group: { id: 'G1' } }, { id: 'e', type: 'text', text: 'e', group: '../x' }, { id: 'f', type: 'text', text: 'f', group: 7 }]));
+    expect(r.status).toBe('ok');
+    expect(Object.fromEntries(r.design.layers.slice(1).map(l => [l.id, l.group]))).toEqual({ a: 'G1', b: 'G1', c: undefined, e: undefined, f: undefined });
+    expect(r.design.layers.slice(1).filter(l => 'group' in l).map(l => l.id)).toEqual(['a', 'b']);
+  });
+  it('모르는 pin 값은 버리고, 잘못된 mask·중심점은 문서 실패(알려진 구조의 잘못된 값)', () => {
     expect(readDesign(base([{ id: 't', type: 'text', pin: 'middle' }])).design.layers[1].pin).toBeUndefined();
     expect(readDesign(base([{ id: 'bg', type: 'bg', pin: 'top' }])).design.layers[1].pin).toBeUndefined();
     for (const bad of [{ mask: [0, 0, 1] }, { mask: [0, 0, 1, 1, 2, 0] }, { mask: 'x' }, { mask: Array(1002).fill(0) }])
       expect(readDesign(base([{ id: 'i', type: 'image', asset: 'a', ...bad }])).status).toBe('broken');
-    expect(readDesign(base([{ id: 't', type: 'text', group: '../x' }])).status).toBe('broken');
     expect(readDesign(base([{ id: 'c', type: 'clock.analog', hourPivot: { x: 2 } }])).status).toBe('broken');
   });
   it('timeline·free.today는 일정 값 없이 연결 이름만 저장한다(S1)', () => {

@@ -2,7 +2,8 @@ package com.ilmoa.app.wallpaper
 
 internal object DesignDocument {
     const val MAX_BYTES = 8 * 1024 * 1024
-    // 축1 P1: 형식 2(timeline·free.today·mask·pin·group). P1 필드를 안 쓰면 형식 1·minRenderer 1 그대로(document.js와 같다).
+    // 축1 P1: 형식 2(timeline·free.today·mask·pin·group). 옛 형식도 읽고, 정규화 결과는 항상 현재 형식(WP-5 버전 규칙 4, document.js와 같다).
+    // minRenderer는 P1 그리기 필드가 있을 때만 2.
     const val DESIGN_VERSION = 2
     const val RENDERER_VERSION = 2
     const val MAX_MASK_POINTS = 500
@@ -57,7 +58,8 @@ internal object DesignDocument {
             "w" to num(l, "w", 600.0, 1.0), "h" to num(l, "h", 600.0, 1.0), "rot" to num(l, "rot", 0.0, -360.0, 360.0),
             "opacity" to num(l, "opacity", 1.0, 0.0, 1.0), "visible" to bool(l, "visible", true), "locked" to bool(l, "locked", false), "name" to str(l, "name", max = 80)).toMutableMap()
         if (type != "bg" && l.s("pin") in pins) out["pin"] = l.s("pin")
-        if (l.containsKey("group")) out["group"] = id(l["group"])
+        // 잘못된 group 값은 그 요소의 group만 버린다(디자인은 열림, document.js와 같다). TODO(결정필요): 묶음 저장 방식 미확정.
+        (l["group"] as? String)?.takeIf { Regex("[A-Za-z0-9_-]{1,80}").matches(it) }?.let { out["group"] = it }
         if (type in listOf("clock.digital", "clock.analog", "ring24", "text", "bind.text", "timeline")) {
             require(!l.containsKey("style") || l["style"] is Map<*, *>)
             out["style"] = style(l["style"])
@@ -104,8 +106,7 @@ internal object DesignDocument {
         val minRenderer = num(d, "minRenderer", 1.0, 1.0, 100000.0); require(minRenderer % 1 == 0.0)
         val name = str(d, "name", "이름 없는 디자인", 30); require(name.isNotEmpty())
         val render = layers.any { it["type"] == "timeline" || (it["type"] == "bind.text" && it["bind"] == "free.today") || listOf("mask", "pin", "hourPivot", "minutePivot").any { k -> it.containsKey(k) } }
-        val version = if (render || layers.any { it.containsKey("group") }) 2 else 1
-        val out = o("schema" to "ilmoa.design", "version" to version, "minRenderer" to (if (minRenderer > RENDERER_VERSION) minRenderer else if (render) 2.0 else 1.0), "id" to id(d["id"]), "name" to name,
+        val out = o("schema" to "ilmoa.design", "version" to DESIGN_VERSION, "minRenderer" to (if (minRenderer > RENDERER_VERSION) minRenderer else if (render) 2.0 else 1.0), "id" to id(d["id"]), "name" to name,
             "canvas" to o("frameW" to 1000, "frameH" to 2000, "fit" to "contain", "bleed" to colorAt(c, "bleed", "#101418")), "assets" to assets, "layers" to layers).toMutableMap()
         if (d["author"].obj().containsKey("nick")) out["author"] = o("nick" to str(d["author"].obj(), "nick", max = 30))
         for (key in listOf("createdAt", "updatedAt")) if (d.containsKey(key)) { require(d.s(key).endsWith("Z")); Time.iso(d.s(key)); out[key] = d[key] }

@@ -6,7 +6,7 @@ PRD_v2 WP-3/4/5/9, SNAP-1~3, DEP-1의 구현 규칙이다. 미결정 DQ를 승�
 
 - `schema=ilmoa.design`, `version=1`, `minRenderer=1`, `canvas={frameW:1000,frameH:2000,fit:"contain",bleed}`, `assets`, `layers`.
 - 공통 요소 속성은 `id/type/x/y/w/h/rot/opacity/visible/locked/name`. `layers[0]`이 맨 뒤다. 잠금은 편집 선택에만 영향을 준다. 숨김은 그리지 않는다.
-- P0 요소: `bg`, `clock.digital`, `clock.analog`, `ring24`, `text`, `bind.text`, `image`, `shape`, `path`. P1 요소·속성은 아래 "축1 P1 추가 규칙"을 따른다. 알려진 구조의 잘못된 값은 문서 전체 실패로 처리한다. 알 수 없는 종류/속성은 버린다. 미래 버전/minRenderer는 경고와 함께 아는 필드를 읽는다. 저장은 v1로 정규화한다.
+- P0 요소: `bg`, `clock.digital`, `clock.analog`, `ring24`, `text`, `bind.text`, `image`, `shape`, `path`. P1 요소·속성은 아래 "축1 P1 추가 규칙"을 따른다. 알려진 구조의 잘못된 값은 문서 전체 실패로 처리한다. 알 수 없는 종류/속성은 버린다. 미래 버전/minRenderer는 경고와 함께 아는 필드를 읽는다. 옛 형식 버전도 그대로 읽고, 저장은 항상 현재 형식 버전(지금 2)으로 정규화한다(PRD WP-5 버전 규칙 4).
 - 디자인은 읽을 때도 쓸 때도 허용 필드만 새로 만든다. 계산 결과, 스냅샷, 원본 일정, 계정·기기 정보, 검사 결과, 편집 캐시는 들어갈 자리가 없다. `author.nick`만 허용한다. 고정 글자·이름·사진에 사람이 직접 쓴 개인정보는 자동 제거할 수 없다(S8). P0-B 공유 확인에서 모든 고정 글자와 이미지 목록을 보여 줘야 한다.
 - S3 미리보기/비교 자료는 고정 가짜 일정만 사용한다. 미리보기 화면은 내 일정 저장소를 읽지 않는다. 시계는 현재 기기 시각이며 같은 시각 비교 fixture는 시간을 고정한다.
 - S4 이미지는 디코드→새 캔버스→WebP로 재인코딩한다. 새 영숫자 파일명만 사용하며 원본 메타데이터/파일명을 복사하지 않는다. 렌더러는 파일을 읽기만 하며 재인코딩/쓰기/네트워크/일정 로그를 하지 않는다.
@@ -83,9 +83,9 @@ R1/R2/R3: visible && screenOn && surfaceReady일 때만 그리기. 숨김/화면
 
 PRD_v2 WP-3/5의 P1 요소와 WP-11. 미결정 DQ를 승인한 문서가 아니다. 웹 `document.js`/`renderPlan.js`/`geometry.js`와 Android `DesignDocument.kt`/`RenderPlan.kt`/`ClockCheck.kt`가 같은 규칙을 쓰고, `fixtures/parity.json`의 `p1-*` 사례(뒤에만 추가, P0 26건 불변)로 비교한다.
 
-- 형식 버전: 형식 2 = `timeline` 종류, `free.today` 연결, `image.mask`, 공통 `pin`, 공통 `group`, `clock.analog.hourPivot/minutePivot`. 읽은 문서가 이 중 하나라도 쓰면 `version:2`, 그리기에 영향을 주는 것(group 제외)이 있으면 `minRenderer:2`. 하나도 안 쓰면 계속 `version:1, minRenderer:1`로 읽고 쓴다(옛 앱이 P0 디자인을 경고 없이 연다). 옛 앱은 형식 2 파일에 "앱을 업데이트해 주세요"를 보이고 아는 것만 그린다. 앱 렌더러 버전은 2.
+- 형식 버전: 형식 2 = `timeline` 종류, `free.today` 연결, `image.mask`, 공통 `pin`, 공통 `group`, `clock.analog.hourPivot/minutePivot`. PRD WP-5 버전 규칙 4대로 `version:1` 문서도 그대로 읽어 메모리에서 형식 2로 올리고, 저장은 P1 기능을 쓰지 않아도 항상 `version:2`로 쓴다. `minRenderer`는 그리기에 영향을 주는 것(group 제외)이 있을 때만 2, 없으면 1. 그리기 계획은 형식 버전과 무관하다(형식 1 입력 고정본의 계획이 그대로). 옛 앱(형식 1)은 형식 2 파일에 "앱을 업데이트해 주세요"를 보이고 아는 것만 그린다 — P0 디자인도 새 앱에서 저장하면 옛 앱에서 이 안내가 뜬다. 앱 렌더러 버전은 2.
 - `pin: top|bottom|left|right`(WP-5 좌표 규칙 4, 하나만): 붙인 축은 기준 틀 대신 실제 화면 가장자리로부터의 거리(기준 단위×배율)로 놓는다. `top: y·s`, `bottom: H−(2000−y)·s`, `left: x·s`, `right: W−(1000−x)·s`. 레이어 변환과 시계 검사(C4~C6 AABB) 모두 이 중심을 쓴다. 배경에는 없다. 모르는 값은 버린다.
-- `group`(영숫자 id): 편집 전용 묶음 표시. 그림·검사에 영향이 없다. 한 요소를 누르면 묶음 전체가 선택되고 두 번 탭은 그 요소만. TODO(결정필요): PRD 표는 `group`을 요소 종류로 적었지만, 옛 렌더러가 묶음 안 요소(시계 포함)를 통째로 건너뛰지 않도록 속성 방식을 제안·구현했다.
+- `group`(영숫자 id): 편집 전용 묶음 표시. 올바른 id가 아닌 값은 그 요소의 `group`만 버리고(묶음에서 뺌) 디자인은 연다(버전 규칙 1, 웹·Kotlin 같음). 그림·검사에 영향이 없다. 한 요소를 누르면 묶음 전체가 선택되고 두 번 탭은 그 요소만. TODO(결정필요): PRD 표는 `group`을 요소 종류로 적었지만, 옛 렌더러가 묶음 안 요소(시계 포함)를 통째로 건너뛰지 않도록 속성 방식을 제안·구현했다.
 - `timeline`(bind `segments`, `orientation: horizontal|vertical`): 요소 상자 전체가 0→24시 막대(가로는 왼→오, 세로는 위→아래). 트랙 `#28323C` rect, 오늘 스냅샷 구간을 ring24와 같이 지금 분에서 나눠 지난 부분 past 색, 나머지 palette[kind] rect(점선 없음), 마지막에 지금 위치 선(style.color, 굵기 5). 스냅샷 실패면 트랙+지금 선만. dynamic.
 - `bind.text free.today`: DEP-1 규칙 8 "오늘 남은 빈 시간" = 지금~자정 free 구간 합. 문구 "자정까지 빈 시간 N시간 M분". 오늘 구간에 free 아닌 것이 없으면 `empty` 또는 "오늘은 비었어요". 스냅샷 실패는 SNAP 안내. TODO(DQ-76): 10분 미만 처리 미정.
 - 이미지 바늘(`clock.analog.hourAsset/minuteAsset`): 연결된 자산이 모두 확인(pass)되면 바늘 이미지를 그린다. 중심점 `pivot`(이미지 안 0..1, 기본 `{x:.5,y:.9}` TODO(결정필요))을 시계 중심에 두고, 중심점→이미지 위 끝 거리 = 기본 바늘 길이(r·0.52/0.78), 폭은 자산 비율. image 명령에 `rot`(도, 레이어 중심 기준: 시침 (분%720)/2, 분침 (분%60)·6)을 더한다. 한 바늘만 이미지면 나머지는 기본 선 바늘. 하나라도 확인되지 않으면 그 레이어를 그리지 않는다. 시계 검사는 V29 전이라 여전히 `HAND_READABILITY` unavailable — 이 시계만으로는 저장·적용·공유·인증샷이 안 된다(다른 시계 필요).

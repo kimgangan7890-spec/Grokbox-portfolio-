@@ -40,10 +40,29 @@ class WallpaperContractTest {
         val d = DesignDocument.read(design(o("id" to "hands", "type" to "clock.analog", "hourAsset" to "missing", "w" to 400, "h" to 400)))
         val c = ClockCheck.check(d, Viewport(1000.0, 2000.0)); assertFalse(c.b("ok")); assertTrue("ASSET" in c.list("failed"))
     }
-    @Test fun p1FieldsKeepP0DesignsOnFormatOne() {
-        // 축1 P1: P0만 쓰면 형식 1·minRenderer 1(document.js designFeatures와 같다).
+    @Test fun oldFormatDesignsAreReadAndWrittenAsCurrentFormat() {
+        // WP-5 버전 규칙 4: 옛 형식(1)을 읽으면 현재 형식으로 정규화(=저장)된다. P0 그리기만 쓰면 minRenderer 1(document.js와 같다).
         val p0 = DesignDocument.read(design())!!
-        assertEquals(1, (p0["version"] as Number).toInt()); assertEquals(1, (p0["minRenderer"] as Number).toInt())
+        assertEquals(DesignDocument.DESIGN_VERSION, (p0["version"] as Number).toInt()); assertEquals(2, DesignDocument.DESIGN_VERSION)
+        assertEquals(1, (p0["minRenderer"] as Number).toInt())
+        val again = DesignDocument.read(p0)!!
+        assertEquals(DesignDocument.DESIGN_VERSION, (again["version"] as Number).toInt()); assertEquals(p0.list("layers"), again.list("layers"))
+        // 웹이 새 형식(2)으로 저장한 P0 디자인 파일을 Kotlin이 경고 대상 없이 읽는다.
+        val web = """{"schema":"ilmoa.design","version":2,"minRenderer":1,"id":"w","name":"w","canvas":{"frameW":1000,"frameH":2000,"fit":"contain"},"layers":[{"id":"c","type":"clock.digital"}]}"""
+        val fromWeb = DesignDocument.read(web)!!
+        assertEquals(2, (fromWeb["version"] as Number).toInt()); assertEquals(1, (fromWeb["minRenderer"] as Number).toInt())
+    }
+    @Test fun invalidGroupValueDropsOnlyThatLayersGroup() {
+        val d = DesignDocument.read(design(after = listOf(o("id" to "a", "type" to "text", "group" to "G1"), o("id" to "b", "type" to "text", "group" to o("id" to "G1")),
+            o("id" to "c", "type" to "text", "group" to "../x"), o("id" to "e", "type" to "text", "group" to 7))))
+        assertNotNull(d)
+        val layers = d!!.list("layers").drop(1).map { it.obj() }
+        assertEquals(listOf("a", "b", "c", "e"), layers.map { it.s("id") })
+        assertEquals("G1", layers[0]["group"]); assertTrue(layers.drop(1).none { it.containsKey("group") })
+    }
+    @Test fun p1FieldsSetMinRendererOnlyWhenDrawingNeedsIt() {
+        val p0 = DesignDocument.read(design())!!
+        assertEquals(1, (p0["minRenderer"] as Number).toInt())
         val p1 = DesignDocument.read(design(after = listOf(o("id" to "t", "type" to "timeline", "pin" to "top", "orientation" to "vertical"))))!!
         assertEquals(2, (p1["version"] as Number).toInt()); assertEquals(2, (p1["minRenderer"] as Number).toInt())
         val t = p1.list("layers")[1].obj(); assertEquals("top", t.s("pin")); assertEquals("vertical", t.s("orientation")); assertEquals("segments", t.s("bind"))
