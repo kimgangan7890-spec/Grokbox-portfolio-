@@ -18,8 +18,8 @@ object ShareIntakeRules {
      * 최근 앱 목록에서 다시 연 경우(프로세스 중단 뒤 포함) 예전 공유 인텐트가 다시 오므로 받지 않는다.
      * 이미 정리한 원문이 새 세션으로 되살아나지 않게 한다(2.7 화면/앱 종료 행).
      */
-    fun route(action: String?, mime: String?, flags: Int): Route {
-        if (flags and FLAG_FROM_HISTORY != 0) return Route.NONE
+    fun route(action: String?, mime: String?, flags: Int, restoredInitial: Boolean = false, alreadyHandled: Boolean = false): Route {
+        if (flags and FLAG_FROM_HISTORY != 0 || restoredInitial || alreadyHandled) return Route.NONE
         val type = mime?.lowercase() ?: return Route.NONE
         return when {
             action == ACTION_SEND && type.startsWith("text/") -> Route.TEXT
@@ -29,6 +29,9 @@ object ShareIntakeRules {
             else -> Route.NONE
         }
     }
+
+    /** 이전 세션 정리가 그 사이 도착한 새 공유를 비우지 않게 한다. */
+    fun matchesSession(pendingId: String?, requestedId: String?): Boolean = pendingId != null && pendingId == requestedId
 
     /** 메일 공유(IN-5)의 제목을 본문 앞에 붙인다. 본문에 이미 있으면 붙이지 않는다. */
     fun compose(subject: CharSequence?, text: CharSequence?): String {

@@ -2,6 +2,8 @@ package com.ilmoa.app.intake
 
 import com.ilmoa.app.intake.ShareIntakeRules.Route
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShareIntakeRulesTest {
@@ -17,6 +19,18 @@ class ShareIntakeRulesTest {
     @Test fun relaunchFromRecentsAfterProcessDeathDoesNotRestoreOldShare() {
         assertEquals(Route.NONE, ShareIntakeRules.route(send, "text/plain", ShareIntakeRules.FLAG_FROM_HISTORY))
         assertEquals(Route.NONE, ShareIntakeRules.route(send, "text/plain", ShareIntakeRules.FLAG_FROM_HISTORY or 0x10000000))
+    }
+
+    @Test fun restoredInitialShareAndSameIntentRedeliveryAreIgnored() {
+        assertEquals(Route.NONE, ShareIntakeRules.route(send, "text/plain", 0, restoredInitial = true))
+        assertEquals(Route.NONE, ShareIntakeRules.route(send, "text/plain", 0, alreadyHandled = true))
+        assertEquals(Route.TEXT, ShareIntakeRules.route(send, "text/plain", 0)) // 새 공유는 받는다
+    }
+
+    @Test fun oldSessionCleanupCannotClearNewPendingShare() {
+        assertFalse(ShareIntakeRules.matchesSession("new", "old"))
+        assertFalse(ShareIntakeRules.matchesSession("new", null))
+        assertTrue(ShareIntakeRules.matchesSession("new", "new"))
     }
 
     @Test fun designFileAndLauncherIntentsAreNotText() {

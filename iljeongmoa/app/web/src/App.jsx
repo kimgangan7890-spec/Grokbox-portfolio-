@@ -115,7 +115,7 @@ export default function App() {
   if (!intakeRef.current) {
     intakeRef.current = createIntakeController({
       extract: ({ text, received, requestId }) => extractClient.extractFromText({ source: "text", text, received, requestId }),
-      commit: (fn) => commitRef.current(fn), journal: safeJournal, onDiscard: () => shareBridge.discard(),
+      commit: (fn) => commitRef.current(fn), journal: safeJournal, onDiscard: (id) => shareBridge.discard(id),
       onChange: setIntakeView, newId: uid,
     });
   }
@@ -123,15 +123,19 @@ export default function App() {
   useEffect(() => {
     if (!dataReady) return undefined;
     const intake = intakeRef.current;
+    let interruptedId = null;
+    let recovered = false;
     const takeShare = () => shareBridge.take().then((payload) => {
+      if (payload?.inputSessionId && payload.inputSessionId === interruptedId) return shareBridge.discard(payload.inputSessionId);
       if (payload) { setIntakeNotice(null); setTab("add"); return intake.open(payload); }
       return null;
     }).catch(() => setIntakeNotice("내용을 읽지 못했어요. 글을 복사해 붙여넣기로 넣어 주세요."));
     // 재전송보다 잔여 정리 먼저(2.7). 그다음 이번 실행의 공유를 받는다.
     void intake.recover().then((r) => {
+      interruptedId = r.inputSessionId ?? null;
       if (r.interrupted) setIntakeNotice("지난번 가져오기가 중간에 끝나 받은 글을 지웠어요. 필요하면 다시 공유해 주세요.");
-    }).finally(takeShare);
-    return shareBridge.listen(takeShare);
+    }).finally(() => { recovered = true; void takeShare(); });
+    return shareBridge.listen(() => { if (recovered) void takeShare(); });
   }, [dataReady]);
   useEffect(() => {
     if (intakeView?.state !== "failed" || intakeView.retryUntil == null) return undefined;

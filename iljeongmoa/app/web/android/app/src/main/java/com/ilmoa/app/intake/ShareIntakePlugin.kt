@@ -7,6 +7,8 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.ilmoa.app.MainActivity
+import java.util.UUID
 
 /**
  * 공유 시트로 받은 글을 웹으로 한 번만 넘긴다(IN-8 방법 1, IN-1·IN-5와 같은 경로).
@@ -16,11 +18,13 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "ShareIntake")
 class ShareIntakePlugin : Plugin() {
     private var pending: JSObject? = null
+    private val handledExtra = "com.ilmoa.app.intake.HANDLED"
 
     @Suppress("DEPRECATION")
     private fun read(intent: Intent?): JSObject? {
         intent ?: return null
-        val route = ShareIntakeRules.route(intent.action, intent.type, intent.flags)
+        val restoredInitial = (activity as? MainActivity)?.isRestoredInitialIntent(intent) == true
+        val route = ShareIntakeRules.route(intent.action, intent.type, intent.flags, restoredInitial, intent.getBooleanExtra(handledExtra, false))
         val items = JSArray()
         when (route) {
             ShareIntakeRules.Route.NONE -> return null
@@ -30,7 +34,10 @@ class ShareIntakePlugin : Plugin() {
             // URI를 열지도, 웹에 넘기지도 않는다. 웹이 "사진은 아직 받지 않아요"로 거절한다.
             ShareIntakeRules.Route.IMAGE -> items.put(JSObject().put("type", "image").put("mime", intent.type))
         }
-        return JSObject().put("status", "ok").put("receivedAt", System.currentTimeMillis()).put("items", items)
+        // 같은 Intent 객체가 다시 전달되어도 새 세션을 만들지 않는다. 표식에는 원문이 없다.
+        intent.putExtra(handledExtra, true)
+        return JSObject().put("status", "ok").put("inputSessionId", UUID.randomUUID().toString())
+            .put("receivedAt", System.currentTimeMillis()).put("items", items)
     }
     private fun text(mime: String?, value: String) = JSObject().put("type", "text").put("mime", mime ?: "text/plain").put("text", value)
 
@@ -51,8 +58,11 @@ class ShareIntakePlugin : Plugin() {
     }
 
     @PluginMethod fun discard(call: PluginCall) {
-        pending = null
-        clearIntent()
+        val id = call.getString("inputSessionId")
+        if (ShareIntakeRules.matchesSession(pending?.getString("inputSessionId"), id)) {
+            pending = null
+            clearIntent()
+        }
         call.resolve(JSObject())
     }
 

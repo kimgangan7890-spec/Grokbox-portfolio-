@@ -10,8 +10,8 @@
  * - 확인함에는 후보만 넣는다. 일정·알림은 만들지 않는다(IN-7).
  */
 import { LIMITS, describeError } from "../functionsClient.js";
-import { normDate, normTime, normMin } from "../time.js";
-import { findDateExpr, resolveDateExpr } from "./relativeDate.js";
+import { normDate, normTime, normMin, addDays, parseYmd, ymd } from "../time.js";
+import { findDateExpr, findTime, resolveDateExpr } from "./relativeDate.js";
 
 export const INTAKE_LIMITS = {
   // TODO(DQ-74): 복수 텍스트 개수 상한은 PRD 수치 없음. 임시값 5. 승인 전에는 복수 경로 출시 불가(2.7 미리보기 행).
@@ -39,6 +39,8 @@ export function checkPayload(payload, limits = INTAKE_LIMITS) {
   const list = Array.isArray(payload?.items) ? payload.items : [];
   const texts = list.filter((x) => x?.type === "text" && typeof x.text === "string" && x.text.trim());
   const images = list.filter((x) => x?.type === "image");
+  const unknown = list.filter((x) => x?.type !== "text" && x?.type !== "image");
+  if (unknown.length) return { ok: false, reason: "UNKNOWN_UNSUPPORTED" };
   if (images.length > limits.maxImages) {
     return { ok: false, reason: texts.length ? "MIXED_UNSUPPORTED" : "IMAGE_UNSUPPORTED" };
   }
@@ -54,6 +56,7 @@ export const REJECT_MESSAGE = {
   EMPTY: "내용을 읽지 못했어요. 글을 복사해 붙여넣기로 넣어 주세요.",
   IMAGE_UNSUPPORTED: "사진 공유는 아직 받지 않아요. 글로 공유하거나 붙여넣기로 넣어 주세요.",
   MIXED_UNSUPPORTED: "글과 사진을 함께 받지 않아요. 글만 골라 다시 공유해 주세요.",
+  UNKNOWN_UNSUPPORTED: "읽을 수 없는 항목이 섞여 있어요. 글만 골라 다시 공유해 주세요.",
   TOO_MANY: `한 번에 ${INTAKE_LIMITS.maxTextItems}개까지 받아요. 나눠서 다시 공유해 주세요.`,
 };
 
@@ -62,7 +65,10 @@ export function previewDates(text, referenceDate) {
   if (!normDate(referenceDate)) return [];
   return String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
     .map((line) => ({ line, hit: findDateExpr(line, referenceDate) })).filter((x) => x.hit)
-    .map(({ line, hit }) => ({ line: line.slice(0, 80), expr: hit.expr, date: hit.date, unsure: hit.unsure || hit.date === null }));
+    .map(({ line, hit }) => { const t = findTime(line);
+      return { line: line.slice(0, 80), expr: hit.expr,
+        date: hit.date && t?.dayOffset ? ymd(addDays(parseYmd(hit.date), t.dayOffset)) : hit.date,
+        unsure: hit.unsure || hit.date === null || Boolean(t?.unsure) }; });
 }
 
 /** 같은 입력(내용+기준일)은 같은 requestId → 서버 중복 호출·차감 방지(LIM-2), 확인함 중복 방지 키로도 쓴다. 원문은 담지 않는다. */
@@ -92,9 +98,10 @@ export function toCandidates(items, { intakeKey, referenceDate, newId }) {
       note: raw?.note ? String(raw.note).trim().slice(0, 160) : null,
       detail: raw?.detail ? String(raw.detail).trim().slice(0, 400) : null,
       unsure: Boolean(raw?.unsure) || (date !== null && date < referenceDate) || (dateExpr !== null && date === null),
+      timeUnsure: Boolean(raw?.timeUnsure),
       travelMin: normMin(raw?.travel_min ?? raw?.travelMin),
       bring: Array.isArray(raw?.bring) ? raw.bring.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [],
-      received: referenceDate, dateExpr, intakeKey,
+      received: referenceDate, dateExpr, timeDayOffset: raw?.timeDayOffset === 1 ? 1 : 0, intakeKey,
     };
   }).filter((x) => x.title);
 }
@@ -113,7 +120,8 @@ export function rebaseCandidate(p, referenceDate) {
   const ref = normDate(referenceDate);
   if (!ref) return p;
   if (!p.dateExpr) return { ...p, received: ref };
-  const date = resolveDateExpr(p.dateExpr, ref);
+  const resolved = resolveDateExpr(p.dateExpr, ref);
+  const date = resolved && p.timeDayOffset ? ymd(addDays(parseYmd(resolved), p.timeDayOffset)) : resolved;
   const bareDow = findDateExpr(p.dateExpr, ref)?.unsure === true;
   return { ...p, received: ref, date: date ?? p.date, unsure: date === null || bareDow || date < ref };
 }
@@ -121,7 +129,7 @@ export function rebaseCandidate(p, referenceDate) {
 /**
  * 세션 제어. extract({ text, received, requestId }) → { items } (functionsClient.extractFromText 계약).
  * commit(fn) 은 App의 저장 경로. journal 은 localStorage 같은 { getItem, setItem, removeItem }.
- * onDiscard() 는 네이티브 임시 보관(공유 인텐트) 해제.
+ * onDiscard(inputSessionId) 는 그 수신 ID의 네이티브 임시 보관만 해제.
  */
 export function createIntakeController({ extract, commit, journal = null, onDiscard = async () => {}, onChange = () => {}, now = () => Date.now(), newId }) {
   let s = null;
@@ -134,16 +142,17 @@ export function createIntakeController({ extract, commit, journal = null, onDisc
     } catch { /* 저장 실패해도 원문은 메모리에만 있으므로 정리 대상은 없다 */ }
   };
   const emit = () => { writeJournal(); onChange(view()); };
-  const wipe = () => { if (s) { s.text = ""; s.inputRevision += 1; } };
-  async function cleanup() {
-    wipe();
-    try { await onDiscard(); if (s) s.cleanup = "ok"; }
-    catch { if (s) s.cleanup = "failed"; }
+  const wipe = (target) => { if (target) { target.text = ""; target.inputRevision += 1; } };
+  async function cleanup(target) {
+    wipe(target);
+    try { await onDiscard(target.inputSessionId); target.cleanup = "ok"; }
+    catch { target.cleanup = "failed"; }
   }
   const end = async (state, extra = {}) => {
     if (!s) return;
-    Object.assign(s, { state, ...extra });
-    await cleanup();
+    const target = s;
+    Object.assign(target, { state, ...extra });
+    await cleanup(target);
     emit();
   };
 
@@ -154,17 +163,18 @@ export function createIntakeController({ extract, commit, journal = null, onDisc
   }
 
   async function open(payload) {
+    if (payload?.inputSessionId && s?.inputSessionId === payload.inputSessionId) return view();
     if (s && !TERMINAL.has(s.state)) await end("cancelled"); // 이전 원문은 새 세션에 섞이지 않는다
     const receivedAt = Number.isFinite(payload?.receivedAt) ? payload.receivedAt : now();
     const checked = checkPayload(payload);
     s = {
-      inputSessionId: `s${now().toString(36)}${(++seq).toString(36)}`, source: payload?.origin === "paste" ? "paste" : "share",
+      inputSessionId: payload?.inputSessionId || `s${now().toString(36)}${(++seq).toString(36)}`, source: payload?.origin === "paste" ? "paste" : "share",
       receivedAt, state: checked.ok ? "preview" : "rejected", reason: checked.ok ? null : checked.reason,
       text: checked.ok ? checked.text : "", truncated: Boolean(checked.truncated), count: checked.count ?? 0,
       referenceDate: kstYmd(receivedAt), timezone: TIMEZONE, referenceSource: "receipt", referenceConfirmed: false,
       previewConfirmed: false, inputRevision: 1, requestId: null, error: null, retryUntil: null, result: null, cleanup: null, sent: 0,
     };
-    if (!checked.ok) { await cleanup(); }
+    if (!checked.ok) { await cleanup(s); }
     emit();
     return view();
   }
@@ -238,9 +248,10 @@ export function createIntakeController({ extract, commit, journal = null, onDisc
     // 네이티브 쪽은 기록에서 다시 연 공유 인텐트를 받지 않는다(ShareIntakeRules.route). 이번 실행의 새 공유는 건드리지 않는다.
     let cleanup = "ok";
     try { journal.removeItem(JOURNAL_KEY); } catch { cleanup = "failed"; }
-    let state = null;
-    try { state = JSON.parse(left).state ?? null; } catch { /* 깨진 기록도 정리 대상 */ }
-    return { interrupted: true, state, cleanup, resent: 0 };
+    let state = null, inputSessionId = null;
+    try { const record = JSON.parse(left); state = record.state ?? null; inputSessionId = record.inputSessionId ?? null; }
+    catch { /* 깨진 기록도 정리 대상 */ }
+    return { interrupted: true, state, inputSessionId, cleanup, resent: 0 };
   }
 
   return { open, setReference, setText, confirm, retry, cancel, dismiss, recover, expireIfStale, view,

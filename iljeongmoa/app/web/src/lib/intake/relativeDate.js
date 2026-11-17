@@ -16,8 +16,8 @@ const RULES = [
   { re: new RegExp(`(다음\\s?주|담주|차주)\\s*${DOW_RE}`), at: (ref, m) => weekDay(ref, 1, m[2]) },
   { re: new RegExp(`(이번\\s?주|금주)\\s*${DOW_RE}`), at: (ref, m) => weekDay(ref, 0, m[2]) },
   { re: /(\d{4})[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})일?/, at: (_ref, m) => fullDate(+m[1], +m[2], +m[3]) },
-  { re: /(\d{1,2})월\s*(\d{1,2})일/, at: (ref, m) => nearestMonthDay(ref, +m[1], +m[2]) },
-  { re: /(?<![\d:])(\d{1,2})\/(\d{1,2})(?![\d/])/, at: (ref, m) => nearestMonthDay(ref, +m[1], +m[2]) },
+  { re: /(\d{1,2})월\s*(\d{1,2})일/, at: (ref, m) => nearestMonthDay(ref, +m[1], +m[2]), unsure: rolledYear },
+  { re: /(?<![\d:])(\d{1,2})\/(\d{1,2})(?![\d/])/, at: (ref, m) => nearestMonthDay(ref, +m[1], +m[2]), unsure: rolledYear },
   { re: /(\d{1,2})\s*일\s*(?:후|뒤)/, at: (ref, m) => ymd(addDays(parseYmd(ref), +m[1])) },
   { re: /글피/, at: (ref) => ymd(addDays(parseYmd(ref), 3)) },
   { re: /모레|낼모레/, at: (ref) => ymd(addDays(parseYmd(ref), 2)) },
@@ -50,6 +50,7 @@ function nearestMonthDay(ref, m, d) {
   if (same && same >= ref) return same;
   return fullDate(y + 1, m, d) ?? same;
 }
+function rolledYear(ref, _match, date) { return Boolean(date && date.slice(0, 4) !== ref.slice(0, 4)); }
 
 /**
  * 글 한 줄에서 날짜 표현을 찾는다. 반환: { expr, date, unsure } 또는 null(날짜 표현 없음).
@@ -64,7 +65,8 @@ export function findDateExpr(text, referenceDate) {
     if (m && (best === null || m.index < best.m.index)) best = { m, rule };
   }
   if (!best) return null;
-  return { expr: best.m[0].trim(), date: best.rule.at(ref, best.m), unsure: Boolean(best.rule.unsure) };
+  const date = best.rule.at(ref, best.m);
+  return { expr: best.m[0].trim(), date, unsure: typeof best.rule.unsure === "function" ? best.rule.unsure(ref, best.m, date) : Boolean(best.rule.unsure) };
 }
 
 /** 저장된 표현(expr)을 새 기준일로 다시 계산한다. 해석 불가면 null. */
@@ -73,15 +75,19 @@ export function resolveDateExpr(expr, referenceDate) {
   return r ? r.date : null;
 }
 
-/** "오후 3시", "15시 30분", "3:30", "15:00" → "HH:MM". 없으면 null. */
+/** "오후 3시", "15시 30분", "3:30", "15:00" → 시각 후보. 표시 없는 1~12시는 확인 필요. */
 export function findTime(text) {
   if (typeof text !== "string") return null;
-  const m = text.match(/(오전|오후|저녁|밤|낮|아침)?\s*(\d{1,2})(?::(\d{2})|\s*시(?!간)(?:\s*(반|\d{1,2})\s*분?)?)/);
+  const m = text.match(/(오전|오후|저녁|밤|낮|아침)?\s*(\d{1,2})(?::(\d{2})|\s*시(?!간)(?:\s*(반|\d{1,2}\s*분))?)/);
   if (!m) return null;
   let h = +m[2];
-  const min = m[3] ? +m[3] : m[4] === "반" ? 30 : m[4] ? +m[4] : 0;
+  const min = m[3] ? +m[3] : m[4] === "반" ? 30 : m[4] ? parseInt(m[4], 10) : 0;
+  if (h > 23 || min > 59) return null;
+  // TODO(사용자 결정: 오전·오후 없는 시각): 오후를 기본으로 볼지는 결정 전이다.
+  const unsure = !m[1] && h >= 1 && h <= 12;
   if (["오후", "저녁", "밤"].includes(m[1]) && h < 12) h += 12;
   if (m[1] === "낮" && h < 6) h += 12;
-  if (h > 23 || min > 59) return null;
-  return { expr: m[0].trim(), time: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` };
+  if ((m[1] === "밤" || m[1] === "오전") && h === 12) h = 0;
+  return { expr: m[0].trim(), time: `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`, unsure,
+    dayOffset: m[1] === "밤" && +m[2] === 12 ? 1 : 0 };
 }

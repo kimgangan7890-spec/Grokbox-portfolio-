@@ -6,8 +6,10 @@
  * TODO(Firebase 연결): 실제 call 주입 시 이 파일은 개발·시험에서만 쓴다.
  */
 import { findDateExpr, findTime } from "./relativeDate.js";
+import { addDays, parseYmd, ymd } from "../time.js";
 
 const LIMIT = 15; // 모의 사용량 표시용. 실제 한도는 서버 config.
+export const MAX_CACHED_RESULTS = 32; // TODO(DQ-74·V76): 모의 결과 근거 구절의 메모리 상한.
 
 /** 원문 → API.md Item[] (title, date, start, end, location, note, detail, unsure, travelMin, bring, received, source) + dateExpr */
 export function ruleExtract(text, received, source = "text") {
@@ -20,12 +22,13 @@ export function ruleExtract(text, received, source = "text") {
     const t = findTime(line);
     let title = line.replace(d.expr, " ");
     if (t) title = title.replace(t.expr, " ");
-    title = title.replace(/^[\s\-•·*\[\]()0-9:]+|[\s,.!?~]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "약속";
+    title = title.replace(/^[\s\-•·*\[\]():]+|[\s,.!?~]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "약속";
+    const date = d.date && t?.dayOffset ? ymd(addDays(parseYmd(d.date), t.dayOffset)) : d.date;
     out.push({
-      title, date: d.date, start: t ? t.time : null, end: null, location: null,
+      title, date, start: t && !t.unsure ? t.time : null, end: null, location: null,
       note: line.slice(0, 160), detail: null,
-      unsure: d.date === null || d.unsure || (d.date !== null && d.date < received),
-      travelMin: null, bring: [], received, source, dateExpr: d.expr,
+      unsure: d.date === null || d.unsure || Boolean(t?.unsure) || (date !== null && date < received), timeUnsure: Boolean(t?.unsure),
+      travelMin: null, bring: [], received, source, dateExpr: d.expr, timeDayOffset: t?.dayOffset ?? 0,
     });
   }
   return out;
@@ -34,7 +37,7 @@ export function ruleExtract(text, received, source = "text") {
 export function createMockExtractCall({ fail = () => null, delay = null } = {}) {
   const results = new Map();
   let used = 0;
-  const stats = { calls: 0, charged: 0 };
+  const stats = { calls: 0, charged: 0, get cacheSize() { return results.size; } };
   const usage = () => ({ used, limit: LIMIT, remaining: Math.max(0, LIMIT - used), resetsAt: "2099-01-01T00:00:00.000Z" });
   const call = async (name, data) => {
     stats.calls += 1;
@@ -47,6 +50,7 @@ export function createMockExtractCall({ fail = () => null, delay = null } = {}) 
     const items = ruleExtract(data.text, data.received, data.source);
     used += 1; stats.charged += 1;
     results.set(data.requestId, items);
+    if (results.size > MAX_CACHED_RESULTS) results.delete(results.keys().next().value);
     return { items, usage: usage() };
   };
   return { call, stats };

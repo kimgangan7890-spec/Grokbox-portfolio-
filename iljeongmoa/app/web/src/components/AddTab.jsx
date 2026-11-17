@@ -48,6 +48,7 @@ function PendingCard({ p, tKey, commit }) {
     const title = (p.title || "").trim();
     if (!title) return setErr("제목을 입력하세요.");
     if (!p.recur && !p.date) return setErr("날짜를 고르세요.");
+    if (p.timeUnsure && !p.start) return setErr("시작 시각을 골라 주세요.");
     const ev = {
       id: uid(), title, detail: (p.detail || "").trim() || null, start: p.start || null, end: p.end || null,
       location: (p.location || "").trim() || null, note: p.note || null, source: p.source || "other",
@@ -64,7 +65,8 @@ function PendingCard({ p, tKey, commit }) {
       <div className="meta">
         <span className={`chip src-${p.source || "other"}`}>{SRC[p.source] || "기타"}</span>
         {p.received && !p.dateExpr && <span>받은 날 {p.received}</span>}
-        {p.unsure && <span className="chip warn">해석 애매 · 날짜 확인</span>}
+        {p.unsure && <span className="chip warn">해석 애매 · 확인 필요</span>}
+        {p.timeUnsure && <span className="chip warn">오전·오후를 포함해 시작 시각을 골라 주세요</span>}
         {p.date && p.date < tKey && <span className="chip warn">이미 지난 날짜</span>}
       </div>
       {p.dateExpr && (
@@ -86,7 +88,7 @@ function PendingCard({ p, tKey, commit }) {
         <label>날짜<input type="date" value={p.date || ""} onChange={(e) => patch({ date: normDate(e.target.value) })} /></label>
       )}
       <div className="row">
-        <label>시작<input type="time" value={p.start || ""} onChange={(e) => patch({ start: normTime(e.target.value) })} /></label>
+        <label>시작<input type="time" value={p.start || ""} onChange={(e) => patch({ start: normTime(e.target.value), timeUnsure: !e.target.value && p.timeUnsure })} /></label>
         <label>끝<input type="time" value={p.end || ""} onChange={(e) => patch({ end: normTime(e.target.value) })} /></label>
       </div>
       <label>무슨 일정인지<textarea value={p.detail || ""} onChange={(e) => patch({ detail: e.target.value })} /></label>

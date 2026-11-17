@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { findDateExpr, findTime, resolveDateExpr } from "./relativeDate.js";
-import { createMockExtractCall, ruleExtract } from "./mockExtractor.js";
+import { createMockExtractCall, ruleExtract, MAX_CACHED_RESULTS } from "./mockExtractor.js";
 import { createFunctionsClient, ApiClientError } from "../functionsClient.js";
 import { createIntakeController, checkPayload, intakeRequestId, mergeIntoPending, rebaseCandidate, toCandidates, kstYmd,
   previewDates, INTAKE_LIMITS, JOURNAL_KEY } from "./shareIntake.js";
@@ -16,13 +16,14 @@ function setup({ fail, delay, journal = memStore(), clock = { t: AT } } = {}) {
   const client = createFunctionsClient({ call: mock.call });
   let state = emptyState();
   let n = 0, discards = 0;
+  const discardedIds = [];
   const sent = [];
   const c = createIntakeController({
     extract: (req) => { sent.push(req); return client.extractFromText({ source: "text", ...req }); },
     commit: (fn) => { state = fn(state); }, journal, now: () => clock.t, newId: () => `id${++n}`,
-    onDiscard: async () => { discards += 1; },
+    onDiscard: async (id) => { discards += 1; discardedIds.push(id); },
   });
-  return { c, mock, sent, journal, clock, get state() { return state; }, get discards() { return discards; } };
+  return { c, mock, sent, journal, clock, discardedIds, get state() { return state; }, get discards() { return discards; } };
 }
 const share = (text, receivedAt = AT) => ({ origin: "share", receivedAt, items: [{ type: "text", mime: "text/plain", text }] });
 
@@ -48,6 +49,19 @@ describe("상대 날짜(기준일 계산)", () => {
     expect(findTime("내일 오후 3시 반")?.time).toBe("15:30");
     expect(findTime("15:00 회의")?.time).toBe("15:00");
     expect(findTime("2시간 걸려")).toBeNull();
+    expect(findTime("다음 주 화 7시 3인 저녁")).toMatchObject({ time: "07:00", unsure: true });
+    expect(findTime("3시 5명")).toMatchObject({ time: "03:00", unsure: true });
+    expect(findTime("7시 30분")).toMatchObject({ time: "07:30" });
+    expect(findTime("7:30")).toMatchObject({ time: "07:30" });
+    expect(ruleExtract("다음 주 화 7시 3인 저녁", "2026-11-15")[0]).toMatchObject({ title: "3인 저녁", start: null, timeUnsure: true });
+    expect(findTime("밤 12시")).toMatchObject({ time: "00:00", dayOffset: 1 });
+    expect(findTime("오전 12시")?.time).toBe("00:00");
+    expect(findTime("낮 12시")?.time).toBe("12:00");
+    expect(findTime("오후 12시")?.time).toBe("12:00");
+  });
+  it("연도 없는 지난 월일은 다음 해 날짜를 유지하되 애매로 표시한다", () => {
+    expect(findDateExpr("11/10 회의", "2026-11-15")).toMatchObject({ date: "2027-11-10", unsure: true });
+    expect(findDateExpr("11월 10일 회의", "2026-11-15")).toMatchObject({ date: "2027-11-10", unsure: true });
   });
   it("PRD 2.7 예: 11-10 작성 공지 '내일 15시'를 11-15에 받아도 기준일 11-10이면 11-11, 지난 날짜로 애매", async () => {
     const t = setup();
@@ -72,6 +86,7 @@ describe("상대 날짜(기준일 계산)", () => {
     expect(rebaseCandidate(p, "2026-11-20")).toMatchObject({ date: "2026-11-21", received: "2026-11-20", unsure: false });
     expect(resolveDateExpr("다음 주 화", "2026-11-20")).toBe("2026-11-24");
     expect(rebaseCandidate(p, "잘못")).toBe(p);
+    expect(rebaseCandidate({ ...p, date: "2026-11-17", timeDayOffset: 1 }, "2026-11-20").date).toBe("2026-11-22");
   });
   it("받은 시각은 KST 날짜로 기준일 기본값이 된다", () => {
     expect(kstYmd(Date.UTC(2026, 10, 14, 15, 30))).toBe("2026-11-15"); // UTC 14일 15:30 = KST 15일 00:30
@@ -88,7 +103,7 @@ describe("미리보기 확인 뒤에만 추출·확인함만", () => {
     expect(t.sent).toHaveLength(1);
     expect(t.sent[0]).toMatchObject({ received: "2026-11-15" });
     expect(t.state.events).toHaveLength(0);
-    expect(t.state.pending.map((p) => [p.title, p.date, p.start])).toEqual([["스터디", "2026-11-16", "03:00"], ["회식", "2026-11-17", "19:00"]]);
+    expect(t.state.pending.map((p) => [p.title, p.date, p.start, p.unsure, p.timeUnsure])).toEqual([["스터디", "2026-11-16", null, true, true], ["회식", "2026-11-17", "19:00", false, false]]);
     expect(t.c.view()).toMatchObject({ state: "done", result: { added: 2, skipped: 0 }, text: "" });
   });
   it("미리보기에서 글을 고치면 고친 글만 보낸다(새 revision)", async () => {
@@ -141,6 +156,22 @@ describe("취소/재실행", () => {
     release(); await p;
     expect(t.state.pending).toHaveLength(0);
     expect(t.c.view()).toMatchObject({ state: "preview", text: "모레 회식" });
+  });
+  it("이전 세션 정리는 수신 ID로 한정해 새 공유를 남긴다", async () => {
+    const t = setup();
+    await t.c.open({ ...share("내일 회의"), inputSessionId: "old" });
+    await t.c.open({ ...share("모레 면접"), inputSessionId: "new" });
+    expect(t.discardedIds).toEqual(["old"]);
+    expect(t.c.view()).toMatchObject({ inputSessionId: "new", text: "모레 면접" });
+    await t.c.cancel();
+    expect(t.discardedIds).toEqual(["old", "new"]);
+  });
+  it("같은 수신 ID가 재전달되어도 새 미리보기로 만들지 않는다", async () => {
+    const t = setup();
+    await t.c.open({ ...share("내일 회의"), inputSessionId: "one" });
+    await t.c.cancel();
+    await t.c.open({ ...share("내일 회의"), inputSessionId: "one" });
+    expect(t.c.view()).toMatchObject({ state: "cancelled", text: "" });
   });
   it("추출 중 확인을 또 눌러도 한 번만 보낸다", async () => {
     let release;
@@ -216,6 +247,16 @@ describe("여러 건·혼합·한도(TODO DQ-74 임시값)", () => {
     const items = ruleExtract("공지입니다\n내일 3시 회의\n다음 주 화 6시 회식\n감사합니다", "2026-11-10");
     expect(items.map((x) => x.date)).toEqual(["2026-11-11", "2026-11-17"]);
   });
+  it("숫자로 시작하는 제목과 밤 12시의 다음 날을 유지한다", () => {
+    expect(ruleExtract("내일 2차 면접\n내일 밤 12시 점검", "2026-11-15")).toMatchObject([
+      { title: "2차 면접" }, { title: "점검", date: "2026-11-17", start: "00:00" },
+    ]);
+  });
+  it("모의 추출 결과 메모리는 오래된 요청부터 상한 내로 정리한다", async () => {
+    const mock = createMockExtractCall();
+    for (let i = 0; i < MAX_CACHED_RESULTS + 2; i++) await mock.call("extractFromText", { requestId: `r${i}`, text: "내일 회의", received: "2026-11-15", source: "text" });
+    expect(mock.stats.cacheSize).toBe(MAX_CACHED_RESULTS);
+  });
   it("글 여러 개는 한도 안에서 합쳐 하나의 요청이 된다", async () => {
     const t = setup();
     await t.c.open({ origin: "share", receivedAt: AT, items: [{ type: "text", text: "내일 3시 회의" }, { type: "text", text: "모레 7시 회식" }] });
@@ -247,7 +288,7 @@ describe("여러 건·혼합·한도(TODO DQ-74 임시값)", () => {
     expect([...r.text]).toHaveLength(INTAKE_LIMITS.maxTextChars);
   });
   it("미리보기 날짜 목록은 날짜 표현이 있는 줄만", () => {
-    expect(previewDates("안녕\n내일 3시", "2026-11-10")).toEqual([{ line: "내일 3시", expr: "내일", date: "2026-11-11", unsure: false }]);
+    expect(previewDates("안녕\n내일 3시", "2026-11-10")).toEqual([{ line: "내일 3시", expr: "내일", date: "2026-11-11", unsure: true }]);
   });
 });
 
@@ -266,12 +307,14 @@ describe("OS 중단 후 정리·폐기", () => {
     await before.c.open(share("내일 3시 스터디"));
     void before.c.confirm(); await Promise.resolve();
     expect(JSON.parse(journal.getItem(JOURNAL_KEY)).state).toBe("extracting");
+    const interruptedId = JSON.parse(journal.getItem(JOURNAL_KEY)).inputSessionId;
     // 프로세스 중단 → 새 컨트롤러(메모리 원문 없음)
     const after = setup({ journal });
     const r = await after.c.recover();
     expect(r).toMatchObject({ interrupted: true, state: "extracting", resent: 0 });
     expect(after.sent).toHaveLength(0);
     expect(after.c.view()).toBeNull();
+    expect(r.inputSessionId).toBe(interruptedId);
     expect(journal.getItem(JOURNAL_KEY)).toBeNull();
     expect(await after.c.recover()).toMatchObject({ interrupted: false });
     void release;
@@ -307,7 +350,7 @@ describe("공유 브리지", () => {
   it("네이티브 응답을 세션 입력으로 바꾸고, 없으면 null", () => {
     expect(toPayload({ status: "none" })).toBeNull();
     expect(toPayload({ status: "ok", receivedAt: 5, items: [{ type: "text", text: "a" }, { type: "image", mime: "image/png", uri: "content://x" }, { foo: 1 }] }))
-      .toEqual({ origin: "share", receivedAt: 5, items: [{ type: "text", mime: "text/plain", text: "a" }, { type: "image", mime: "image/png" }, { type: "unknown" }] });
+      .toEqual({ origin: "share", inputSessionId: null, receivedAt: 5, items: [{ type: "text", mime: "text/plain", text: "a" }, { type: "image", mime: "image/png" }, { type: "unknown" }] });
   });
   it("웹에서는 아무 것도 받지 않고 오류도 없다", async () => {
     const b = createShareBridge({}, () => false);
@@ -319,13 +362,21 @@ describe("공유 브리지", () => {
   it("Android에서는 take/discard를 네이티브로 넘긴다", async () => {
     const calls = [];
     const b = createShareBridge({ take: async () => { calls.push("take"); return { status: "ok", receivedAt: 1, items: [{ type: "text", text: "x" }] }; },
-      discard: async () => { calls.push("discard"); }, addListener: () => ({ remove() {} }) }, () => true);
+      discard: async (arg) => { calls.push(["discard", arg]); }, addListener: () => ({ remove() {} }) }, () => true);
     expect((await b.take()).items).toHaveLength(1);
-    await b.discard();
-    expect(calls).toEqual(["take", "discard"]);
+    await b.discard("old");
+    expect(calls).toEqual(["take", ["discard", { inputSessionId: "old" }]]);
   });
   it("알 수 없는 항목도 조용히 버리지 않고 거절로 이어진다", () => {
-    expect(checkPayload({ items: [{ type: "unknown" }] })).toMatchObject({ ok: false, reason: "EMPTY" });
+    expect(checkPayload({ items: [{ type: "unknown" }] })).toMatchObject({ ok: false, reason: "UNKNOWN_UNSUPPORTED" });
+    expect(checkPayload({ items: [{ type: "text", text: "내일 회의" }, { type: "unknown" }] })).toMatchObject({ ok: false, reason: "UNKNOWN_UNSUPPORTED" });
+  });
+  it("글과 알 수 없는 항목이 섞이면 미리보기에 이유를 표시하고 전송하지 않는다", async () => {
+    const t = setup();
+    await t.c.open({ origin: "share", items: [{ type: "text", text: "내일 회의" }, { type: "unknown" }] });
+    expect(t.c.view()).toMatchObject({ state: "rejected", reason: "UNKNOWN_UNSUPPORTED", text: "" });
+    expect(t.c.view().rejectMessage).toContain("읽을 수 없는 항목");
+    expect(t.sent).toHaveLength(0);
   });
   it("ApiClientError도 실패 상태로 전환된다", async () => {
     const t = setup({ fail: () => new ApiClientError("EXTRACTION_FAILED", "x") });
