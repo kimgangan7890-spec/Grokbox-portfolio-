@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { createEditorState, editorReducer, lightCheck, fixesFor, CHECK_TEXT, LIMIT_TEXT, EDIT_LIMITS, newAssetId, hitTest, snapMove } from '../lib/design/editor.js';
+import { createEditorState, editorReducer, lightCheck, fixesFor, CHECK_TEXT, LIMIT_TEXT, EDIT_LIMITS, newAssetId, hitTest, snapMove, pickDragGesture } from '../lib/design/editor.js';
 import { BINDS, PINS } from '../lib/design/document.js';
 import ProofShotSheet from './ProofShotSheet.jsx';
 import { reencodeImage } from '../lib/design/assets.js';
@@ -68,11 +68,12 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
     }
     const hit = hitTest(d, x, y);
     if (!hit) { dispatch({ type: 'select', ids: [] }); gesture.current = { kind: 'marquee', x, y }; return; }
-    const multi = state.selection.length > 1 && state.selection.includes(hit);
-    if (!multi) dispatch({ type: 'select', id: hit });
+    // 이미 선택된 요소는 선택을 그대로 둔다(두 번 탭으로 고른 묶음 안 요소가 다시 묶음 전체로 돌아가지 않게).
+    const selection = state.selection.includes(hit) ? state.selection : editorReducer(state, { type: 'select', id: hit }).selection;
+    if (selection !== state.selection) dispatch({ type: 'select', id: hit });
     const l = d.layers.find(o => o.id === hit);
     dispatch({ type: 'begin' });
-    gesture.current = multi ? { kind: 'moveMany', x, y } : { kind: 'move', id: hit, sx: x, sy: y, lx: l.x, ly: l.y };
+    gesture.current = pickDragGesture(selection, hit, l, x, y);
   };
   const move = e => {
     const g = gesture.current; if (!g || !pointers.current.has(e.pointerId)) return;

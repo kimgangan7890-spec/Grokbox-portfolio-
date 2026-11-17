@@ -6,7 +6,7 @@ import { createRenderPlan, freeToday, HAND_PIVOT } from './renderPlan.js';
 import { checkClock } from './clockCheck.js';
 import { bounds, viewport } from './geometry.js';
 import { sampleDesign, sampleSnapshot } from './samples.js';
-import { blankDesign, createEditorState, editorReducer } from './editor.js';
+import { blankDesign, createEditorState, editorReducer, pickDragGesture } from './editor.js';
 
 const caseOf = name => fixture.cases.find(c => c.name === name);
 const r6 = v => Math.round(v * 1e6) / 1e6; // 계획 수치는 소수 6자리(DESIGN_RENDER_SPEC)
@@ -187,6 +187,38 @@ describe('편집기(WP-2) P1 조작', () => {
     s = editorReducer(s, { type: 'undo' });
     expect(s.design.layers.filter(l => l.group).length).toBe(2);
     expect(editorReducer(start(), { type: 'group', ids: ['L1'] }).notice).toBe('group');
+  });
+  describe('묶음 끌기 제스처 (pickDragGesture)', () => {
+    // DesignEditor의 pointer down과 같은 순서: 누른 요소를 select한 뒤 그 선택 결과로 제스처를 고른다.
+    const press = (s, hit) => {
+      const selection = s.selection.includes(hit) ? s.selection : editorReducer(s, { type: 'select', id: hit }).selection;
+      const next = selection === s.selection ? s : editorReducer(s, { type: 'select', id: hit });
+      return { next, gesture: pickDragGesture(selection, hit, s.design.layers.find(l => l.id === hit), 5, 6) };
+    };
+    const grouped = () => {
+      let s = start(); const [, t, sh] = s.design.layers;
+      s = editorReducer(editorReducer(s, { type: 'select', ids: [t.id, sh.id] }), { type: 'group' });
+      return { s: editorReducer(s, { type: 'select', ids: [] }), t, sh };
+    };
+    it('선택 안 된 묶음 요소를 처음 끌면 묶음 전체가 같이 움직인다', () => {
+      const { s, t, sh } = grouped();
+      const { next, gesture } = press(s, t.id);
+      expect(gesture).toEqual({ kind: 'moveMany', x: 5, y: 6 });
+      const moved = editorReducer(next, { type: 'moveBy', dx: 10, dy: 0 });
+      for (const o of [t, sh]) expect(moved.design.layers.find(l => l.id === o.id).x).toBe(o.x + 10);
+    });
+    it('두 번 탭으로 고른 묶음 안 요소는 혼자 움직인다', () => {
+      const { s, t, sh } = grouped();
+      const one = editorReducer(s, { type: 'select', id: t.id, inGroup: true });
+      const { next, gesture } = press(one, t.id);
+      expect(gesture).toMatchObject({ kind: 'move', id: t.id, lx: t.x, ly: t.y });
+      expect(next.selection).toEqual([t.id]);
+      expect(editorReducer(next, { type: 'moveBy', dx: 10, dy: 0 }).design.layers.find(l => l.id === sh.id).x).toBe(sh.x);
+    });
+    it('묶음 없는 요소는 기존대로 move', () => {
+      const s = start(), t = s.design.layers[1];
+      expect(press(s, t.id).gesture).toEqual({ kind: 'move', id: t.id, sx: 5, sy: 6, lx: t.x, ly: t.y });
+    });
   });
   it('묶음은 그리기 결과를 바꾸지 않는다', () => {
     let s = start(); const ids = s.design.layers.slice(1).map(l => l.id);

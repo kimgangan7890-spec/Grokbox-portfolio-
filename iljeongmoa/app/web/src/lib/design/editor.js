@@ -99,6 +99,13 @@ export function hitTest(design, x, y) {
   return null;
 }
 
+/** 누른 요소(hit)에서 시작하는 끌기 제스처. 선택(select 뒤 결과)이 여러 개면 함께(moveMany), 하나면 혼자(move). */
+export function pickDragGesture(selection, hit, layer, x, y) {
+  return selection.length > 1 && selection.includes(hit)
+    ? { kind: 'moveMany', x, y }
+    : { kind: 'move', id: hit, sx: x, sy: y, lx: layer.x, ly: layer.y };
+}
+
 // 자석: 가운데선·가장자리·안전 영역선(40, TODO(결정필요): document 안전 여백과 같은 임시값)·다른 요소. 회전 15도 [제안].
 export const SNAP = Object.freeze({ distance: 12, rotation: 15, safe: 40 });
 export function snapMove(design, id, x, y, enabled = true) {
