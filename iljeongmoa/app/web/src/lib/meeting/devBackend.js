@@ -12,3 +12,6 @@ const server = createMockMeetingServer();
 let current = DEV_USERS[0][0];
 export const devAuth = { uid: () => current, setUid: (uid) => { current = uid; } };
 export const devMeetingClient = createMeetingClient({ backend: server.connect(() => devAuth.uid()) });
+// Bind cleanup to its original account even when the development user selector changes.
+export const devClientFor = (uid) => createMeetingClient({ backend: server.asUser(uid) });
+export const runDevDeletion = (meetingId, options) => server.runDeletion(meetingId, options);

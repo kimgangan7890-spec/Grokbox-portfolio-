@@ -141,7 +141,7 @@ export default function App() {
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} openMeetings={() => setTab("meet")} />}
         {/* 모임 화면은 개인 일정을 바꾸지 않으므로 commit을 넘기지 않는다(생성·참여만으로 일정 저장 0건). */}
-        {tab === "meet" && <MeetingTab events={data.events} initialJoinCode={startJoinCode} onClose={() => setTab("settings")} />}
+        {tab === "meet" && <MeetingTab data={data} commit={commit} notificationStatus={deviceStatus} onSettings={() => setTab("settings")} events={data.events} initialJoinCode={startJoinCode} onClose={() => setTab("settings")} />}
       </div>
 
       <nav className="tabs" role="tablist">

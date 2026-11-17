@@ -3,8 +3,7 @@
  * 화면·클라이언트·모의 서버가 모두 이 파일의 상수·검증을 쓴다.
  * 실제 서버를 만들 때도 같은 검증을 서버에서 다시 해야 한다(클라이언트 검증은 보조).
  *
- * 이 계약에 없는 것(P0-B): 위치 공유·좌표 수신·출발 계산·시간표 반영(meetingLinks 쓰기)·4.12 화면·상태 버튼.
- * 그래서 백엔드 메서드에 위치 업로드/조회가 없다. TODO(DQ-39): 위치 전달 구조는 P0-B에서 정한다.
+ * P0-B 위치·종료·상태 신호 계약은 liveContract/liveServer에서 확장한다.
  */
 
 /** 규칙 2: 모임 상태. 위치 상태(off/sharing/...)는 개인별 별도 관리이며 P0-B다. */
@@ -58,6 +57,13 @@ export const RETENTION = { meetings: "R1", members: "R1", meetingInvites: "R2", 
  * E1·E2·E4·E6·E7은 위치·경로·알림 기능의 코드라 P0-A 서버는 내지 않는다(문구만 계약으로 둔다).
  */
 export const ERROR_CODES = {
+  CONSENT_REQUIRED: { e: "E1", action: "consent" },
+  LOCATION_DENIED: { e: "E1", action: "settings" },
+  LOCATION_UNAVAILABLE: { e: "E2", action: "retry" },
+  ROUTE_UNAVAILABLE: { e: "E4", action: "manual-travel" },
+  SHARING_EXPIRED: { e: "E6", action: "restart" },
+  RATE_LIMITED: { e: "E4", action: "wait" },
+  POLICY_PENDING: { e: null, action: "none" },
   UNAUTHENTICATED: { e: null, action: "login" }, // 인증 만료 → 재인증 후 같은 요청 ID로 재시도
   INVALID_ARGUMENT: { e: null, action: "fix-input" }, // 입력 아래 오류, 입력 유지
   INVITE_UNAVAILABLE: { e: "E5", action: "request-new-invite" }, // 만료·철회·위조·없는 방을 구별하지 않는다
@@ -84,6 +90,13 @@ export const E_CODES = {
 };
 
 const MESSAGES = {
+  CONSENT_REQUIRED: "수신자·기간을 확인하고 위치 공유에 동의해 주세요.",
+  LOCATION_DENIED: E_CODES.E1.message,
+  LOCATION_UNAVAILABLE: E_CODES.E2.message,
+  ROUTE_UNAVAILABLE: E_CODES.E4.message,
+  SHARING_EXPIRED: "공유 종료 · 다시 공유하려면 직접 시작해 주세요.",
+  RATE_LIMITED: "갱신 한도에 도달했어요. 잠시 뒤 다시 시도해 주세요.",
+  POLICY_PENDING: "상태 신호의 의미·수신 대상 정책은 아직 결정되지 않았어요.",
   UNAUTHENTICATED: "다시 로그인한 뒤 시도해 주세요.",
   INVALID_ARGUMENT: "입력을 확인해 주세요.",
   INVITE_UNAVAILABLE: E_CODES.E5.message,

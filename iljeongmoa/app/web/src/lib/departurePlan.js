@@ -36,7 +36,7 @@ export function createAlarmPlan(rawState, snapshot, { now, tz, previous = null, 
   for (let day = 0; day <= 7; day++) {
     for (const row of calculateDepartures(state.events, shiftDate(today, day), state.settings, tz)) {
       const event = events.get(row.eventId);
-      if (event.deleted || event.cancelled || event.status === 'cancelled' || event.arrivedAt) continue;
+      if (event.meetingInactive || event.deleted || event.cancelled || event.status === 'cancelled' || event.arrivedAt) continue;
       const identityKey = JSON.stringify([row.eventId, event.recur ? row.date : 'once']);
       const id = event.occurrenceId ?? identities[identityKey] ?? occurrenceId(row);
       identities[identityKey] = id;

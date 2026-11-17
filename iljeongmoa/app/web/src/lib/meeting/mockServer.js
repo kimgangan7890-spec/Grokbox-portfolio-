@@ -8,14 +8,16 @@
  *   Firestore 트랜잭션 등으로 같은 원자성을 보장해야 한다(정원 경합·버전 경합·중복 생성).
  * - 시계: 만료·시각 검증은 서버 시계(now)로만 한다(규칙 1).
  * - 초대 토큰: 원문을 저장하지 않고 SHA-256 해시만 둔다(MEET-2 규칙 1). 로그에 남기지 않는다.
- * - 저장하지 않는 것: 개인 일정·메모·T9·좌표 이력·위치. 이 서버에는 위치 컬렉션 자체가 없다.
+ * - 개인 일정·메모·T9·좌표 이력은 저장하지 않는다. 최신 위치는 liveServer의 R3 접근 계약을 따른다.
  */
 import {
   MeetingError, POLICY, OPEN_STATUS, TOKEN, checkRequestId, checkSchedule, checkDestination, checkTitle, checkNickname,
 } from "./contract.js";
 
+import { installLiveServer, LIVE_METHODS } from "./liveServer.js";
+
 export const BACKEND_METHODS = ["createMeeting", "listMyMeetings", "getMeeting", "updateMeeting", "createInvite",
-  "listInvites", "revokeInvite", "joinByInvite", "leaveMeeting", "removeMember"];
+  "listInvites", "revokeInvite", "joinByInvite", "leaveMeeting", "removeMember", ...LIVE_METHODS];
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export async function sha256(text) {
@@ -66,7 +68,9 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
 
   function closeInvites(mid, t) { for (const inv of db.invites.values()) if (inv.meetingId === mid && !inv.revokedAt) inv.revokedAt = t; }
 
+  const live = installLiveServer({ db, requireMember, activeMembers, memberKey, newId, closeInvites, now, policy });
   const handlers = {
+    ...live.handlers,
     createMeeting(uid, d, t) {
       const title = checkTitle(d.title);
       const sch = checkSchedule({ startAt: d.startAt, endAt: d.endAt, timezone: d.timezone ?? P.defaultTimezone }, t);
@@ -109,6 +113,9 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
       if (!changed.length) throw err("INVALID_ARGUMENT", { field: "patch", reason: "noChange" });
       for (const k of changed) m[k] = next[k];
       if (changed.includes("destination")) m.destinationVersion += 1;
+      if (changed.includes("startAt") && m.startAt !== null) {
+        for (const inv of db.invites.values()) if (inv.meetingId === m.meetingId) inv.expiresAt = Math.min(inv.expiresAt, m.startAt);
+      }
       // 규칙 5: 목적지·약속 시각 버전이 바뀌면 이전 경로 응답은 폐기 대상이 된다(P0-B의 계산이 version을 비교).
       m.version += 1; m.changedBy = uid; m.updatedAt = t;
       if (m.status === "draft" && m.startAt !== null) m.status = "active";
@@ -148,7 +155,7 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
       const nickname = checkNickname(d.nickname);
       const inv = [...db.invites.values()].find((i) => i.tokenHash === ctx.tokenHash);
       const m = inv ? db.meetings.get(inv.meetingId) : null;
-      if (!inv || !m || inv.revokedAt || inv.expiresAt <= t || !OPEN_STATUS.has(m.status)) throw err("INVITE_UNAVAILABLE");
+      if (!inv || !m || inv.revokedAt || inv.expiresAt <= t || (m.startAt !== null && t >= m.startAt) || !OPEN_STATUS.has(m.status)) throw err("INVITE_UNAVAILABLE");
       const key = memberKey(m.meetingId, uid), prev = db.members.get(key);
       if (prev?.status === "active") return { meeting: view(m, uid), members: memberList(m.meetingId), already: true };
       if (prev?.status === "removed" && !P.removedCanRejoin) throw err("INVITE_UNAVAILABLE");
@@ -169,10 +176,11 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
           if (!to || to.status !== "active" || to.uid === uid) throw err("INVALID_ARGUMENT", { field: "transferTo", reason: "required" });
           to.role = "owner"; m.ownerUid = to.uid;
         } else if (d.ownerAction === "end") {
-          if (OPEN_STATUS.has(m.status)) { m.status = "ended"; m.updatedAt = t; closeInvites(m.meetingId, t); }
+          if (OPEN_STATUS.has(m.status)) live.close(m, "ended", t);
           // TODO(DQ-35·DQ-37): 종료 후 읽기 허용·삭제 시점(MEET-9)은 P0-B. 지금은 상태만 ended로 둔다.
         } else throw err("INVALID_ARGUMENT", { field: "ownerAction", reason: "required" });
       }
+      live.removeRecipient(m.meetingId, uid);
       me.status = "left"; me.leftAt = t; me.role = "member"; m.audienceVersion += 1;
       // 즉시 접근 철회: 이후 이 uid의 모든 읽기·쓰기는 NOT_MEMBER. 본인 공유 중지는 P0-B(공유 세션이 아직 없음).
       return { left: true, meetingStatus: m.status };
@@ -182,13 +190,14 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
       requireOwner(me, "owner");
       const target = db.members.get(memberKey(m.meetingId, d.uid));
       if (!target || target.status !== "active" || target.uid === uid) throw err("INVALID_ARGUMENT", { field: "uid", reason: "required" });
+      live.removeRecipient(m.meetingId, target.uid);
       target.status = "removed"; target.leftAt = t; m.audienceVersion += 1;
       return { ok: true };
     },
   };
 
   // 같은 결과를 돌려줘야 하는(멱등) 쓰기 호출. 읽기 호출은 요청 ID가 필요 없다.
-  const IDEMPOTENT = new Set(["createMeeting", "updateMeeting", "createInvite", "joinByInvite", "leaveMeeting"]);
+  const IDEMPOTENT = new Set(["createMeeting", "updateMeeting", "createInvite", "joinByInvite", "leaveMeeting", "removeMember"]);
   const TOKEN_IN = new Set(["joinByInvite"]);
 
   async function call(auth, name, data = {}) {
@@ -212,11 +221,12 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
     await latency();
     // ---- 여기부터 await 없음: 한 트랜잭션 ----
     const t = now();
+    live.sweep(t);
     const receipt = rkey ? db.receipts.get(rkey) : null;
     if (receipt && receipt.fingerprint !== fingerprint) throw err("INVALID_ARGUMENT", { field: "requestId", reason: "requestIdReused" });
     if (receipt && name !== "createInvite") {
       // 재시도: 같은 결과. 나갔거나 권한을 잃었으면 지금 상태를 다시 검사한다.
-      if (name !== "leaveMeeting") requireMember(uid, receipt.meetingId);
+      if (name !== "leaveMeeting") requireMember(uid, receipt.meetingId, { write: name !== "createMeeting" });
       return clone(receipt.result);
     }
     ctx.receipt = receipt?.data ?? null;
@@ -230,11 +240,15 @@ export function createMockMeetingServer({ now = () => Date.now(), randomBytes, l
 
   return {
     /** uid로 로그인한 사용자의 백엔드 연결. getUid는 인증 상태가 바뀌어도 매 호출 다시 읽는다. */
+    runDeletion: live.runDeletion,
     connect(getUid) { return { call: (name, data) => call(getUid, name, data) }; },
     asUser(uid) { return { call: (name, data) => call(() => uid, name, data) }; },
     /** 시험용: 내부 표를 복사해 본다(실제 서버에는 없는 기능). */
     inspect() {
       return { meetings: clone([...db.meetings.values()]), members: clone([...db.members.values()]),
+        shareSessions: clone([...db.shareSessions.values()]), liveLocations: clone([...db.liveLocations.values()]),
+        arrivalSummaries: clone([...db.arrivalSummaries.values()]), statusSignals: clone([...db.statusSignals.values()]),
+        statusReceipts: clone([...db.statusReceipts.values()]), deletionJobs: clone([...db.deletionJobs.values()]),
         invites: clone([...db.invites.values()]), receipts: clone([...db.receipts.entries()]), collections: Object.keys(db) };
     },
   };

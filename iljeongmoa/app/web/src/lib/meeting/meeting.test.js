@@ -24,10 +24,13 @@ async function roomWithInvite(env, o) {
 }
 
 describe("계약: 오류 코드와 E1~E8", () => {
-  it("E1~E8이 모두 정의되고 P0-A 서버 코드는 E3·E5·E8 또는 입력/인증 오류로만 간다", () => {
+  it("E1~E8이 정의되고 P0-A와 P0-B 오류가 각 실패 화면으로 간다", () => {
     expect(Object.keys(E_CODES)).toEqual(["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"]);
+    const liveErrors = { CONSENT_REQUIRED: "E1", LOCATION_DENIED: "E1", LOCATION_UNAVAILABLE: "E2",
+      ROUTE_UNAVAILABLE: "E4", SHARING_EXPIRED: "E6", RATE_LIMITED: "E4", POLICY_PENDING: null };
     for (const [code, v] of Object.entries(ERROR_CODES)) {
-      expect([null, "E3", "E5", "E8"]).toContain(v.e);
+      if (Object.hasOwn(liveErrors, code)) expect(v.e).toBe(liveErrors[code]);
+      else expect([null, "E3", "E5", "E8"]).toContain(v.e);
       expect(describeMeetingError(new MeetingError(code)).message).toBeTruthy();
     }
   });
@@ -39,8 +42,11 @@ describe("계약: 오류 코드와 E1~E8", () => {
     expect(d).toMatchObject({ code: "UNKNOWN", e: "E3", action: "retry" });
     expect(d.message).not.toContain("secret");
   });
-  it("백엔드 메서드에 위치 업로드·조회가 없다(P0-B)", () => {
-    expect(BACKEND_METHODS.filter((m) => /locat|share|eta|coord/i.test(m))).toEqual([]);
+  it("P0-B 위치 API는 명시적인 공유 시작·중지와 업로드·조회 계약을 제공한다", () => {
+    expect(BACKEND_METHODS).toEqual(["createMeeting", "listMyMeetings", "getMeeting", "updateMeeting", "createInvite",
+      "listInvites", "revokeInvite", "joinByInvite", "leaveMeeting", "removeMember", "startSharing", "stopSharing",
+      "uploadLocation", "getLocation", "getParticipants", "publishSummary", "setArrival", "closeMeeting",
+      "requestDeletion", "deletionStatus", "sendSignal"]);
   });
 });
 
@@ -124,6 +130,19 @@ describe("MEET-2 초대·참여·나가기", () => {
     const env = setup();
     const { invite } = await roomWithInvite(env, { startAt: T0 + 2 * H });
     expect(invite.expiresAt).toBe(T0 + 2 * H);
+  });
+  it("① 시작을 앞당기면 기존 초대 만료도 줄고, 다시 늦춰도 만료가 늘어나지 않는다", async () => {
+    const env = setup();
+    const { meeting, invite } = await roomWithInvite(env, { startAt: T0 + 4 * H });
+    const earlier = T0 + H;
+    await env.a.updateMeeting({ meetingId: meeting.meetingId, expectedVersion: 1, patch: { startAt: earlier } });
+    expect((await env.a.listInvites(meeting.meetingId))[0]).toMatchObject({ expiresAt: earlier, usable: true });
+    await env.a.updateMeeting({ meetingId: meeting.meetingId, expectedVersion: 2, patch: { startAt: T0 + 5 * H } });
+    env.clock.t = earlier - 1;
+    await env.b.joinByInvite({ code: invite.token, nickname: "비" });
+    env.clock.t = earlier;
+    expect((await env.a.listInvites(meeting.meetingId))[0]).toMatchObject({ expiresAt: earlier, usable: false });
+    await expect(env.c.joinByInvite({ code: invite.token, nickname: "씨" })).rejects.toMatchObject({ code: "INVITE_UNAVAILABLE" });
   });
   it("같은 사람이 여러 번 눌러도 인원이 늘지 않는다", async () => {
     const env = setup({ latency: randomLatency });
@@ -247,6 +266,20 @@ describe("규칙 3: 비멤버·탈퇴자·강퇴자 인가 거절", () => {
     expect((await fail(env.b.getMeeting(meeting.meetingId))).code).toBe("NOT_MEMBER");
     expect((await fail(env.b.joinByInvite({ code: invite.token, nickname: "비" }))).code).toBe("INVITE_UNAVAILABLE");
   });
+  it("③ removeMember 동일 요청의 동시·순차 재시도는 멱등이며 인원·수신자 버전을 한 번만 바꾼다", async () => {
+    const env = setup({ latency: randomLatency });
+    const { meeting, invite } = await roomWithInvite(env);
+    await env.b.joinByInvite({ code: invite.token, nickname: "비" });
+    const req = { meetingId: meeting.meetingId, uid: "uB", requestId: "remove-req-b1" };
+    expect(await Promise.all([env.a.removeMember(req), env.a.removeMember(req)])).toEqual([{ ok: true }, { ok: true }]);
+    const before = env.server.inspect();
+    env.clock.t += 1000;
+    expect(await env.a.removeMember(req)).toEqual({ ok: true });
+    expect(env.server.inspect()).toEqual(before);
+    expect((await env.a.getMeeting(meeting.meetingId)).meeting).toMatchObject({ memberCount: 1, audienceVersion: 3 });
+    await expect(env.a.removeMember({ ...req, uid: "uC" })).rejects.toMatchObject({ details: { reason: "requestIdReused" } });
+    await expect(env.b.getMeeting(meeting.meetingId)).rejects.toMatchObject({ code: "NOT_MEMBER" });
+  });
   it("일반 멤버는 목적지·시각을 못 바꾸고 초대도 못 만든다(DQ-26 제안: 주최자 편집)", async () => {
     const env = setup();
     const { meeting, invite } = await roomWithInvite(env);
@@ -357,9 +390,12 @@ describe("생성·참여만으로 개인 일정 저장 0건, 위치 업로드 0�
     // 좌표 키는 목적지 안에서만(값 null) 나온다. 참여자 위치 업로드 0건.
     for (const [, d] of sent) { const { destination, patch, ...rest } = d; expect(JSON.stringify(rest)).not.toMatch(/"(lat|lng)"/); }
     const db = server.inspect();
-    expect(db.collections).toEqual(["meetings", "members", "invites", "receipts"]);
+    const liveCollections = ["shareSessions", "liveLocations", "arrivalSummaries", "statusSignals", "statusReceipts", "deletionJobs"];
+    expect(db.collections).toEqual(["meetings", "members", "invites", "receipts", ...liveCollections]);
+    for (const name of liveCollections) expect(db[name]).toEqual([]);
+    expect(sent.map(([name]) => name)).toEqual(["createMeeting", "createInvite", "joinByInvite", "updateMeeting", "getMeeting", "listMyMeetings"]);
     for (const m of db.members) expect(Object.keys(m).sort()).toEqual(["joinedAt", "leftAt", "meetingId", "nickname", "role", "status", "uid"]);
-    expect(JSON.stringify(db)).not.toContain("비밀 메모");
+    for (const bad of ["비밀 메모", "노트북", "집 주소", '"home"', '"detail"', '"bring"', '"location"']) expect(JSON.stringify(db)).not.toContain(bad);
   });
   it("정책 기본값은 PRD 후보 안에 있다(확정 아님, TODO(DQ))", () => {
     expect([5, 10, 20]).toContain(POLICY.capacity);

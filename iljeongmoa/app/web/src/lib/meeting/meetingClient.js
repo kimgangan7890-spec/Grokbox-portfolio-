@@ -127,6 +127,23 @@ export function createMeetingClient({ backend, newId = newRequestId } = {}) {
       if (transferTo) body.transferTo = transferTo;
       return invoke("leaveMeeting", body);
     },
-    async removeMember({ meetingId, uid }) { return invoke("removeMember", { meetingId, uid }); },
+    async startSharing(data) { return invoke("startSharing", { ...data, requestId: data.requestId ?? newId() }); },
+    async stopSharing({ meetingId, sessionId }) { return invoke("stopSharing", { meetingId, sessionId }); },
+    async uploadLocation({ meetingId, sessionId, sequence, lat, lng, accuracyM, observedAt }) {
+      return invoke("uploadLocation", { meetingId, sessionId, sequence, lat, lng, accuracyM, observedAt });
+    },
+    async getLocation(meetingId, targetUid) { return invoke("getLocation", { meetingId, targetUid }); },
+    async getParticipants(meetingId) { return invoke("getParticipants", { meetingId }); },
+    async publishSummary({ meetingId, sessionId, meetingVersion, etaAt, quality, calculatedAt, validUntil }) {
+      return invoke("publishSummary", { meetingId, sessionId, meetingVersion, etaAt, quality, calculatedAt, validUntil });
+    },
+    async setArrival({ meetingId, arrived }) { return invoke("setArrival", { meetingId, arrived }); },
+    async closeMeeting({ meetingId, status = "ended" }) { return invoke("closeMeeting", { meetingId, status }); },
+    async requestDeletion(meetingId) { return invoke("requestDeletion", { meetingId }); },
+    async deletionStatus(meetingId) { return invoke("deletionStatus", { meetingId }); },
+    async sendSignal({ meetingId, signal, clientRequestId = newId(), expectedStatusVersion, audienceVersion }) {
+      return invoke("sendSignal", { meetingId, signal, clientRequestId, expectedStatusVersion, audienceVersion });
+    },
+    async removeMember({ meetingId, uid, requestId = newId() }) { return invoke("removeMember", { meetingId, uid, requestId }); },
   };
 }
