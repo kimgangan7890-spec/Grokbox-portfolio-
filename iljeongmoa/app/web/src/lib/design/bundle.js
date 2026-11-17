@@ -19,6 +19,10 @@ export const SHARE_TEXT = Object.freeze({
   rules: '올리면 안 되는 것: 남의 저작물을 허락 없이 쓴 것, 다른 사람의 사진·개인정보, 음란·폭력·혐오 표현, 광고·사기. 어기면 내려가고 공유가 제한될 수 있어요.',
   fileReport: '파일로 받은 디자인은 일정모아 서버를 거치지 않아 내릴 수 없어요. 보관함에서 지울 수 있어요',
 });
+// WP-8 화면 2: 공유 규칙 안내는 처음 공유할 때 1회(파일 공유·인증샷 공유가 같은 기록을 쓴다).
+export const SHARE_RULES_KEY = 'ilmoa.shareRulesSeen';
+export const shareRulesSeen = (storage = globalThis.localStorage) => { try { return storage?.getItem(SHARE_RULES_KEY) === '1'; } catch { return false; } };
+export const markShareRulesSeen = (storage = globalThis.localStorage) => { try { storage?.setItem(SHARE_RULES_KEY, '1'); } catch { /* 다음에 다시 안내 */ } };
 export const SHARE_BLOCK_TEXT = Object.freeze({
   clock: '시계가 보여야 공유할 수 있어요', rights: '이미지 권리 확인에 체크해 주세요', rightsUnknown: '권리를 모르는 이미지가 있어요. 이미지마다 권리를 표시해 주세요',
   rulesNotice: '공유 규칙 안내를 확인해 주세요', asset: '이미지 파일을 확인하지 못했어요', draft: '초안은 공유할 수 없어요. 먼저 저장해 주세요',

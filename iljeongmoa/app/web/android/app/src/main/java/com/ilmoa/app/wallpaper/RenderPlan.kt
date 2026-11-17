@@ -7,6 +7,13 @@ import kotlin.math.*
 
 /** Pure Kotlin counterpart to src/lib/design/renderPlan.js. No Android/UI/file APIs. */
 internal object RenderPlan {
+    // TODO(결정필요): renderPlan.js HAND_PIVOT과 같은 임시 기본 회전 중심점.
+    private val HAND_PIVOT = o("x" to .5, "y" to .9)
+    /** renderPlan.js freeToday: 지금~자정 free 합. 오늘 일정 구간이 없으면 null. TODO(DQ-76): 10분 미만 처리 미정. */
+    fun freeToday(segments: List<Obj>?, minute: Double): Double? {
+        if (segments == null || segments.none { it.s("kind") != "free" }) return null
+        return segments.filter { it.s("kind") == "free" }.sumOf { max(0.0, it.n("to") - max(it.n("from"), minute)) }
+    }
     private fun polar(r: Double, minute: Double): Pair<Double, Double> { val a = minute / 1440 * 2 * PI - PI / 2; return r * cos(a) to r * sin(a) }
     private fun chars(text: String) = text.codePoints().toArray().map { String(Character.toChars(it)) }
     private fun advance(c: String, size: Double) = (if (c.codePointAt(0) < 128) .65 else 1.0) * size
@@ -54,7 +61,8 @@ internal object RenderPlan {
         for (l in d?.list("layers")?.map { it.obj() } ?: emptyList()) {
             if (!l.b("visible") || l.n("opacity") == 0.0) continue
             val items = mutableListOf<Obj>(); val s = l["style"].obj(); val lw = l.n("w"); val lh = l.n("h"); val type = l.s("type")
-            val props = o("x" to v.offsetX + l.n("x") * v.scale, "y" to v.offsetY + l.n("y") * v.scale, "scale" to v.scale, "rot" to l.n("rot"), "opacity" to l.n("opacity"), "dynamic" to (type in listOf("clock.digital", "clock.analog", "ring24", "bind.text")), "clip" to o("x" to -lw / 2, "y" to -lh / 2, "w" to lw, "h" to lh + (if (type == "ring24" && l.s("nextCountdownPlacement") == "below") 120 else 0))).toMutableMap()
+            val (cx, cy) = ClockCheck.center(l, v)
+            val props = o("x" to cx, "y" to cy, "scale" to v.scale, "rot" to l.n("rot"), "opacity" to l.n("opacity"), "dynamic" to (type in listOf("clock.digital", "clock.analog", "ring24", "bind.text", "timeline")), "clip" to o("x" to -lw / 2, "y" to -lh / 2, "w" to lw, "h" to lh + (if (type == "ring24" && l.s("nextCountdownPlacement") == "below") 120 else 0))).toMutableMap()
             when (type) {
                 "bg" -> { val f = l["fill"].obj(); val item = if (f.s("kind") == "image") image(f.s("asset"), 0.0, 0.0, width, height, o("mode" to "cover")) else rect(0.0, 0.0, width, height, if (f.s("kind") == "gradient") o("color" to f["color"], "color2" to f["color2"]) else f["color"])
                     item?.let { items.add(it) }; props.putAll(o("x" to 0, "y" to 0, "scale" to 1, "rot" to 0, "clip" to null)) }
@@ -64,7 +72,10 @@ internal object RenderPlan {
                         val value = ((if (l.b("showDate")) local.s("date") else "") + if (l.b("showWeekday")) " ${day}요일" else "").trim(); items.add(label(value, l, y = lh / 4, styleOverride = o("size" to min(32.0, lh / 4), "maxLines" to 1))) }
                 }
                 "clock.analog" -> {
-                    if (l.containsKey("hourAsset") || l.containsKey("minuteAsset")) continue
+                    // P1 이미지 바늘: 확인된 자산일 때만. 하나라도 아니면 레이어를 건너뛴다(검사 실패 → 안전 시계).
+                    val hands = listOf("hourAsset", "minuteAsset").filter { l.containsKey(it) }
+                    val assets = (d?.list("assets") ?: emptyList()).map { it.obj() }
+                    if (hands.any { k -> assetStates[l.s(k)].obj().s("status") != "pass" || assets.none { it["id"] == l[k] } }) continue
                     val r = min(lw, lh) / 2
                     if (s.b("face")) items.add(ellipse(-r, -r, 2 * r, 2 * r, "#101418", s["color"], 2.0))
                     for (i in 0..11) { val (x1, y1) = polar(r * .9, i * 120.0); val (x2, y2) = polar(r * .82, i * 120.0)
@@ -72,7 +83,28 @@ internal object RenderPlan {
                         if (s.b("numbers")) { val (x, y) = polar(r * .7, i * 120.0); items.add(label((if (i == 0) 12 else i).toString(), l + o("w" to r * .4, "h" to r * .3), x, y, o("size" to r * .12, "maxLines" to 1))) }
                     }
                     val (hx, hy) = polar(r * .52, (minute % 720) * 2); val (mx, my) = polar(r * .78, (minute % 60) * 24)
-                    items.addAll(listOf(line(0.0, 0.0, hx, hy, s.s("color"), 8.0), line(0.0, 0.0, mx, my, s.s("color"), 5.0), ellipse(-6.0, -6.0, 12.0, 12.0, s["color"])))
+                    if (hands.isEmpty()) items.addAll(listOf(line(0.0, 0.0, hx, hy, s.s("color"), 8.0), line(0.0, 0.0, mx, my, s.s("color"), 5.0), ellipse(-6.0, -6.0, 12.0, 12.0, s["color"])))
+                    else {
+                        fun hand(key: String, length: Double, deg: Double, fallback: Obj): Obj {
+                            if (!l.containsKey(key)) return fallback
+                            val a = assets.first { it["id"] == l[key] }; val p = l[if (key == "hourAsset") "hourPivot" else "minutePivot"]?.obj() ?: HAND_PIVOT
+                            val hh = r * length / max(p.n("y"), .05); val ww = hh * a.n("w") / a.n("h")
+                            return image(a.s("id"), -p.n("x") * ww, -p.n("y") * hh, ww, hh, o("rot" to deg)) ?: fallback
+                        }
+                        items.add(hand("hourAsset", .52, (minute % 720) / 2, line(0.0, 0.0, hx, hy, s.s("color"), 8.0)))
+                        items.add(hand("minuteAsset", .78, (minute % 60) * 6, line(0.0, 0.0, mx, my, s.s("color"), 5.0)))
+                    }
+                }
+                "timeline" -> { val p = DesignDocument.palette + s["palette"].obj(); val vertical = l.s("orientation") == "vertical"
+                    fun bar(from: Double, dur: Double, fill: Any?) = if (vertical) rect(-lw / 2, -lh / 2 + from / 1440 * lh, lw, dur / 1440 * lh, fill) else rect(-lw / 2 + from / 1440 * lw, -lh / 2, dur / 1440 * lw, lh, fill)
+                    items.add(bar(0.0, 1440.0, "#28323C"))
+                    val day = snapshot.list("days").map { it.obj() }.find { it.s("date") == local.s("date") }
+                    for (seg in day?.list("segments")?.map { it.obj() } ?: emptyList()) { val endPast = min(minute, seg.n("to")); val startFuture = max(minute, seg.n("from"))
+                        if (seg.n("from") < endPast) items.add(bar(seg.n("from"), endPast - seg.n("from"), p.s("past")))
+                        if (startFuture < seg.n("to")) items.add(bar(startFuture, seg.n("to") - startFuture, p.s(seg.s("kind"))))
+                    }
+                    val at = minute / 1440
+                    items.add(if (vertical) line(-lw / 2, -lh / 2 + at * lh, lw / 2, -lh / 2 + at * lh, s.s("color"), 5.0) else line(-lw / 2 + at * lw, -lh / 2, -lw / 2 + at * lw, lh / 2, s.s("color"), 5.0))
                 }
                 "ring24" -> { val thick = s.n("thickness"); val r = max(1.0, min(lw, lh) / 2 - thick / 2); val p = DesignDocument.palette + s["palette"].obj()
                     items.add(arc(r, 0.0, 1440.0, "#28323C", thick))
@@ -95,6 +127,9 @@ internal object RenderPlan {
                         "next.start" -> row?.let { Time.hhmm(it.n("start")) } ?: ""
                         "next.place" -> row?.s("place") ?: ""
                         "leave.countdown" -> snap["departure"].obj().s("message")
+                        "free.today" -> { val day = snapshot.list("days").map { it.obj() }.find { it.s("date") == local.s("date") }
+                            val m = freeToday(day?.list("segments")?.map { it.obj() }, minute)
+                            if (m == null) l.s("empty").ifEmpty { "오늘은 비었어요" } else "자정까지 빈 시간 ${duration(m)}" }
                         else -> ""
                     }
                     if (value.isNotEmpty()) items.add(label(value, l))
@@ -104,7 +139,8 @@ internal object RenderPlan {
                     "circle" -> ellipse(-lw / 2, -lh / 2, lw, lh, l["fill"], l["stroke"], l.n("strokeWidth"))
                     else -> rect(-lw / 2, -lh / 2, lw, lh, l["fill"], if (l.s("shape") == "roundRect") l.n("radius") else 0.0, l["stroke"], l.n("strokeWidth"))
                 })
-                "image" -> { val extras = o("radius" to l.n("radius"), "flipX" to l.b("flipX")) + if (l.containsKey("crop")) o("crop" to l["crop"]) else emptyMap()
+                "image" -> { val extras = o("radius" to l.n("radius"), "flipX" to l.b("flipX")) + (if (l.containsKey("crop")) o("crop" to l["crop"]) else emptyMap()) +
+                        (if (l.containsKey("mask")) o("mask" to l.list("mask").mapIndexed { i, value -> if (i % 2 == 1) -lh / 2 + (value as Number).toDouble() * lh else -lw / 2 + (value as Number).toDouble() * lw }) else emptyMap())
                     val item = image(l.s("asset"), -lw / 2, -lh / 2, lw, lh, extras)
                     if (item != null) items.add(item) else if (input.b("preview")) { items.add(rect(-lw / 2, -lh / 2, lw, lh, "#666666")); items.add(label("이미지를 찾을 수 없음", l + ("style" to o("size" to 32, "color" to "#FFFFFF", "font" to "builtin:sans", "align" to "center", "maxLines" to 2)))) }
                 }

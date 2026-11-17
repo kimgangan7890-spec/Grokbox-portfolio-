@@ -20,6 +20,11 @@ function item(ctx, c, assets) {
     }
     if (c.op === 'image') {
       const img = assets[c.asset]?.bitmap ?? assets[c.asset]; if (!img) return;
+      if (c.rot) ctx.rotate(c.rot * Math.PI / 180); // P1 이미지 바늘: 레이어 중심 기준 회전
+      if (c.mask) { // P1 오려 내기
+        ctx.beginPath(); for (let i = 0; i < c.mask.length; i += 2) (i ? ctx.lineTo : ctx.moveTo).call(ctx, c.mask[i], c.mask[i + 1]);
+        ctx.closePath(); ctx.clip();
+      }
       ctx.beginPath(); roundRect(ctx, c.x, c.y, c.w, c.h, c.radius); ctx.clip();
       if (c.flipX) { ctx.translate(2 * c.x + c.w, 0); ctx.scale(-1, 1); }
       let sx = c.crop.x * img.width, sy = c.crop.y * img.height, sw = c.crop.w * img.width, sh = c.crop.h * img.height;

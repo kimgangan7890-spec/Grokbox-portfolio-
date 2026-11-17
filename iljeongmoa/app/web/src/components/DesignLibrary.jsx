@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { largeDataFiles, createDesignStore } from '../lib/largeDataStore.js';
 import { createDesignLibrary, loadAssets, LIBRARY_TEXT } from '../lib/design/library.js';
-import { buildSharePackage, readSharePackage, shareReview, privateTextWarnings, SHARE_TEXT } from '../lib/design/bundle.js';
+import { buildSharePackage, readSharePackage, shareReview, privateTextWarnings, SHARE_TEXT, shareRulesSeen, markShareRulesSeen } from '../lib/design/bundle.js';
+import ProofShotSheet from './ProofShotSheet.jsx';
 import { FAILURE_TEXT } from '../lib/design/document.js';
 import { CHECK_TEXT } from '../lib/design/editor.js';
 import { designPlatform, APPLY_TEXT } from '../lib/design/platform.js';
@@ -11,9 +12,8 @@ import { createSnapshot } from '../lib/snapshot.js';
 import DesignEditor from './DesignEditor.jsx';
 
 const store = createDesignStore(largeDataFiles);
-const RULES_KEY = 'ilmoa.shareRulesSeen';
-const rulesSeen = () => { try { return localStorage.getItem(RULES_KEY) === '1'; } catch { return false; } };
-const markRulesSeen = () => { try { localStorage.setItem(RULES_KEY, '1'); } catch { /* 다음에 다시 안내 */ } };
+const rulesSeen = () => shareRulesSeen();
+const markRulesSeen = () => markShareRulesSeen();
 const reject = reason => FAILURE_TEXT[{ BUNDLE_SIZE: 'TOO_LARGE', TOO_LARGE: 'TOO_LARGE', NOT_DESIGN: 'NOT_DESIGN' }[reason] ?? 'BROKEN'];
 
 function Thumb({ design, bitmaps }) {
@@ -30,6 +30,7 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
   const [resume, setResume] = useState(null);
   const [sharing, setSharing] = useState(null);
   const [importing, setImporting] = useState(null);
+  const [proof, setProof] = useState(null); // WP-11 인증샷
   const [toast, setToast] = useState(null); // { text, action }
   const [busy, setBusy] = useState(false);
   const list = library.list();
@@ -73,6 +74,8 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
       const r = await library.apply(id, screen);
       if (r.status !== 'applied') { say(r.message ?? LIBRARY_TEXT.BROKEN); return r; }
       const native = await designPlatform.openWallpaperPicker().catch(() => ({ status: 'unsupported' }));
+      // WP-7 실패 화면: 라이브 배경화면 미지원 기기 → 인증샷(그림으로 저장) 대안. TODO(V32): 지원 판별 방법 기기 확인 전.
+      if (native.status === 'unsupported') { say(APPLY_TEXT.unsupported, { label: APPLY_TEXT.unsupportedAlternative, run: () => startProof(id) }); return r; }
       say(APPLY_TEXT[native.status] ?? APPLY_TEXT.active, r.prev ? { label: '이전으로 되돌리기', run: async () => { const b = await library.revert(screen); say(b.status === 'applied' ? '이전 디자인으로 돌아갔어요' : (b.message ?? '되돌리지 못했어요')); } } : null);
       return r;
     } finally { setBusy(false); }
@@ -119,6 +122,17 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
       setSharing(null);
     } catch { say('보내지 못했어요'); } finally { setBusy(false); }
   };
+  /** WP-11: 정식 저장된 판(design.json)으로만 만든다. 초안만 있으면 막는다(초안은 적용·공유 불가, WP-6). */
+  const startProof = async id => {
+    const body = await store.getDesign(id);
+    if (body.status !== 'ok') {
+      const opened = await library.open(id).catch(() => null);
+      if (opened?.draft) { setProof({ design: opened.draft, bitmaps: {}, states: {}, isDraft: true }); return; }
+      say(LIBRARY_TEXT.MISSING); return;
+    }
+    const { states, bitmaps } = await loadAssets(store, id, body.body, { keepBitmaps: true });
+    setProof({ design: body.body, bitmaps, states, isDraft: false });
+  };
   const remove = async id => {
     if (!window.confirm('이 디자인을 지울까요?')) return;
     const r = await library.remove(id);
@@ -127,7 +141,7 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
   };
   const rename = id => { const name = window.prompt('이름 (1~30자)', library.entry(id)?.name ?? ''); if (name !== null && library.rename(id, name).status === 'invalid') say('이름은 30자까지예요'); };
 
-  if (editing) return <DesignEditor design={editing.design} bitmaps={editing.bitmaps} assetStates={editing.states} library={library} store={store} mySnapshot={mySnapshot}
+  if (editing) return <DesignEditor design={editing.design} bitmaps={editing.bitmaps} assetStates={editing.states} library={library} store={store} mySnapshot={mySnapshot} appState={data}
     onClose={() => setEditing(null)} onApply={id => { setEditing(null); void apply(id); }} />;
 
   const wp = data.settings.wallpaper;
@@ -159,6 +173,7 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
               <button onClick={() => void library.duplicate(e.id).then(r => r.status !== 'ok' && say(r.message ?? '복제하지 못했어요'))}>복제</button>
               <button onClick={() => rename(e.id)}>이름 바꾸기</button>
               <button onClick={() => void startShare(e.id)} disabled={!e.clockOk}>공유</button>
+              <button onClick={() => void startProof(e.id)}>인증샷</button>
               {e.origin === 'imported' && <button onClick={() => say(SHARE_TEXT.fileReport)}>신고</button>}
             </>}
             <button onClick={() => void remove(e.id)}>삭제</button>
@@ -213,6 +228,8 @@ export default function DesignLibrary({ data, commit, getState, onClose }) {
       <button onClick={() => say(SHARE_TEXT.fileReport)}>신고</button>
       <button onClick={() => setImporting(null)}>닫기</button>
     </div>}
+
+    {proof && <ProofShotSheet design={proof.design} bitmaps={proof.bitmaps} assetStates={proof.states} appState={data} isDraft={proof.isDraft} onClose={() => setProof(null)} />}
 
     {toast && <div className="toast" role="status">{toast.text}{toast.action && <button onClick={() => { const a = toast.action; setToast(null); void a.run(); }}>{toast.action.label}</button>}</div>}
   </section>;

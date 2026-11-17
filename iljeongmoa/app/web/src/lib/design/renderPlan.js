@@ -1,11 +1,19 @@
 import { readDesign } from './document.js';
 import { checkClock } from './clockCheck.js';
-import { viewport, digitalSize } from './geometry.js';
+import { viewport, digitalSize, layerCenter } from './geometry.js';
 import { readSnapshot } from '../snapshot.js';
 import { deviceTimeZone, zonedParts } from '../depart.js';
 import { polar } from '../ring.js';
 
 const PALETTE = { event: '#7AA2FF', travel: '#FFB86B', prep: '#BE9AFF', free: '#3DDC97', past: '#55606B' };
+// TODO(결정필요): 이미지 바늘 회전 중심점 기본값(가운데 아래쪽 10%)은 PRD에 수치가 없는 임시값이다.
+export const HAND_PIVOT = Object.freeze({ x: 0.5, y: 0.9 });
+/** DEP-1 규칙 8 "오늘 남은 빈 시간" = 지금부터 자정까지 free 구간의 합. 오늘 일정 구간이 없으면 null(비었을 때 문구). */
+export function freeToday(segments, minute) {
+  if (!segments?.some(s => s.kind !== 'free')) return null;
+  // TODO(DQ-76): 10분 미만 빈 시간을 표시·합계에서 뺄지는 미정. 지금은 그대로 더한다.
+  return segments.filter(s => s.kind === 'free').reduce((n, s) => n + Math.max(0, s.to - Math.max(s.from, minute)), 0);
+}
 const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const duration = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
 export function countdownText(next, local, tz) {
@@ -67,9 +75,9 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
     ? { op: 'image', asset, x, y, w, h, mode: 'stretch', radius: 0, flipX: false, crop: { x: 0, y: 0, w: 1, h: 1 }, ...extras } : null;
   for (const l of d?.layers ?? []) {
     if (!l.visible || l.opacity === 0) continue;
-    const items = [], s = l.style;
-    const props = { x: v.offsetX + l.x * v.scale, y: v.offsetY + l.y * v.scale,
-      scale: v.scale, rot: l.rot, opacity: l.opacity, dynamic: ['clock.digital', 'clock.analog', 'ring24', 'bind.text'].includes(l.type),
+    const items = [], s = l.style, center = layerCenter(l, v);
+    const props = { x: center.x, y: center.y,
+      scale: v.scale, rot: l.rot, opacity: l.opacity, dynamic: ['clock.digital', 'clock.analog', 'ring24', 'bind.text', 'timeline'].includes(l.type),
       // TODO(결정필요): clip to declared bounds, including the explicit below-caption region.
       clip: { x: -l.w / 2, y: -l.h / 2, w: l.w, h: l.h + (l.type === 'ring24' && l.nextCountdownPlacement === 'below' ? 120 : 0) } };
     if (l.type === 'bg') {
@@ -84,7 +92,9 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
       items.push(textItem(time, l, 0, l.showDate || l.showWeekday ? -l.h / 4 : 0, { size: digitalSize(l), maxLines: 1 }));
       if (l.showDate || l.showWeekday) items.push(textItem(`${l.showDate ? local.date : ''}${l.showWeekday ? ` ${'일월화수목금토'[new Date(`${local.date}T00:00:00Z`).getUTCDay()]}요일` : ''}`.trim(), l, 0, l.h / 4, { size: Math.min(32, l.h / 4), maxLines: 1 }));
     } else if (l.type === 'clock.analog') {
-      if (l.hourAsset || l.minuteAsset) continue; // P1: never pretend an unreadable custom hand is valid.
+      // P1 이미지 바늘: 확인된 자산일 때만 그린다. 하나라도 확인 안 되면 그 레이어를 건너뛴다(시계 검사 실패 → 안전 시계).
+      const hands = ['hourAsset', 'minuteAsset'].filter(k => l[k]);
+      if (hands.some(k => assetStates[l[k]]?.status !== 'pass' || !d.assets.some(a => a.id === l[k]))) continue;
       const r = Math.min(l.w, l.h) / 2;
       if (s.face) items.push(ellipse(-r, -r, 2 * r, 2 * r, '#101418', s.color, 2));
       for (let i = 0; i < 12; i++) {
@@ -93,7 +103,18 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
         if (s.numbers) { const [x, y] = polar(0, r * .7, i * 120); items.push(textItem(String(i || 12), { ...l, w: r * .4, h: r * .3 }, x, y, { size: r * .12, maxLines: 1 })); }
       }
       const [hx, hy] = polar(0, r * .52, (local.minute % 720) * 2), [mx, my] = polar(0, r * .78, (local.minute % 60) * 24);
-      items.push(line(0, 0, hx, hy, s.color, 8), line(0, 0, mx, my, s.color, 5), ellipse(-6, -6, 12, 12, s.color));
+      if (!hands.length) items.push(line(0, 0, hx, hy, s.color, 8), line(0, 0, mx, my, s.color, 5), ellipse(-6, -6, 12, 12, s.color));
+      else {
+        const hand = (key, length, deg, fallback) => {
+          if (!l[key]) return fallback;
+          const a = d.assets.find(x => x.id === l[key]), p = l[key === 'hourAsset' ? 'hourPivot' : 'minutePivot'] ?? HAND_PIVOT;
+          // 중심점→이미지 위쪽 끝 거리 = 기본 바늘 길이. 폭은 자산 비율. 중심점을 시계 중심에 놓고 돌린다.
+          const h = r * length / Math.max(p.y, 0.05), w = h * a.w / a.h;
+          return image(a.id, -p.x * w, -p.y * h, w, h, { rot: deg });
+        };
+        items.push(hand('hourAsset', .52, (local.minute % 720) / 2, line(0, 0, hx, hy, s.color, 8)),
+          hand('minuteAsset', .78, (local.minute % 60) * 6, line(0, 0, mx, my, s.color, 5)));
+      }
     } else if (l.type === 'ring24') {
       const r = Math.max(1, Math.min(l.w, l.h) / 2 - s.thickness / 2), p = { ...PALETTE, ...s.palette };
       items.push(arc(r, 0, 1440, '#28323C', s.thickness));
@@ -111,6 +132,20 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
         const below = l.nextCountdownPlacement === 'below';
         items.push(textItem(message, { ...l, w: below ? l.w : l.w * .6, h: below ? 120 : l.h * .5 }, 0, below ? l.h / 2 + 60 : 0, { size: Math.min(s.size, 36), maxLines: 4 }));
       }
+    } else if (l.type === 'timeline') {
+      // P1 곧은 막대형 하루: 가로는 왼쪽→오른쪽, 세로는 위→아래가 0→24시. 구간은 스냅샷 값 그대로(재계산 없음).
+      const p = { ...PALETTE, ...s.palette }, vertical = l.orientation === 'vertical';
+      const bar = (from, dur, fill) => vertical ? rect(-l.w / 2, -l.h / 2 + from / 1440 * l.h, l.w, dur / 1440 * l.h, fill)
+        : rect(-l.w / 2 + from / 1440 * l.w, -l.h / 2, dur / 1440 * l.w, l.h, fill);
+      items.push(bar(0, 1440, '#28323C'));
+      for (const seg of snap.snapshot?.days.find(day => day.date === local.date)?.segments ?? []) {
+        const endPast = Math.min(local.minute, seg.to), startFuture = Math.max(local.minute, seg.from);
+        if (seg.from < endPast) items.push(bar(seg.from, endPast - seg.from, p.past));
+        if (startFuture < seg.to) items.push(bar(startFuture, seg.to - startFuture, p[seg.kind]));
+      }
+      const at = local.minute / 1440;
+      items.push(vertical ? line(-l.w / 2, -l.h / 2 + at * l.h, l.w / 2, -l.h / 2 + at * l.h, s.color, 5)
+        : line(-l.w / 2 + at * l.w, -l.h / 2, -l.w / 2 + at * l.w, l.h / 2, s.color, 5));
     } else if (l.type === 'text') items.push(textItem(l.text, l));
     else if (l.type === 'bind.text') {
       const row = snap.snapshot?.upcoming.find(r => r.eventId === snap.next?.nextEventId && r.date === zonedParts(snap.next.nextStartAt, tz).date);
@@ -122,13 +157,19 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
       else if (l.bind === 'next.start') text = row ? hhmm(row.start) : '';
       else if (l.bind === 'next.place') text = row?.place ?? '';
       else if (l.bind === 'leave.countdown') text = snap.departure?.message ?? '';
+      else if (l.bind === 'free.today') {
+        const m = freeToday(snap.snapshot?.days.find(day => day.date === local.date)?.segments, local.minute);
+        text = m === null ? (l.empty || '오늘은 비었어요') : `자정까지 빈 시간 ${duration(m)}`;
+      }
       if (text) items.push(textItem(text, l));
     } else if (l.type === 'shape') {
       if (l.shape === 'line') items.push(line(-l.w / 2, -l.h / 2, l.w / 2, l.h / 2, l.stroke, l.strokeWidth));
       else if (l.shape === 'circle') items.push(ellipse(-l.w / 2, -l.h / 2, l.w, l.h, l.fill, l.stroke, l.strokeWidth));
       else items.push(rect(-l.w / 2, -l.h / 2, l.w, l.h, l.fill, l.shape === 'roundRect' ? l.radius : 0, l.stroke, l.strokeWidth));
     } else if (l.type === 'image') {
-      const item = image(l.asset, -l.w / 2, -l.h / 2, l.w, l.h, { radius: l.radius, flipX: l.flipX, ...(l.crop ? { crop: l.crop } : {}) });
+      const item = image(l.asset, -l.w / 2, -l.h / 2, l.w, l.h, { radius: l.radius, flipX: l.flipX, ...(l.crop ? { crop: l.crop } : {}),
+        // P1 오려 내기: 요소 중심 기준 좌표의 닫힌 다각형으로 자른다(뒤집기와 무관하게 화면 기준).
+        ...(l.mask ? { mask: l.mask.map((value, i) => i % 2 ? -l.h / 2 + value * l.h : -l.w / 2 + value * l.w) } : {}) });
       if (item) items.push(item);
       else if (preview) items.push(rect(-l.w / 2, -l.h / 2, l.w, l.h, '#666666'), textItem('이미지를 찾을 수 없음', { ...l, style: { size: 32, color: '#FFFFFF', font: 'builtin:sans', align: 'center', maxLines: 2 } }));
     } else if (l.type === 'path') for (const stroke of l.strokes) items.push({ op: 'polyline', color: stroke.color, width: stroke.width,

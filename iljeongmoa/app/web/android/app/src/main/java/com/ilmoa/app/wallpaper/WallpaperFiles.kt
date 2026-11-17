@@ -53,7 +53,7 @@ internal class WallpaperFiles(private val root: File) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
                     require(bounds.outMimeType == "image/webp" && bounds.outWidth == a.n("w").toInt() && bounds.outHeight == a.n("h").toInt() && max(bounds.outWidth, bounds.outHeight) <= 2048)
                     val v = Viewport(width.toDouble(), height.toDouble())
-                    val uses = design?.list("layers")?.map { it.obj() }?.filter { it.s("asset") == assetId || it["fill"].obj().s("asset") == assetId } ?: emptyList()
+                    val uses = design?.list("layers")?.map { it.obj() }?.filter { it.s("asset") == assetId || it["fill"].obj().s("asset") == assetId || it.s("hourAsset") == assetId || it.s("minuteAsset") == assetId } ?: emptyList()
                     val target = uses.maxOfOrNull { if (it.s("type") == "bg") max(width, height).toDouble() else max(it.n("w"), it.n("h")) * v.scale } ?: 1.0
                     var sample = 1; while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
                     fun decode(divisor: Int) = BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = divisor; inPreferredConfig = Bitmap.Config.ARGB_8888 })

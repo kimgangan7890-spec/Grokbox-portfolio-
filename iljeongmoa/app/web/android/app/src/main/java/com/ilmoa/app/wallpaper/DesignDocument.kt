@@ -2,8 +2,13 @@ package com.ilmoa.app.wallpaper
 
 internal object DesignDocument {
     const val MAX_BYTES = 8 * 1024 * 1024
-    val types = setOf("bg", "clock.digital", "clock.analog", "ring24", "text", "bind.text", "image", "shape", "path")
-    val binds = setOf("next.title", "next.start", "next.place", "next.countdown", "leave.countdown", "date.today")
+    // 축1 P1: 형식 2(timeline·free.today·mask·pin·group). P1 필드를 안 쓰면 형식 1·minRenderer 1 그대로(document.js와 같다).
+    const val DESIGN_VERSION = 2
+    const val RENDERER_VERSION = 2
+    const val MAX_MASK_POINTS = 500
+    val types = setOf("bg", "clock.digital", "clock.analog", "ring24", "text", "bind.text", "image", "shape", "path", "timeline")
+    val binds = setOf("next.title", "next.start", "next.place", "next.countdown", "leave.countdown", "date.today", "free.today")
+    val pins = listOf("top", "bottom", "left", "right")
     val palette = o("event" to "#7AA2FF", "travel" to "#FFB86B", "prep" to "#BE9AFF", "free" to "#3DDC97", "past" to "#55606B")
     fun id(v: Any?): String { require(v is String && Regex("[A-Za-z0-9_-]{1,80}").matches(v)); return v }
     fun assetPath(v: Any?) = v is String && Regex("assets/[A-Za-z0-9]+\\.webp").matches(v)
@@ -51,7 +56,9 @@ internal object DesignDocument {
         val out = o("id" to id(l["id"]), "type" to type, "x" to num(l, "x", 500.0), "y" to num(l, "y", 1000.0),
             "w" to num(l, "w", 600.0, 1.0), "h" to num(l, "h", 600.0, 1.0), "rot" to num(l, "rot", 0.0, -360.0, 360.0),
             "opacity" to num(l, "opacity", 1.0, 0.0, 1.0), "visible" to bool(l, "visible", true), "locked" to bool(l, "locked", false), "name" to str(l, "name", max = 80)).toMutableMap()
-        if (type in listOf("clock.digital", "clock.analog", "ring24", "text", "bind.text")) {
+        if (type != "bg" && l.s("pin") in pins) out["pin"] = l.s("pin")
+        if (l.containsKey("group")) out["group"] = id(l["group"])
+        if (type in listOf("clock.digital", "clock.analog", "ring24", "text", "bind.text", "timeline")) {
             require(!l.containsKey("style") || l["style"] is Map<*, *>)
             out["style"] = style(l["style"])
         }
@@ -60,13 +67,19 @@ internal object DesignDocument {
             "text" -> out["text"] = str(l, "text")
             "bind.text" -> { out["bind"] = l["bind"]; out["empty"] = str(l, "empty") }
             "clock.digital" -> { out["showDate"] = bool(l, "showDate", false); out["showWeekday"] = bool(l, "showWeekday", false) }
-            "clock.analog" -> for (key in listOf("hourAsset", "minuteAsset")) if (l.containsKey(key)) out[key] = id(l[key])
+            "clock.analog" -> {
+                for (key in listOf("hourAsset", "minuteAsset")) if (l.containsKey(key)) out[key] = id(l[key])
+                for (key in listOf("hourPivot", "minutePivot")) if (l.containsKey(key)) { require(l[key] is Map<*, *>); val p = l[key].obj(); out[key] = o("x" to num(p, "x", .5, 0.0, 1.0), "y" to num(p, "y", .9, 0.0, 1.0)) }
+            }
+            "timeline" -> { out["bind"] = "segments"; out["orientation"] = choice(l, "orientation", listOf("horizontal", "vertical"), "horizontal") }
             // TODO(DQ-19): minute-only. TODO(DQ-79): defaults are provisional, not user decisions.
             "ring24" -> { out["bind"] = "segments"; out["currentTimeStyle"] = choice(l, "currentTimeStyle", listOf("hand", "dot"), "hand"); out["nextCountdownPlacement"] = choice(l, "nextCountdownPlacement", listOf("center", "below", "hidden"), "center") }
             "image" -> {
                 out["asset"] = id(l["asset"]); out["radius"] = num(l, "radius", 0.0, 0.0, 1000.0); out["flipX"] = bool(l, "flipX", false)
                 if (l.containsKey("crop")) { val c = l["crop"].obj(); val crop = o("x" to num(c, "x", 0.0, 0.0, 1.0), "y" to num(c, "y", 0.0, 0.0, 1.0), "w" to num(c, "w", 1.0, .001, 1.0), "h" to num(c, "h", 1.0, .001, 1.0))
                     require(crop.n("x") + crop.n("w") <= 1 && crop.n("y") + crop.n("h") <= 1); out["crop"] = crop }
+                if (l.containsKey("mask")) { val mask = l["mask"] as? List<*> ?: error("MASK"); require(mask.size >= 6 && mask.size % 2 == 0 && mask.size <= MAX_MASK_POINTS * 2)
+                    out["mask"] = mask.map { num(o("p" to it), "p", 0.0, 0.0, 1.0) } }
             }
             "shape" -> { out["shape"] = choice(l, "shape", listOf("rect", "circle", "line", "roundRect"), "rect"); out["fill"] = if (l.containsKey("fill") && l["fill"] == null) null else colorAt(l, "fill")
                 out["stroke"] = colorAt(l, "stroke"); out["strokeWidth"] = num(l, "strokeWidth", 0.0, 0.0, 200.0); out["radius"] = num(l, "radius", 24.0, 0.0, 1000.0) }
@@ -90,7 +103,9 @@ internal object DesignDocument {
         require(layers.map { it.s("id") }.toSet().size == layers.size && assets.map { it.s("id") }.toSet().size == assets.size && assets.map { it.s("file") }.toSet().size == assets.size && assets.sumOf { it.n("bytes") } <= MAX_BYTES)
         val minRenderer = num(d, "minRenderer", 1.0, 1.0, 100000.0); require(minRenderer % 1 == 0.0)
         val name = str(d, "name", "이름 없는 디자인", 30); require(name.isNotEmpty())
-        val out = o("schema" to "ilmoa.design", "version" to 1, "minRenderer" to minRenderer, "id" to id(d["id"]), "name" to name,
+        val render = layers.any { it["type"] == "timeline" || (it["type"] == "bind.text" && it["bind"] == "free.today") || listOf("mask", "pin", "hourPivot", "minutePivot").any { k -> it.containsKey(k) } }
+        val version = if (render || layers.any { it.containsKey("group") }) 2 else 1
+        val out = o("schema" to "ilmoa.design", "version" to version, "minRenderer" to (if (minRenderer > RENDERER_VERSION) minRenderer else if (render) 2.0 else 1.0), "id" to id(d["id"]), "name" to name,
             "canvas" to o("frameW" to 1000, "frameH" to 2000, "fit" to "contain", "bleed" to colorAt(c, "bleed", "#101418")), "assets" to assets, "layers" to layers).toMutableMap()
         if (d["author"].obj().containsKey("nick")) out["author"] = o("nick" to str(d["author"].obj(), "nick", max = 30))
         for (key in listOf("createdAt", "updatedAt")) if (d.containsKey(key)) { require(d.s(key).endsWith("Z")); Time.iso(d.s(key)); out[key] = d[key] }

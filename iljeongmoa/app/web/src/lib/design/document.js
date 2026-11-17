@@ -1,9 +1,15 @@
 // WP-5. Only this allowlist may cross the design serialization boundary (S1/S2/S5/S6).
-export const DESIGN_VERSION = 1;
+// 축1 P1: 형식 2(timeline·free.today·mask·pin·group)를 더했다. P1 필드를 쓰지 않는 디자인은 계속 형식 1로
+// 읽고 쓴다(옛 앱이 P0 디자인을 그대로 열도록). P1 그리기 필드가 있으면 minRenderer 2.
+export const DESIGN_VERSION = 2;
+export const RENDERER_VERSION = 2;
 export const LIMITS = Object.freeze({ packed: 8 * 1024 * 1024, unpacked: 32 * 1024 * 1024,
-  layers: 60, images: 12, imageSide: 2048, text: 1000, points: 20000 });
-export const TYPES = ['bg', 'clock.digital', 'clock.analog', 'ring24', 'text', 'bind.text', 'image', 'shape', 'path'];
-export const BINDS = ['next.title', 'next.start', 'next.place', 'next.countdown', 'leave.countdown', 'date.today'];
+  layers: 60, images: 12, imageSide: 2048, text: 1000, points: 20000, maskPoints: 500 });
+export const P0_TYPES = ['bg', 'clock.digital', 'clock.analog', 'ring24', 'text', 'bind.text', 'image', 'shape', 'path'];
+export const P0_BINDS = ['next.title', 'next.start', 'next.place', 'next.countdown', 'leave.countdown', 'date.today'];
+export const TYPES = [...P0_TYPES, 'timeline'];
+export const BINDS = [...P0_BINDS, 'free.today'];
+export const PINS = ['top', 'bottom', 'left', 'right'];
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const fail = code => { throw new TypeError(code); };
 const num = (v, fallback, min = -10000, max = 10000) => {
@@ -65,7 +71,11 @@ function layer(l) {
   const out = { id: id(l.id), type: l.type, x: num(l.x, 500), y: num(l.y, 1000),
     w: num(l.w, 600, 1), h: num(l.h, 600, 1), rot: num(l.rot, 0, -360, 360),
     opacity: num(l.opacity, 1, 0, 1), visible: bool(l.visible, true), locked: bool(l.locked, false), name: str(l.name, '', 80) };
-  if (['clock.digital', 'clock.analog', 'ring24', 'text', 'bind.text'].includes(l.type)) out.style = style(l.style);
+  // P1 고정 배치 보조(WP-5 좌표 규칙 4): 실제 화면 가장자리 기준. 모르는 값은 버린다(버전 규칙 1). 배경은 항상 화면 전체.
+  if (l.type !== 'bg' && PINS.includes(l.pin)) out.pin = l.pin;
+  // P1 묶음(WP-3 group): 편집 전용 묶음 id. 그리기에는 영향이 없어 옛 렌더러도 모든 요소를 그린다.
+  if (l.group !== undefined) out.group = id(l.group);
+  if (['clock.digital', 'clock.analog', 'ring24', 'text', 'bind.text', 'timeline'].includes(l.type)) out.style = style(l.style);
   if (l.type === 'bg') out.fill = fill(l.fill);
   if (l.type === 'text') out.text = str(l.text);
   if (l.type === 'bind.text') Object.assign(out, { bind: l.bind, empty: str(l.empty) });
@@ -73,7 +83,13 @@ function layer(l) {
   if (l.type === 'clock.analog') {
     // P1 image hands are recognized for fail-closed asset checking; never silently replaced with P0 hands.
     for (const key of ['hourAsset', 'minuteAsset']) if (l[key] !== undefined) out[key] = assetRef(l[key]);
+    // P1 회전 중심점: 바늘 이미지 안의 0..1 위치. 없으면 렌더러 기본값(HAND_PIVOT).
+    for (const key of ['hourPivot', 'minutePivot']) if (l[key] !== undefined) {
+      if (!obj(l[key])) fail('INVALID_PIVOT');
+      out[key] = { x: num(l[key].x, 0.5, 0, 1), y: num(l[key].y, 0.9, 0, 1) };
+    }
   }
+  if (l.type === 'timeline') Object.assign(out, { bind: 'segments', orientation: choice(l.orientation, ['horizontal', 'vertical'], 'horizontal') });
   if (l.type === 'ring24') Object.assign(out, { bind: 'segments',
     // TODO(DQ-19): wallpaper is minute-only. TODO(DQ-79): hand/center are provisional preview defaults.
     currentTimeStyle: choice(l.currentTimeStyle, ['hand', 'dot'], 'hand'),
@@ -84,6 +100,11 @@ function layer(l) {
       const c = l.crop;
       out.crop = { x: num(c?.x, 0, 0, 1), y: num(c?.y, 0, 0, 1), w: num(c?.w, 1, 0.001, 1), h: num(c?.h, 1, 0.001, 1) };
       if (out.crop.x + out.crop.w > 1 || out.crop.y + out.crop.h > 1) fail('INVALID_CROP');
+    }
+    // P1 오려 내기: 요소 상자 안 0..1 다각형 [x0,y0,x1,y1,…]. 뒤집기 전 화면 기준.
+    if (l.mask !== undefined) {
+      if (!Array.isArray(l.mask) || l.mask.length < 6 || l.mask.length % 2 || l.mask.length > LIMITS.maskPoints * 2) fail('INVALID_MASK');
+      out.mask = l.mask.map(v => num(v, 0, 0, 1));
     }
   }
   if (l.type === 'shape') Object.assign(out, { shape: choice(l.shape, ['rect', 'circle', 'line', 'roundRect'], 'rect'),
@@ -100,6 +121,13 @@ function layer(l) {
     });
   }
   return out;
+}
+/** 이 문서를 담을 수 있는 가장 낮은 형식/렌더러 버전. P0 요소만 쓰면 1·1(옛 앱 호환). */
+export function designFeatures(layers) {
+  const render = layers.some(l => l.type === 'timeline' || (l.type === 'bind.text' && l.bind === 'free.today')
+    || l.mask || l.pin || l.hourPivot || l.minutePivot);
+  const format = render || layers.some(l => l.group);
+  return { version: format ? 2 : 1, minRenderer: render ? 2 : 1 };
 }
 export function readDesign(input) {
   try {
@@ -123,7 +151,9 @@ export function readDesign(input) {
     if (new Set(assets.map(a => a.file)).size !== assets.length || assets.reduce((sum, a) => sum + a.bytes, 0) > LIMITS.packed) fail('DESIGN_SIZE');
     const minRenderer = num(d.minRenderer, 1, 1, 100000);
     if (!Number.isInteger(minRenderer)) fail('INVALID_VERSION');
-    const design = { schema: 'ilmoa.design', version: DESIGN_VERSION, minRenderer, id: id(d.id), name: str(d.name, '이름 없는 디자인', 30),
+    const features = designFeatures(layers);
+    const design = { schema: 'ilmoa.design', version: features.version,
+      minRenderer: minRenderer > RENDERER_VERSION ? minRenderer : features.minRenderer, id: id(d.id), name: str(d.name, '이름 없는 디자인', 30),
       canvas: { frameW: 1000, frameH: 2000, fit: 'contain', bleed: color(d.canvas.bleed, '#101418') }, assets, layers };
     if (!design.name.length) fail('INVALID_NAME');
     if (obj(d.author) && d.author.nick !== undefined) design.author = { nick: str(d.author.nick, '', 30) };
@@ -132,7 +162,7 @@ export function readDesign(input) {
       design[k] = new Date(d[k]).toISOString();
     }
     const warnings = [];
-    if (d.version > DESIGN_VERSION || minRenderer > DESIGN_VERSION) warnings.push('UPDATE_RENDERER');
+    if (d.version > DESIGN_VERSION || minRenderer > RENDERER_VERSION) warnings.push('UPDATE_RENDERER');
     if (layers.length !== d.layers.length) warnings.push('SKIPPED_LAYERS');
     return { status: 'ok', design, warnings };
   } catch (e) {

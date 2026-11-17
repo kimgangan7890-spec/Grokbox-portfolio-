@@ -6,7 +6,7 @@ PRD_v2 WP-3/4/5/9, SNAP-1~3, DEP-1의 구현 규칙이다. 미결정 DQ를 승�
 
 - `schema=ilmoa.design`, `version=1`, `minRenderer=1`, `canvas={frameW:1000,frameH:2000,fit:"contain",bleed}`, `assets`, `layers`.
 - 공통 요소 속성은 `id/type/x/y/w/h/rot/opacity/visible/locked/name`. `layers[0]`이 맨 뒤다. 잠금은 편집 선택에만 영향을 준다. 숨김은 그리지 않는다.
-- P0 요소: `bg`, `clock.digital`, `clock.analog`, `ring24`, `text`, `bind.text`, `image`, `shape`, `path`. 그룹과 P1 pin은 지원하지 않으며 건너뛴다. 알려진 구조의 잘못된 값은 문서 전체 실패로 처리한다. 알 수 없는 종류/속성은 버린다. 미래 버전/minRenderer는 경고와 함께 아는 필드를 읽는다. 저장은 v1로 정규화한다.
+- P0 요소: `bg`, `clock.digital`, `clock.analog`, `ring24`, `text`, `bind.text`, `image`, `shape`, `path`. P1 요소·속성은 아래 "축1 P1 추가 규칙"을 따른다. 알려진 구조의 잘못된 값은 문서 전체 실패로 처리한다. 알 수 없는 종류/속성은 버린다. 미래 버전/minRenderer는 경고와 함께 아는 필드를 읽는다. 저장은 v1로 정규화한다.
 - 디자인은 읽을 때도 쓸 때도 허용 필드만 새로 만든다. 계산 결과, 스냅샷, 원본 일정, 계정·기기 정보, 검사 결과, 편집 캐시는 들어갈 자리가 없다. `author.nick`만 허용한다. 고정 글자·이름·사진에 사람이 직접 쓴 개인정보는 자동 제거할 수 없다(S8). P0-B 공유 확인에서 모든 고정 글자와 이미지 목록을 보여 줘야 한다.
 - S3 미리보기/비교 자료는 고정 가짜 일정만 사용한다. 미리보기 화면은 내 일정 저장소를 읽지 않는다. 시계는 현재 기기 시각이며 같은 시각 비교 fixture는 시간을 고정한다.
 - S4 이미지는 디코드→새 캔버스→WebP로 재인코딩한다. 새 영숫자 파일명만 사용하며 원본 메타데이터/파일명을 복사하지 않는다. 렌더러는 파일을 읽기만 하며 재인코딩/쓰기/네트워크/일정 로그를 하지 않는다.
@@ -78,3 +78,25 @@ R1/R2/R3: visible && screenOn && surfaceReady일 때만 그리기. 숨김/화면
 - Android `DesignPackageRules.kt`는 같은 사전 검사를 하고 `fixtures/bundles.json`(웹이 만든 바이트)으로 웹과 같은 판정을 시험한다. 공유는 캐시 `share/`에 쓴 뒤 FileProvider + ACTION_SEND, 가져오기는 ACTION_OPEN_DOCUMENT 또는 VIEW/SEND 의도. 저장소 권한을 요청하지 않는다.
 
 위치/크기 자동 비교 허용 오차 0.000001, PRD의 실기기 위치 기준 ±2 기준 좌표. 글리프 가장자리를 제외한 픽셀 허용 범위는 TODO(결정필요)이며 명령 동일성만으로 두 기기 픽셀 검수 통과를 선언하지 않는다. TODO(DQ-77): 지원 OS/런처/기기, 분 갱신 지연, 메모리/16ms/배터리 수치 승인 및 실제 꺼짐 그리기 0회 측정은 미검수. TODO(DQ-15): 읽기 전용 샘플 미리보기만 연결하며 브라우저 편집 제공을 결정하지 않는다. TODO(DQ-79): 기본값/문구 위치는 fixture 후보이고 설정 정책 확정이 아니다.
+
+## 축1 P1 추가 규칙 (보조 요소·고정 배치 보조·인증샷)
+
+PRD_v2 WP-3/5의 P1 요소와 WP-11. 미결정 DQ를 승인한 문서가 아니다. 웹 `document.js`/`renderPlan.js`/`geometry.js`와 Android `DesignDocument.kt`/`RenderPlan.kt`/`ClockCheck.kt`가 같은 규칙을 쓰고, `fixtures/parity.json`의 `p1-*` 사례(뒤에만 추가, P0 26건 불변)로 비교한다.
+
+- 형식 버전: 형식 2 = `timeline` 종류, `free.today` 연결, `image.mask`, 공통 `pin`, 공통 `group`, `clock.analog.hourPivot/minutePivot`. 읽은 문서가 이 중 하나라도 쓰면 `version:2`, 그리기에 영향을 주는 것(group 제외)이 있으면 `minRenderer:2`. 하나도 안 쓰면 계속 `version:1, minRenderer:1`로 읽고 쓴다(옛 앱이 P0 디자인을 경고 없이 연다). 옛 앱은 형식 2 파일에 "앱을 업데이트해 주세요"를 보이고 아는 것만 그린다. 앱 렌더러 버전은 2.
+- `pin: top|bottom|left|right`(WP-5 좌표 규칙 4, 하나만): 붙인 축은 기준 틀 대신 실제 화면 가장자리로부터의 거리(기준 단위×배율)로 놓는다. `top: y·s`, `bottom: H−(2000−y)·s`, `left: x·s`, `right: W−(1000−x)·s`. 레이어 변환과 시계 검사(C4~C6 AABB) 모두 이 중심을 쓴다. 배경에는 없다. 모르는 값은 버린다.
+- `group`(영숫자 id): 편집 전용 묶음 표시. 그림·검사에 영향이 없다. 한 요소를 누르면 묶음 전체가 선택되고 두 번 탭은 그 요소만. TODO(결정필요): PRD 표는 `group`을 요소 종류로 적었지만, 옛 렌더러가 묶음 안 요소(시계 포함)를 통째로 건너뛰지 않도록 속성 방식을 제안·구현했다.
+- `timeline`(bind `segments`, `orientation: horizontal|vertical`): 요소 상자 전체가 0→24시 막대(가로는 왼→오, 세로는 위→아래). 트랙 `#28323C` rect, 오늘 스냅샷 구간을 ring24와 같이 지금 분에서 나눠 지난 부분 past 색, 나머지 palette[kind] rect(점선 없음), 마지막에 지금 위치 선(style.color, 굵기 5). 스냅샷 실패면 트랙+지금 선만. dynamic.
+- `bind.text free.today`: DEP-1 규칙 8 "오늘 남은 빈 시간" = 지금~자정 free 구간 합. 문구 "자정까지 빈 시간 N시간 M분". 오늘 구간에 free 아닌 것이 없으면 `empty` 또는 "오늘은 비었어요". 스냅샷 실패는 SNAP 안내. TODO(DQ-76): 10분 미만 처리 미정.
+- 이미지 바늘(`clock.analog.hourAsset/minuteAsset`): 연결된 자산이 모두 확인(pass)되면 바늘 이미지를 그린다. 중심점 `pivot`(이미지 안 0..1, 기본 `{x:.5,y:.9}` TODO(결정필요))을 시계 중심에 두고, 중심점→이미지 위 끝 거리 = 기본 바늘 길이(r·0.52/0.78), 폭은 자산 비율. image 명령에 `rot`(도, 레이어 중심 기준: 시침 (분%720)/2, 분침 (분%60)·6)을 더한다. 한 바늘만 이미지면 나머지는 기본 선 바늘. 하나라도 확인되지 않으면 그 레이어를 그리지 않는다. 시계 검사는 V29 전이라 여전히 `HAND_READABILITY` unavailable — 이 시계만으로는 저장·적용·공유·인증샷이 안 된다(다른 시계 필요).
+- 오려 내기 `image.mask`: 요소 상자 안 0..1 다각형 `[x0,y0,…]`, 3~500점. 계획의 image 명령에 요소 중심 기준 좌표 `mask`로 들어가며 실행자는 회전·뒤집기 전 그 닫힌 다각형으로 clip한다. 편집기는 따라 그린 선을 점 500개 이하로 고르게 줄이고 넓이 1% 미만(TODO(결정필요))은 거절.
+- P0 계획에는 `mask`·`rot` 키가 생기지 않는다(명령 동일성 유지).
+
+### WP-11 인증샷 (`proofShot.js`)
+
+- 진입: 보관함 카드 "인증샷", 편집기 미리보기 "인증샷". 정식 저장된 판만. 초안·저장 안 한 변경·시계 검사 실패(이 기기 화면 크기, 자산 실제 확인)·미래 버전은 막는다.
+- 계획: 기본 샘플 일정(S3, 내 스냅샷을 읽지 않음). "내 일정"은 확인 1회 뒤 앱 상태에서 `createSnapshot`(WP-10 가리기·가린 일정 적용)으로 만든 스냅샷. 시계는 찍는 순간의 분으로 멈춘다. 워터마크 켜면 마지막 레이어 `$watermark`(작은 `iljeongmoa`, 오른쪽 아래, 불투명도 0.6). TODO(DQ-9) 기본값은 첫 선택지 "켬"(임시), TODO(DQ-13) 공유 코드 워터마크는 링크 공유가 있을 때만.
+- PNG: 이 기기 화면 크기로 계획 실행 → `image/png`. 실패하면 절반 해상도로 한 번 더, 그래도 실패면 "그림을 만들지 못했어요". 디자인 데이터는 들어가지 않아 받은 사람이 적용할 수 없다. 색인·서버에 아무것도 남기지 않는다.
+- 저장: Capacitor Filesystem `Documents/iljeongmoa/<이름>.png`(웹은 내려받기). 실패면 "저장하지 못했어요" + "공유로 보내기". TODO(V36): 사진 보관함(MediaStore) 저장·Android 버전별 권한은 기기 확인 뒤 `createProofPlatform().saveImage` 자리에 연결.
+- 공유: `DesignFiles.shareImage`(PNG 서명 확인 → 캐시 `share/iljeongmoa_proof.png` 덮어쓰기 → FileProvider + ACTION_SEND). 내가 만들었다고 표시하지 않은 이미지(licensed/unknown)가 든 디자인은 처음 공유 때 WP-8 공유 규칙 안내 확인 필요(파일 공유와 같은 "봤음" 기록). TODO(확인 필요): 공유 종료 시점을 알 수 없어 임시 파일은 다음 공유 때 덮어쓴다.
+- 미지원 기기 적용 실패("이 기기에서는 움직이는 배경화면을 쓸 수 없어요") 안내에 "인증샷으로 저장" 대안. TODO(V32): 지원 판별(`android.software.live_wallpaper`)의 기기별 신뢰성 확인 전.

@@ -3,14 +3,21 @@ export function viewport(width, height) {
   const scale = Math.min(width / 1000, height / 2000);
   return { width, height, scale, offsetX: (width - 1000 * scale) / 2, offsetY: (height - 2000 * scale) / 2 };
 }
+/** 요소 중심의 실제 화면 좌표. P1 pin은 기준 틀 대신 실제 화면 가장자리로부터의 거리(기준 단위×배율)로 놓는다. */
+export function layerCenter(l, v) {
+  const x = l.pin === 'left' ? l.x * v.scale : l.pin === 'right' ? v.width - (1000 - l.x) * v.scale : v.offsetX + l.x * v.scale;
+  const y = l.pin === 'top' ? l.y * v.scale : l.pin === 'bottom' ? v.height - (2000 - l.y) * v.scale : v.offsetY + l.y * v.scale;
+  return { x, y };
+}
 export function bounds(l, v) {
   if (l.type === 'bg') return { x: 0, y: 0, w: v.width, h: v.height };
   const a = l.rot * Math.PI / 180;
   const extra = l.type === 'ring24' && l.nextCountdownPlacement === 'below' ? 120 : 0;
   const w = (Math.abs(Math.cos(a)) * l.w + Math.abs(Math.sin(a)) * (l.h + extra)) * v.scale;
   const h = (Math.abs(Math.sin(a)) * l.w + Math.abs(Math.cos(a)) * (l.h + extra)) * v.scale;
-  return { x: v.offsetX + (l.x - Math.sin(a) * extra / 2) * v.scale - w / 2,
-    y: v.offsetY + (l.y + Math.cos(a) * extra / 2) * v.scale - h / 2, w, h };
+  const c = layerCenter(l, v);
+  return { x: c.x - Math.sin(a) * extra / 2 * v.scale - w / 2,
+    y: c.y + Math.cos(a) * extra / 2 * v.scale - h / 2, w, h };
 }
 export function intersection(a, b) {
   const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);

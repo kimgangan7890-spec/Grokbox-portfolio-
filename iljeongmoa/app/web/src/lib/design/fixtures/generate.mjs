@@ -1,7 +1,10 @@
-// Explicit developer operation, never run by tests/builds. Review JSON changes before accepting a new contract.
+// Explicit developer operation, never run by normal tests/builds. Review JSON changes before accepting a new contract.
+// `node src/lib/design/fixtures/generate.mjs` 또는 `npx vitest run src/lib/design/parity.test.js --mode fixtures-write`.
 import { writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { createRenderPlan } from '../renderPlan.js';
 import { sampleDesign, dotDesign, sampleSnapshot } from '../samples.js';
+export function buildParityFixture() {
 const cases = [];
 const add = (name, overrides = {}) => {
   const input = { design: sampleDesign, snapshot: sampleSnapshot(), now: '2027-03-04T11:40:00+09:00', tz: 'Asia/Seoul', width: 1080, height: 2400, ...overrides };
@@ -48,5 +51,40 @@ colorOnly.days.forEach(d => d.segments.forEach(s => { delete s.title; }));
 add('color-only', { snapshot: colorOnly });
 add('cutout-fallback', { design: { ...sampleDesign, layers: [] }, safeInset: 180 });
 add('future-and-unknown', { design: { ...sampleDesign, version: 9, minRenderer: 3, layers: [...sampleDesign.layers, { type: 'future.thing' }, { type: 'bind.text', bind: 'unknown.private' }] } });
-await writeFile(new URL('./parity.json', import.meta.url), JSON.stringify({ version: 1, cases }, null, 2) + '\n');
-console.log(`Wrote ${cases.length} reviewed-plan candidates.`);
+// 축1 P1: 기존 사례는 그대로 두고 뒤에만 더한다(P0 기대값 불변).
+const p1 = structuredClone(sampleDesign);
+p1.id = 'fixture_p1';
+p1.layers = [p1.layers[0], { ...p1.layers[1], pin: 'top', y: 160, group: 'G1' },
+  { id: 'tl', type: 'timeline', x: 500, y: 700, w: 900, h: 60, style: { palette: { event: '#FF0000' } }, group: 'G1' },
+  { id: 'tlv', type: 'timeline', orientation: 'vertical', pin: 'left', x: 40, y: 1200, w: 40, h: 600, opacity: .8 },
+  { id: 'free', type: 'bind.text', bind: 'free.today', pin: 'bottom', x: 500, y: 1900, w: 900, h: 80, style: { size: 40 } },
+  { id: 'freeR', type: 'bind.text', bind: 'free.today', empty: '하루가 비었어요', pin: 'right', x: 900, y: 1000, w: 180, h: 200, rot: 90, style: { size: 28, maxLines: 3 } }];
+add('p1-timeline-free-pin', { design: p1 });
+add('p1-timeline-free-pin-landscape', { design: p1, width: 1920, height: 1080, now: '2027-03-04T13:20:00+09:00' });
+add('p1-snapshot-missing', { design: p1, snapshot: null });
+const allFree = sampleSnapshot(); allFree.days[0].segments = [{ kind: 'free', from: 0, to: 1440 }]; allFree.upcoming = [];
+add('p1-free-empty', { design: p1, snapshot: allFree });
+const hands = structuredClone(sampleDesign);
+hands.id = 'fixture_hands';
+hands.assets = [{ id: 'h1', kind: 'image', file: 'assets/h1.webp', mime: 'image/webp', w: 40, h: 200, bytes: 16, sha256: '11'.repeat(32) },
+  { id: 'm1', kind: 'image', file: 'assets/m1.webp', mime: 'image/webp', w: 30, h: 300, bytes: 16, sha256: '22'.repeat(32) },
+  { id: 'cut', kind: 'image', file: 'assets/cut.webp', mime: 'image/webp', w: 100, h: 100, bytes: 16, sha256: '33'.repeat(32) }];
+hands.layers = [...hands.layers.slice(0, 2),
+  { id: 'imgHands', type: 'clock.analog', x: 500, y: 1100, w: 500, h: 500, hourAsset: 'h1', minuteAsset: 'm1', hourPivot: { x: .5, y: .8 }, style: { face: false, numbers: false } },
+  { id: 'hourOnly', type: 'clock.analog', x: 250, y: 1700, w: 300, h: 300, hourAsset: 'h1' },
+  { id: 'cutImg', type: 'image', asset: 'cut', x: 750, y: 1700, w: 300, h: 300, flipX: true, radius: 20, mask: [.1, .1, .9, .2, .5, .95] }];
+const handStates = { h1: { status: 'pass' }, m1: { status: 'pass' }, cut: { status: 'pass' } };
+add('p1-image-hands-mask', { design: hands, assetStates: handStates });
+add('p1-image-hands-missing-minute', { design: hands, assetStates: { h1: { status: 'pass' }, cut: { status: 'pass' } }, now: '2027-03-04T07:05:00+09:00' });
+return { version: 1, cases };
+}
+export const FIXTURE_URL = new URL('./parity.json', import.meta.url);
+export async function writeParityFixture() {
+  const out = buildParityFixture();
+  await writeFile(FIXTURE_URL, JSON.stringify(out, null, 2) + '\n');
+  return out;
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const out = await writeParityFixture();
+  console.log(`Wrote ${out.cases.length} reviewed-plan candidates.`);
+}

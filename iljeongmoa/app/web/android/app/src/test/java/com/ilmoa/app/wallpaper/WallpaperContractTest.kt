@@ -40,6 +40,19 @@ class WallpaperContractTest {
         val d = DesignDocument.read(design(o("id" to "hands", "type" to "clock.analog", "hourAsset" to "missing", "w" to 400, "h" to 400)))
         val c = ClockCheck.check(d, Viewport(1000.0, 2000.0)); assertFalse(c.b("ok")); assertTrue("ASSET" in c.list("failed"))
     }
+    @Test fun p1FieldsKeepP0DesignsOnFormatOne() {
+        // 축1 P1: P0만 쓰면 형식 1·minRenderer 1(document.js designFeatures와 같다).
+        val p0 = DesignDocument.read(design())!!
+        assertEquals(1, (p0["version"] as Number).toInt()); assertEquals(1, (p0["minRenderer"] as Number).toInt())
+        val p1 = DesignDocument.read(design(after = listOf(o("id" to "t", "type" to "timeline", "pin" to "top", "orientation" to "vertical"))))!!
+        assertEquals(2, (p1["version"] as Number).toInt()); assertEquals(2, (p1["minRenderer"] as Number).toInt())
+        val t = p1.list("layers")[1].obj(); assertEquals("top", t.s("pin")); assertEquals("vertical", t.s("orientation")); assertEquals("segments", t.s("bind"))
+        val grouped = DesignDocument.read(design(after = listOf(o("id" to "x", "type" to "text", "group" to "G1"))))!!
+        assertEquals(2, (grouped["version"] as Number).toInt()); assertEquals(1, (grouped["minRenderer"] as Number).toInt())
+        assertNull(DesignDocument.read(design(after = listOf(o("id" to "i", "type" to "image", "asset" to "a", "mask" to listOf(0, 0, 1))))))
+        assertFalse(DesignDocument.read(design(after = listOf(o("id" to "x", "type" to "text", "pin" to "middle"))))!!.list("layers")[1].obj().containsKey("pin"))
+        assertNotNull(DesignDocument.read(design(after = listOf(o("id" to "f", "type" to "bind.text", "bind" to "free.today")))))
+    }
     @Test fun dstWallTimesMatchSharedContract() {
         assertEquals(Time.iso("2027-11-07T05:30:00Z"), Time.timestamp("2027-11-07", 90.0, "America/New_York"))
         try { Time.timestamp("2027-03-14", 150.0, "America/New_York"); fail("nonexistent wall time must fail") } catch (_: IllegalStateException) { }

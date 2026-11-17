@@ -19101,6 +19101,4304 @@
           }
         ]
       }
+    },
+    {
+      "name": "p1-timeline-free-pin",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_p1",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 160,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              },
+              "pin": "top",
+              "group": "G1"
+            },
+            {
+              "id": "tl",
+              "type": "timeline",
+              "x": 500,
+              "y": 700,
+              "w": 900,
+              "h": 60,
+              "style": {
+                "palette": {
+                  "event": "#FF0000"
+                }
+              },
+              "group": "G1"
+            },
+            {
+              "id": "tlv",
+              "type": "timeline",
+              "orientation": "vertical",
+              "pin": "left",
+              "x": 40,
+              "y": 1200,
+              "w": 40,
+              "h": 600,
+              "opacity": 0.8
+            },
+            {
+              "id": "free",
+              "type": "bind.text",
+              "bind": "free.today",
+              "pin": "bottom",
+              "x": 500,
+              "y": 1900,
+              "w": 900,
+              "h": 80,
+              "style": {
+                "size": 40
+              }
+            },
+            {
+              "id": "freeR",
+              "type": "bind.text",
+              "bind": "free.today",
+              "empty": "하루가 비었어요",
+              "pin": "right",
+              "x": 900,
+              "y": 1000,
+              "w": 180,
+              "h": 200,
+              "rot": 90,
+              "style": {
+                "size": 28,
+                "maxLines": 3
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T11:40:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "sample1",
+          "nextStartAt": 1804132800000,
+          "nextRemainingMin": 80,
+          "simultaneousCount": 1,
+          "arcMinutes": 80,
+          "wholeDays": 0,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 172.8,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "11:40",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "1",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "4",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tl",
+            "x": 540,
+            "y": 876,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -30,
+              "w": 900,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 900,
+                "h": 60,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 437.5,
+                "h": 60,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -12.5,
+                "y": -30,
+                "w": 31.25,
+                "h": 60,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 18.75,
+                "y": -30,
+                "w": 18.75,
+                "h": 60,
+                "fill": "#FFB86B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 37.5,
+                "y": -30,
+                "w": 37.5,
+                "h": 60,
+                "fill": "#FF0000",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 75,
+                "y": -30,
+                "w": 375,
+                "h": 60,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -12.5,
+                "y1": -30,
+                "x2": -12.5,
+                "y2": 30,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tlv",
+            "x": 43.2,
+            "y": 1416,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 0.8,
+            "dynamic": true,
+            "clip": {
+              "x": -20,
+              "y": -300,
+              "w": 40,
+              "h": 600
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 600,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 291.666667,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -8.333333,
+                "w": 40,
+                "h": 20.833333,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 12.5,
+                "w": 40,
+                "h": 12.5,
+                "fill": "#FFB86B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 25,
+                "w": 40,
+                "h": 25,
+                "fill": "#7AA2FF",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 50,
+                "w": 40,
+                "h": 250,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -20,
+                "y1": -8.333333,
+                "x2": 20,
+                "y2": -8.333333,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "free",
+            "x": 540,
+            "y": 2292,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -40,
+              "w": 900,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "자정까지 빈 시간 10시간 50분",
+                "x": 0,
+                "y": 0,
+                "w": 900,
+                "h": 80,
+                "size": 40,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "자",
+                    "x": -284,
+                    "y": 14
+                  },
+                  {
+                    "text": "정",
+                    "x": -244,
+                    "y": 14
+                  },
+                  {
+                    "text": "까",
+                    "x": -204,
+                    "y": 14
+                  },
+                  {
+                    "text": "지",
+                    "x": -164,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -131,
+                    "y": 14
+                  },
+                  {
+                    "text": "빈",
+                    "x": -98,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -65,
+                    "y": 14
+                  },
+                  {
+                    "text": "시",
+                    "x": -32,
+                    "y": 14
+                  },
+                  {
+                    "text": "간",
+                    "x": 8,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": 41,
+                    "y": 14
+                  },
+                  {
+                    "text": "1",
+                    "x": 67,
+                    "y": 14
+                  },
+                  {
+                    "text": "0",
+                    "x": 93,
+                    "y": 14
+                  },
+                  {
+                    "text": "시",
+                    "x": 126,
+                    "y": 14
+                  },
+                  {
+                    "text": "간",
+                    "x": 166,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": 199,
+                    "y": 14
+                  },
+                  {
+                    "text": "5",
+                    "x": 225,
+                    "y": 14
+                  },
+                  {
+                    "text": "0",
+                    "x": 251,
+                    "y": 14
+                  },
+                  {
+                    "text": "분",
+                    "x": 284,
+                    "y": 14
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "freeR",
+            "x": 972,
+            "y": 1200,
+            "scale": 1.08,
+            "rot": 90,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -90,
+              "y": -100,
+              "w": 180,
+              "h": 200
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "자정까지 빈 시간 10시간 50분",
+                "x": 0,
+                "y": 0,
+                "w": 180,
+                "h": 200,
+                "size": 28,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "자",
+                    "x": -74.2,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "정",
+                    "x": -46.2,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "까",
+                    "x": -18.2,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "지",
+                    "x": 9.8,
+                    "y": -25.2
+                  },
+                  {
+                    "text": " ",
+                    "x": 32.9,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "빈",
+                    "x": 56,
+                    "y": -25.2
+                  },
+                  {
+                    "text": " ",
+                    "x": 79.1,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "시",
+                    "x": -69.3,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "간",
+                    "x": -41.3,
+                    "y": 9.8
+                  },
+                  {
+                    "text": " ",
+                    "x": -18.2,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "1",
+                    "x": 0,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "0",
+                    "x": 18.2,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "시",
+                    "x": 41.3,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "간",
+                    "x": 69.3,
+                    "y": 9.8
+                  },
+                  {
+                    "text": " ",
+                    "x": -32.2,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "5",
+                    "x": -14,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "0",
+                    "x": 4.2,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "분",
+                    "x": 27.3,
+                    "y": 44.8
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "p1-timeline-free-pin-landscape",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_p1",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 160,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              },
+              "pin": "top",
+              "group": "G1"
+            },
+            {
+              "id": "tl",
+              "type": "timeline",
+              "x": 500,
+              "y": 700,
+              "w": 900,
+              "h": 60,
+              "style": {
+                "palette": {
+                  "event": "#FF0000"
+                }
+              },
+              "group": "G1"
+            },
+            {
+              "id": "tlv",
+              "type": "timeline",
+              "orientation": "vertical",
+              "pin": "left",
+              "x": 40,
+              "y": 1200,
+              "w": 40,
+              "h": 600,
+              "opacity": 0.8
+            },
+            {
+              "id": "free",
+              "type": "bind.text",
+              "bind": "free.today",
+              "pin": "bottom",
+              "x": 500,
+              "y": 1900,
+              "w": 900,
+              "h": 80,
+              "style": {
+                "size": 40
+              }
+            },
+            {
+              "id": "freeR",
+              "type": "bind.text",
+              "bind": "free.today",
+              "empty": "하루가 비었어요",
+              "pin": "right",
+              "x": 900,
+              "y": 1000,
+              "w": 180,
+              "h": 200,
+              "rot": 90,
+              "style": {
+                "size": 28,
+                "maxLines": 3
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T13:20:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1920,
+        "height": 1080
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1920,
+          "height": 1080,
+          "scale": 0.54,
+          "offsetX": 690,
+          "offsetY": 0
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "fail",
+          "ok": false,
+          "failed": [
+            "C5"
+          ],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": null,
+          "nextStartAt": null,
+          "nextRemainingMin": null,
+          "simultaneousCount": 0,
+          "arcMinutes": 0,
+          "wholeDays": 0,
+          "message": "표시할 다음 약속 없음"
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1920,
+                "h": 1080,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1920,
+                "h": 1080,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 960,
+            "y": 86.4,
+            "scale": 0.54,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "13:20",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "3",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "2",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tl",
+            "x": 960,
+            "y": 378,
+            "scale": 0.54,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -30,
+              "w": 900,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 900,
+                "h": 60,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 468.75,
+                "h": 60,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 18.75,
+                "y": -30,
+                "w": 18.75,
+                "h": 60,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 37.5,
+                "y": -30,
+                "w": 12.5,
+                "h": 60,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 50,
+                "y": -30,
+                "w": 25,
+                "h": 60,
+                "fill": "#FF0000",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": 75,
+                "y": -30,
+                "w": 375,
+                "h": 60,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": 50,
+                "y1": -30,
+                "x2": 50,
+                "y2": 30,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tlv",
+            "x": 21.6,
+            "y": 648,
+            "scale": 0.54,
+            "rot": 0,
+            "opacity": 0.8,
+            "dynamic": true,
+            "clip": {
+              "x": -20,
+              "y": -300,
+              "w": 40,
+              "h": 600
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 600,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 312.5,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 12.5,
+                "w": 40,
+                "h": 12.5,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 25,
+                "w": 40,
+                "h": 8.333333,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 33.333333,
+                "w": 40,
+                "h": 16.666667,
+                "fill": "#7AA2FF",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": 50,
+                "w": 40,
+                "h": 250,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -20,
+                "y1": 33.333333,
+                "x2": 20,
+                "y2": 33.333333,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "free",
+            "x": 960,
+            "y": 1026,
+            "scale": 0.54,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -40,
+              "w": 900,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "자정까지 빈 시간 10시간",
+                "x": 0,
+                "y": 0,
+                "w": 900,
+                "h": 80,
+                "size": 40,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "자",
+                    "x": -225,
+                    "y": 14
+                  },
+                  {
+                    "text": "정",
+                    "x": -185,
+                    "y": 14
+                  },
+                  {
+                    "text": "까",
+                    "x": -145,
+                    "y": 14
+                  },
+                  {
+                    "text": "지",
+                    "x": -105,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -72,
+                    "y": 14
+                  },
+                  {
+                    "text": "빈",
+                    "x": -39,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -6,
+                    "y": 14
+                  },
+                  {
+                    "text": "시",
+                    "x": 27,
+                    "y": 14
+                  },
+                  {
+                    "text": "간",
+                    "x": 67,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": 100,
+                    "y": 14
+                  },
+                  {
+                    "text": "1",
+                    "x": 126,
+                    "y": 14
+                  },
+                  {
+                    "text": "0",
+                    "x": 152,
+                    "y": 14
+                  },
+                  {
+                    "text": "시",
+                    "x": 185,
+                    "y": 14
+                  },
+                  {
+                    "text": "간",
+                    "x": 225,
+                    "y": 14
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "freeR",
+            "x": 1866,
+            "y": 540,
+            "scale": 0.54,
+            "rot": 90,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -90,
+              "y": -100,
+              "w": 180,
+              "h": 200
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "자정까지 빈 시간 10시간",
+                "x": 0,
+                "y": 0,
+                "w": 180,
+                "h": 200,
+                "size": 28,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "자",
+                    "x": -74.2,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "정",
+                    "x": -46.2,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "까",
+                    "x": -18.2,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "지",
+                    "x": 9.8,
+                    "y": -7.7
+                  },
+                  {
+                    "text": " ",
+                    "x": 32.9,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "빈",
+                    "x": 56,
+                    "y": -7.7
+                  },
+                  {
+                    "text": " ",
+                    "x": 79.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "시",
+                    "x": -69.3,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "간",
+                    "x": -41.3,
+                    "y": 27.3
+                  },
+                  {
+                    "text": " ",
+                    "x": -18.2,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "1",
+                    "x": 0,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "0",
+                    "x": 18.2,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "시",
+                    "x": 41.3,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "간",
+                    "x": 69.3,
+                    "y": 27.3
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "$safeClock",
+            "x": 960,
+            "y": 129.6,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": -768,
+                "y": -108,
+                "w": 1536,
+                "h": 216,
+                "fill": "#000000",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "text",
+                "text": "13:20",
+                "x": 0,
+                "y": 0,
+                "w": 1536,
+                "h": 216,
+                "size": 151.2,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -196.56,
+                    "y": 52.92
+                  },
+                  {
+                    "text": "3",
+                    "x": -98.28,
+                    "y": 52.92
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 52.92
+                  },
+                  {
+                    "text": "2",
+                    "x": 98.28,
+                    "y": 52.92
+                  },
+                  {
+                    "text": "0",
+                    "x": 196.56,
+                    "y": 52.92
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "p1-snapshot-missing",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_p1",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 160,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              },
+              "pin": "top",
+              "group": "G1"
+            },
+            {
+              "id": "tl",
+              "type": "timeline",
+              "x": 500,
+              "y": 700,
+              "w": 900,
+              "h": 60,
+              "style": {
+                "palette": {
+                  "event": "#FF0000"
+                }
+              },
+              "group": "G1"
+            },
+            {
+              "id": "tlv",
+              "type": "timeline",
+              "orientation": "vertical",
+              "pin": "left",
+              "x": 40,
+              "y": 1200,
+              "w": 40,
+              "h": 600,
+              "opacity": 0.8
+            },
+            {
+              "id": "free",
+              "type": "bind.text",
+              "bind": "free.today",
+              "pin": "bottom",
+              "x": 500,
+              "y": 1900,
+              "w": 900,
+              "h": 80,
+              "style": {
+                "size": 40
+              }
+            },
+            {
+              "id": "freeR",
+              "type": "bind.text",
+              "bind": "free.today",
+              "empty": "하루가 비었어요",
+              "pin": "right",
+              "x": 900,
+              "y": 1000,
+              "w": 180,
+              "h": 200,
+              "rot": 90,
+              "style": {
+                "size": 28,
+                "maxLines": 3
+              }
+            }
+          ]
+        },
+        "snapshot": null,
+        "now": "2027-03-04T11:40:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "missing",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": null,
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 172.8,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "11:40",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "1",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "4",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tl",
+            "x": 540,
+            "y": 876,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -30,
+              "w": 900,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 900,
+                "h": 60,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -12.5,
+                "y1": -30,
+                "x2": -12.5,
+                "y2": 30,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tlv",
+            "x": 43.2,
+            "y": 1416,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 0.8,
+            "dynamic": true,
+            "clip": {
+              "x": -20,
+              "y": -300,
+              "w": 40,
+              "h": 600
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 600,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -20,
+                "y1": -8.333333,
+                "x2": 20,
+                "y2": -8.333333,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "free",
+            "x": 540,
+            "y": 2292,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -40,
+              "w": 900,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "일정모아를 열어 일정을 불러와 주세요",
+                "x": 0,
+                "y": 0,
+                "w": 900,
+                "h": 80,
+                "size": 40,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "일",
+                    "x": -352,
+                    "y": 14
+                  },
+                  {
+                    "text": "정",
+                    "x": -312,
+                    "y": 14
+                  },
+                  {
+                    "text": "모",
+                    "x": -272,
+                    "y": 14
+                  },
+                  {
+                    "text": "아",
+                    "x": -232,
+                    "y": 14
+                  },
+                  {
+                    "text": "를",
+                    "x": -192,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -159,
+                    "y": 14
+                  },
+                  {
+                    "text": "열",
+                    "x": -126,
+                    "y": 14
+                  },
+                  {
+                    "text": "어",
+                    "x": -86,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -53,
+                    "y": 14
+                  },
+                  {
+                    "text": "일",
+                    "x": -20,
+                    "y": 14
+                  },
+                  {
+                    "text": "정",
+                    "x": 20,
+                    "y": 14
+                  },
+                  {
+                    "text": "을",
+                    "x": 60,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": 93,
+                    "y": 14
+                  },
+                  {
+                    "text": "불",
+                    "x": 126,
+                    "y": 14
+                  },
+                  {
+                    "text": "러",
+                    "x": 166,
+                    "y": 14
+                  },
+                  {
+                    "text": "와",
+                    "x": 206,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": 239,
+                    "y": 14
+                  },
+                  {
+                    "text": "주",
+                    "x": 272,
+                    "y": 14
+                  },
+                  {
+                    "text": "세",
+                    "x": 312,
+                    "y": 14
+                  },
+                  {
+                    "text": "요",
+                    "x": 352,
+                    "y": 14
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "freeR",
+            "x": 972,
+            "y": 1200,
+            "scale": 1.08,
+            "rot": 90,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -90,
+              "y": -100,
+              "w": 180,
+              "h": 200
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "일정모아를 열어 일정을 불러와 주세요",
+                "x": 0,
+                "y": 0,
+                "w": 180,
+                "h": 200,
+                "size": 28,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "일",
+                    "x": -65.1,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "정",
+                    "x": -37.1,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "모",
+                    "x": -9.1,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "아",
+                    "x": 18.9,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "를",
+                    "x": 46.9,
+                    "y": -25.2
+                  },
+                  {
+                    "text": " ",
+                    "x": 70,
+                    "y": -25.2
+                  },
+                  {
+                    "text": "열",
+                    "x": -74.2,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "어",
+                    "x": -46.2,
+                    "y": 9.8
+                  },
+                  {
+                    "text": " ",
+                    "x": -23.1,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "일",
+                    "x": 0,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "정",
+                    "x": 28,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "을",
+                    "x": 56,
+                    "y": 9.8
+                  },
+                  {
+                    "text": " ",
+                    "x": 79.1,
+                    "y": 9.8
+                  },
+                  {
+                    "text": "불",
+                    "x": -65.1,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "러",
+                    "x": -37.1,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "와",
+                    "x": -9.1,
+                    "y": 44.8
+                  },
+                  {
+                    "text": " ",
+                    "x": 14,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "주",
+                    "x": 37.1,
+                    "y": 44.8
+                  },
+                  {
+                    "text": "…",
+                    "x": 65.1,
+                    "y": 44.8
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "p1-free-empty",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_p1",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 160,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              },
+              "pin": "top",
+              "group": "G1"
+            },
+            {
+              "id": "tl",
+              "type": "timeline",
+              "x": 500,
+              "y": 700,
+              "w": 900,
+              "h": 60,
+              "style": {
+                "palette": {
+                  "event": "#FF0000"
+                }
+              },
+              "group": "G1"
+            },
+            {
+              "id": "tlv",
+              "type": "timeline",
+              "orientation": "vertical",
+              "pin": "left",
+              "x": 40,
+              "y": 1200,
+              "w": 40,
+              "h": 600,
+              "opacity": 0.8
+            },
+            {
+              "id": "free",
+              "type": "bind.text",
+              "bind": "free.today",
+              "pin": "bottom",
+              "x": 500,
+              "y": 1900,
+              "w": 900,
+              "h": 80,
+              "style": {
+                "size": 40
+              }
+            },
+            {
+              "id": "freeR",
+              "type": "bind.text",
+              "bind": "free.today",
+              "empty": "하루가 비었어요",
+              "pin": "right",
+              "x": 900,
+              "y": 1000,
+              "w": 180,
+              "h": 200,
+              "rot": 90,
+              "style": {
+                "size": 28,
+                "maxLines": 3
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T11:40:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": null,
+          "nextStartAt": null,
+          "nextRemainingMin": null,
+          "simultaneousCount": 0,
+          "arcMinutes": 0,
+          "wholeDays": 0,
+          "message": "표시할 다음 약속 없음"
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 172.8,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "11:40",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "1",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "4",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tl",
+            "x": 540,
+            "y": 876,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -30,
+              "w": 900,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 900,
+                "h": 60,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -450,
+                "y": -30,
+                "w": 437.5,
+                "h": 60,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -12.5,
+                "y": -30,
+                "w": 462.5,
+                "h": 60,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -12.5,
+                "y1": -30,
+                "x2": -12.5,
+                "y2": 30,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "tlv",
+            "x": 43.2,
+            "y": 1416,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 0.8,
+            "dynamic": true,
+            "clip": {
+              "x": -20,
+              "y": -300,
+              "w": 40,
+              "h": 600
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 600,
+                "fill": "#28323C",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -300,
+                "w": 40,
+                "h": 291.666667,
+                "fill": "#55606B",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "rect",
+                "x": -20,
+                "y": -8.333333,
+                "w": 40,
+                "h": 308.333333,
+                "fill": "#3DDC97",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "line",
+                "x1": -20,
+                "y1": -8.333333,
+                "x2": 20,
+                "y2": -8.333333,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "free",
+            "x": 540,
+            "y": 2292,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -40,
+              "w": 900,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "오늘은 비었어요",
+                "x": 0,
+                "y": 0,
+                "w": 900,
+                "h": 80,
+                "size": 40,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "오",
+                    "x": -133,
+                    "y": 14
+                  },
+                  {
+                    "text": "늘",
+                    "x": -93,
+                    "y": 14
+                  },
+                  {
+                    "text": "은",
+                    "x": -53,
+                    "y": 14
+                  },
+                  {
+                    "text": " ",
+                    "x": -20,
+                    "y": 14
+                  },
+                  {
+                    "text": "비",
+                    "x": 13,
+                    "y": 14
+                  },
+                  {
+                    "text": "었",
+                    "x": 53,
+                    "y": 14
+                  },
+                  {
+                    "text": "어",
+                    "x": 93,
+                    "y": 14
+                  },
+                  {
+                    "text": "요",
+                    "x": 133,
+                    "y": 14
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "freeR",
+            "x": 972,
+            "y": 1200,
+            "scale": 1.08,
+            "rot": 90,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -90,
+              "y": -100,
+              "w": 180,
+              "h": 200
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "하루가 비었어요",
+                "x": 0,
+                "y": 0,
+                "w": 180,
+                "h": 200,
+                "size": 28,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "하",
+                    "x": -65.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "루",
+                    "x": -37.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "가",
+                    "x": -9.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": " ",
+                    "x": 14,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "비",
+                    "x": 37.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "었",
+                    "x": 65.1,
+                    "y": -7.7
+                  },
+                  {
+                    "text": "어",
+                    "x": -14,
+                    "y": 27.3
+                  },
+                  {
+                    "text": "요",
+                    "x": 14,
+                    "y": 27.3
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "p1-image-hands-mask",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_hands",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [
+            {
+              "id": "h1",
+              "kind": "image",
+              "file": "assets/h1.webp",
+              "mime": "image/webp",
+              "w": 40,
+              "h": 200,
+              "bytes": 16,
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "id": "m1",
+              "kind": "image",
+              "file": "assets/m1.webp",
+              "mime": "image/webp",
+              "w": 30,
+              "h": 300,
+              "bytes": 16,
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            {
+              "id": "cut",
+              "kind": "image",
+              "file": "assets/cut.webp",
+              "mime": "image/webp",
+              "w": 100,
+              "h": 100,
+              "bytes": 16,
+              "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          ],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 280,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              }
+            },
+            {
+              "id": "imgHands",
+              "type": "clock.analog",
+              "x": 500,
+              "y": 1100,
+              "w": 500,
+              "h": 500,
+              "hourAsset": "h1",
+              "minuteAsset": "m1",
+              "hourPivot": {
+                "x": 0.5,
+                "y": 0.8
+              },
+              "style": {
+                "face": false,
+                "numbers": false
+              }
+            },
+            {
+              "id": "hourOnly",
+              "type": "clock.analog",
+              "x": 250,
+              "y": 1700,
+              "w": 300,
+              "h": 300,
+              "hourAsset": "h1"
+            },
+            {
+              "id": "cutImg",
+              "type": "image",
+              "asset": "cut",
+              "x": 750,
+              "y": 1700,
+              "w": 300,
+              "h": 300,
+              "flipX": true,
+              "radius": 20,
+              "mask": [
+                0.1,
+                0.1,
+                0.9,
+                0.2,
+                0.5,
+                0.95
+              ]
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T11:40:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400,
+        "assetStates": {
+          "h1": {
+            "status": "pass"
+          },
+          "m1": {
+            "status": "pass"
+          },
+          "cut": {
+            "status": "pass"
+          }
+        }
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "sample1",
+          "nextStartAt": 1804132800000,
+          "nextRemainingMin": 80,
+          "simultaneousCount": 1,
+          "arcMinutes": 80,
+          "wholeDays": 0,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 422.4,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "11:40",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "1",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "4",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "imgHands",
+            "x": 540,
+            "y": 1308,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -250,
+              "y": -250,
+              "w": 500,
+              "h": 500
+            },
+            "items": [
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": -225,
+                "x2": 0,
+                "y2": -205,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 112.5,
+                "y1": -194.855716,
+                "x2": 102.5,
+                "y2": -177.535208,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 194.855716,
+                "y1": -112.5,
+                "x2": 177.535208,
+                "y2": -102.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 225,
+                "y1": 0,
+                "x2": 205,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 194.855716,
+                "y1": 112.5,
+                "x2": 177.535208,
+                "y2": 102.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 112.5,
+                "y1": 194.855716,
+                "x2": 102.5,
+                "y2": 177.535208,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 225,
+                "x2": 0,
+                "y2": 205,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": -112.5,
+                "y1": 194.855716,
+                "x2": -102.5,
+                "y2": 177.535208,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": -194.855716,
+                "y1": 112.5,
+                "x2": -177.535208,
+                "y2": 102.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": -225,
+                "y1": 0,
+                "x2": -205,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": -194.855716,
+                "y1": -112.5,
+                "x2": -177.535208,
+                "y2": -102.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "line",
+                "x1": -112.5,
+                "y1": -194.855716,
+                "x2": -102.5,
+                "y2": -177.535208,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "image",
+                "asset": "h1",
+                "x": -16.25,
+                "y": -130,
+                "w": 32.5,
+                "h": 162.5,
+                "mode": "stretch",
+                "radius": 0,
+                "flipX": false,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "rot": 350
+              },
+              {
+                "op": "image",
+                "asset": "m1",
+                "x": -10.833333,
+                "y": -195,
+                "w": 21.666667,
+                "h": 216.666667,
+                "mode": "stretch",
+                "radius": 0,
+                "flipX": false,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "rot": 240
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "hourOnly",
+            "x": 270,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -150,
+              "y": -150,
+              "w": 300,
+              "h": 300
+            },
+            "items": [
+              {
+                "op": "ellipse",
+                "x": -150,
+                "y": -150,
+                "w": 300,
+                "h": 300,
+                "fill": "#101418",
+                "stroke": "#FFFFFF",
+                "width": 2
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": -135,
+                "x2": 0,
+                "y2": -123,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "12",
+                "x": 0,
+                "y": -105,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -5.85,
+                    "y": -98.7
+                  },
+                  {
+                    "text": "2",
+                    "x": 5.85,
+                    "y": -98.7
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 67.5,
+                "y1": -116.91343,
+                "x2": 61.5,
+                "y2": -106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "1",
+                "x": 52.5,
+                "y": -90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": 52.5,
+                    "y": -84.632667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 116.91343,
+                "y1": -67.5,
+                "x2": 106.521125,
+                "y2": -61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "2",
+                "x": 90.932667,
+                "y": -52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "2",
+                    "x": 90.932667,
+                    "y": -46.2
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 135,
+                "y1": 0,
+                "x2": 123,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "3",
+                "x": 105,
+                "y": 0,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "3",
+                    "x": 105,
+                    "y": 6.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 116.91343,
+                "y1": 67.5,
+                "x2": 106.521125,
+                "y2": 61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "4",
+                "x": 90.932667,
+                "y": 52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "4",
+                    "x": 90.932667,
+                    "y": 58.8
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 67.5,
+                "y1": 116.91343,
+                "x2": 61.5,
+                "y2": 106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "5",
+                "x": 52.5,
+                "y": 90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "5",
+                    "x": 52.5,
+                    "y": 97.232667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 135,
+                "x2": 0,
+                "y2": 123,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "6",
+                "x": 0,
+                "y": 105,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "6",
+                    "x": 0,
+                    "y": 111.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -67.5,
+                "y1": 116.91343,
+                "x2": -61.5,
+                "y2": 106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "7",
+                "x": -52.5,
+                "y": 90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "7",
+                    "x": -52.5,
+                    "y": 97.232667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -116.91343,
+                "y1": 67.5,
+                "x2": -106.521125,
+                "y2": 61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "8",
+                "x": -90.932667,
+                "y": 52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "8",
+                    "x": -90.932667,
+                    "y": 58.8
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -135,
+                "y1": 0,
+                "x2": -123,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "9",
+                "x": -105,
+                "y": 0,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "9",
+                    "x": -105,
+                    "y": 6.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -116.91343,
+                "y1": -67.5,
+                "x2": -106.521125,
+                "y2": -61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "10",
+                "x": -90.932667,
+                "y": -52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -96.782667,
+                    "y": -46.2
+                  },
+                  {
+                    "text": "0",
+                    "x": -85.082667,
+                    "y": -46.2
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -67.5,
+                "y1": -116.91343,
+                "x2": -61.5,
+                "y2": -106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "11",
+                "x": -52.5,
+                "y": -90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -58.35,
+                    "y": -84.632667
+                  },
+                  {
+                    "text": "1",
+                    "x": -46.65,
+                    "y": -84.632667
+                  }
+                ]
+              },
+              {
+                "op": "image",
+                "asset": "h1",
+                "x": -8.666667,
+                "y": -78,
+                "w": 17.333333,
+                "h": 86.666667,
+                "mode": "stretch",
+                "radius": 0,
+                "flipX": false,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "rot": 350
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": -101.324972,
+                "y2": 58.5,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "cutImg",
+            "x": 810,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -150,
+              "y": -150,
+              "w": 300,
+              "h": 300
+            },
+            "items": [
+              {
+                "op": "image",
+                "asset": "cut",
+                "x": -150,
+                "y": -150,
+                "w": 300,
+                "h": 300,
+                "mode": "stretch",
+                "radius": 20,
+                "flipX": true,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "mask": [
+                  -120,
+                  -120,
+                  120,
+                  -90,
+                  0,
+                  135
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "p1-image-hands-missing-minute",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_hands",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [
+            {
+              "id": "h1",
+              "kind": "image",
+              "file": "assets/h1.webp",
+              "mime": "image/webp",
+              "w": 40,
+              "h": 200,
+              "bytes": 16,
+              "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            },
+            {
+              "id": "m1",
+              "kind": "image",
+              "file": "assets/m1.webp",
+              "mime": "image/webp",
+              "w": 30,
+              "h": 300,
+              "bytes": 16,
+              "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+            },
+            {
+              "id": "cut",
+              "kind": "image",
+              "file": "assets/cut.webp",
+              "mime": "image/webp",
+              "w": 100,
+              "h": 100,
+              "bytes": 16,
+              "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+            }
+          ],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 280,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              }
+            },
+            {
+              "id": "imgHands",
+              "type": "clock.analog",
+              "x": 500,
+              "y": 1100,
+              "w": 500,
+              "h": 500,
+              "hourAsset": "h1",
+              "minuteAsset": "m1",
+              "hourPivot": {
+                "x": 0.5,
+                "y": 0.8
+              },
+              "style": {
+                "face": false,
+                "numbers": false
+              }
+            },
+            {
+              "id": "hourOnly",
+              "type": "clock.analog",
+              "x": 250,
+              "y": 1700,
+              "w": 300,
+              "h": 300,
+              "hourAsset": "h1"
+            },
+            {
+              "id": "cutImg",
+              "type": "image",
+              "asset": "cut",
+              "x": 750,
+              "y": 1700,
+              "w": 300,
+              "h": 300,
+              "flipX": true,
+              "radius": 20,
+              "mask": [
+                0.1,
+                0.1,
+                0.9,
+                0.2,
+                0.5,
+                0.95
+              ]
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T07:05:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400,
+        "assetStates": {
+          "h1": {
+            "status": "pass"
+          },
+          "cut": {
+            "status": "pass"
+          }
+        }
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "sample1",
+          "nextStartAt": 1804132800000,
+          "nextRemainingMin": 355,
+          "simultaneousCount": 1,
+          "arcMinutes": 355,
+          "wholeDays": 0,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 422.4,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "07:05",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "0",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "7",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "5",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "hourOnly",
+            "x": 270,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -150,
+              "y": -150,
+              "w": 300,
+              "h": 300
+            },
+            "items": [
+              {
+                "op": "ellipse",
+                "x": -150,
+                "y": -150,
+                "w": 300,
+                "h": 300,
+                "fill": "#101418",
+                "stroke": "#FFFFFF",
+                "width": 2
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": -135,
+                "x2": 0,
+                "y2": -123,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "12",
+                "x": 0,
+                "y": -105,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -5.85,
+                    "y": -98.7
+                  },
+                  {
+                    "text": "2",
+                    "x": 5.85,
+                    "y": -98.7
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 67.5,
+                "y1": -116.91343,
+                "x2": 61.5,
+                "y2": -106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "1",
+                "x": 52.5,
+                "y": -90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": 52.5,
+                    "y": -84.632667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 116.91343,
+                "y1": -67.5,
+                "x2": 106.521125,
+                "y2": -61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "2",
+                "x": 90.932667,
+                "y": -52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "2",
+                    "x": 90.932667,
+                    "y": -46.2
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 135,
+                "y1": 0,
+                "x2": 123,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "3",
+                "x": 105,
+                "y": 0,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "3",
+                    "x": 105,
+                    "y": 6.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 116.91343,
+                "y1": 67.5,
+                "x2": 106.521125,
+                "y2": 61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "4",
+                "x": 90.932667,
+                "y": 52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "4",
+                    "x": 90.932667,
+                    "y": 58.8
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 67.5,
+                "y1": 116.91343,
+                "x2": 61.5,
+                "y2": 106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "5",
+                "x": 52.5,
+                "y": 90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "5",
+                    "x": 52.5,
+                    "y": 97.232667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 135,
+                "x2": 0,
+                "y2": 123,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "6",
+                "x": 0,
+                "y": 105,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "6",
+                    "x": 0,
+                    "y": 111.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -67.5,
+                "y1": 116.91343,
+                "x2": -61.5,
+                "y2": 106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "7",
+                "x": -52.5,
+                "y": 90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "7",
+                    "x": -52.5,
+                    "y": 97.232667
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -116.91343,
+                "y1": 67.5,
+                "x2": -106.521125,
+                "y2": 61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "8",
+                "x": -90.932667,
+                "y": 52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "8",
+                    "x": -90.932667,
+                    "y": 58.8
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -135,
+                "y1": 0,
+                "x2": -123,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "9",
+                "x": -105,
+                "y": 0,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "9",
+                    "x": -105,
+                    "y": 6.3
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -116.91343,
+                "y1": -67.5,
+                "x2": -106.521125,
+                "y2": -61.5,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "10",
+                "x": -90.932667,
+                "y": -52.5,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -96.782667,
+                    "y": -46.2
+                  },
+                  {
+                    "text": "0",
+                    "x": -85.082667,
+                    "y": -46.2
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -67.5,
+                "y1": -116.91343,
+                "x2": -61.5,
+                "y2": -106.521125,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "11",
+                "x": -52.5,
+                "y": -90.932667,
+                "w": 60,
+                "h": 45,
+                "size": 18,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -58.35,
+                    "y": -84.632667
+                  },
+                  {
+                    "text": "1",
+                    "x": -46.65,
+                    "y": -84.632667
+                  }
+                ]
+              },
+              {
+                "op": "image",
+                "asset": "h1",
+                "x": -8.666667,
+                "y": -78,
+                "w": 17.333333,
+                "h": 86.666667,
+                "mode": "stretch",
+                "radius": 0,
+                "flipX": false,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "rot": 212.5
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": 58.5,
+                "y2": -101.324972,
+                "color": "#FFFFFF",
+                "width": 5
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "cutImg",
+            "x": 810,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -150,
+              "y": -150,
+              "w": 300,
+              "h": 300
+            },
+            "items": [
+              {
+                "op": "image",
+                "asset": "cut",
+                "x": -150,
+                "y": -150,
+                "w": 300,
+                "h": 300,
+                "mode": "stretch",
+                "radius": 20,
+                "flipX": true,
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                },
+                "mask": [
+                  -120,
+                  -120,
+                  120,
+                  -90,
+                  0,
+                  135
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -54,6 +54,21 @@ class DesignFilesPlugin : Plugin() {
         JSObject().put("status", "shared")
     }
 
+    /** WP-11 인증샷 공유: 같은 캐시 share/ + FileProvider + ACTION_SEND. 고정 이름 하나를 덮어써 쌓이지 않게 한다.
+     * TODO(확인 필요): "공유가 끝나면 지운다" — 공유 시트 종료 시점을 알 수 없어 다음 공유 때 덮어쓴다. */
+    @PluginMethod fun shareImage(call: PluginCall) = safely(call) {
+        val bytes = Base64.decode(call.getString("data") ?: "", Base64.DEFAULT)
+        if (!DesignPackageRules.proofImageOk(bytes)) return@safely JSObject().put("status", "rejected").put("reason", "NOT_PNG")
+        val dir = File(context.cacheDir, "share").apply { mkdirs() }
+        val file = File(dir, DesignPackageRules.PROOF_FILE)
+        file.writeBytes(bytes)
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).setType(DesignPackageRules.PROOF_MIME).putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        activity.startActivity(Intent.createChooser(send, "인증샷 보내기").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        JSObject().put("status", "shared")
+    }
+
     /** 보관함 → 가져오기 → 파일 고르기(나). 시스템 파일 선택기라 저장소 권한이 필요 없다. */
     @PluginMethod fun pick(call: PluginCall) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")

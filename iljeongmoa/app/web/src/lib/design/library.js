@@ -1,7 +1,7 @@
 // WP-1 보관함 · WP-6 저장/초안 · WP-7 ③ 적용. 파일은 STO-2(largeDataStore) 경계로만 쓰고,
 // 색인(designIndex/activeDesignId/prevDesignId)은 앱 상태(STO-1)에 commit으로 넣는다.
 // 화면·플러그인은 주입한다(순수 로직만 시험).
-import { readDesign, serializeDesign, DESIGN_VERSION } from './document.js';
+import { readDesign, serializeDesign } from './document.js';
 import { checkClock } from './clockCheck.js';
 import { verifyAsset } from './assets.js';
 import { blankDesign, REFERENCE_SCREEN } from './editor.js';
@@ -110,7 +110,8 @@ export function createDesignLibrary({ files, store, getState, commit, now = () =
     async save(design) {
       const parsed = readDesign(design);
       if (!parsed.design) return { status: 'failed', reason: 'invalid' };
-      const d = { ...parsed.design, version: DESIGN_VERSION, updatedAt: new Date(now()).toISOString() };
+      // 형식 버전은 readDesign이 쓰인 기능으로 정한다(P0만 쓰면 1).
+      const d = { ...parsed.design, updatedAt: new Date(now()).toISOString() };
       d.createdAt ??= d.updatedAt;
       const e = entry(d.id);
       if (e?.origin === 'imported') return { status: 'blocked', reason: 'imported', message: LIBRARY_TEXT.IMPORTED };
