@@ -140,7 +140,7 @@ export default function App() {
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} notificationPermission={notificationPermission} android={Boolean(deviceStatus)} exactAlarm={ctx.exactAlarm} openMeetings={() => setTab("meet")} />}
-        {/* 모임 화면은 개인 일정을 바꾸지 않으므로 commit을 넘기지 않는다(생성·참여만으로 일정 저장 0건). */}
+        {/* 생성·참여는 일정 추가 없이, 패널의 명시 확인만 기존 저장 경로로 반영한다. */}
         {tab === "meet" && <MeetingTab data={data} commit={commit} notificationStatus={deviceStatus} onSettings={() => setTab("settings")} events={data.events} initialJoinCode={startJoinCode} onClose={() => setTab("settings")} />}
       </div>
 

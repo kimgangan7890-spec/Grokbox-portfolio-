@@ -3,11 +3,11 @@ import { devMeetingClient, devAuth, DEV_USERS } from "../lib/meeting/devBackend.
 import { describeMeetingError, newerMeeting, routeReady, POLICY } from "../lib/meeting/contract.js";
 import { zonedToUtc, utcToZoned, formatInZone, draftFromEvent, inviteShareText } from "../lib/meeting/meetingClient.js";
 import { newRequestId } from "../lib/functionsClient.js";
+import MeetingLivePanel from "./MeetingLivePanel.jsx";
 
 /*
- * 축2 P0-A 최소 화면: 방 목록·만들기·초대/참여·나가기·목적지·약속 시각 설정.
- * 위치 공유·출발 계산·시간표 반영(MEET-4~7)·4.12 화면·상태 버튼은 P0-B라 없다.
- * 이 화면은 개인 일정(ilmoa.v2)을 바꾸지 않는다(commit을 받지 않는다). 위치 권한을 요청하지 않는다.
+ * P0-A 방 관리와 P0-B 위치·출발·시간표 패널. 생성·참여만으로 개인 일정을 추가하지 않는다.
+ * 개인 일정 반영은 패널의 명시 확인을 거친다. 위치는 개발용 모의 어댑터만 사용한다.
  */
 const STATUS_TEXT = { draft: "초안(시각 미정)", active: "진행 예정", ended: "끝남", cancelled: "취소됨", deletionPending: "삭제 중", deleted: "삭제됨" };
 const ZONES = ["Asia/Seoul"]; // TODO(DQ-23): 시간대 선택 범위 미정. 기기 시간대가 다르면 함께 보인다.
@@ -197,7 +197,7 @@ function EditForm({ meeting, onSaved, onCancel }) {
   );
 }
 
-function Detail({ meetingId, onBack, onGone }) {
+function Detail({ meetingId, uid, data, commit, notificationStatus, onSettings, onBack, onGone }) {
   const [state, setState] = useState(null); // { meeting, members }
   const [invites, setInvites] = useState([]);
   const [issued, setIssued] = useState(null);
@@ -257,13 +257,13 @@ function Detail({ meetingId, onBack, onGone }) {
       <p className="note"><b>약속 시각</b> {formatInZone(m.startAt, m.timezone)}{m.endAt ? ` ~ ${utcToZoned(m.endAt, m.timezone).time}` : ""}</p>
       <p className="note"><b>목적지</b> <Destination d={m.destination} />{m.destination && m.destination.lat === null ? " (경로 계산 준비 안 됨)" : ""}</p>
       {m.status === "draft" && <p className="note">초안이에요. 약속 시각을 정하기 전에는 출발 계산을 하지 않아요.</p>}
-      {m.status === "active" && !routeReady(m) && <p className="note">위치 공유·출발 계산은 다음 단계에서 연결돼요.</p>}
+      {m.status === "active" && !routeReady(m) && <p className="note">경로 계산에 필요한 목적지 좌표가 없어요. 이동시간을 직접 입력할 수 있어요.</p>}
       <p className="note">마지막 변경: {m.changedBy === devAuth.uid() ? "나" : (state.members.find((x) => x.uid === m.changedBy)?.nickname ?? "다른 참여자")} · {formatInZone(m.updatedAt, m.timezone)}</p>
 
       <h3>참여자 {m.memberCount}/{m.capacity}명</h3>
       <ul className="agenda">{state.members.map((x) => <li key={x.uid}><span>{x.nickname}{x.role === "owner" ? " (주최자)" : ""}{x.uid === devAuth.uid() ? " · 나" : ""}</span></li>)}</ul>
 
-      {owner && m.status !== "ended" && (
+      {owner && ["draft", "active"].includes(m.status) && (
         <>
           <div className="row">
             <button onClick={() => setEditing(true)}>목적지·시각 바꾸기</button>
@@ -290,6 +290,9 @@ function Detail({ meetingId, onBack, onGone }) {
       <ErrorNote error={error} />
       {error?.code === "VERSION_CONFLICT" && <button onClick={() => { setError(null); void load(); }}>최신 내용 보기</button>}
 
+      <MeetingLivePanel meeting={m} members={state.members} uid={uid} data={data} commit={commit}
+        notificationStatus={notificationStatus} onSettings={onSettings} onReload={load} />
+
       {!leaving ? <button className="danger" onClick={() => setLeaving(true)}>나가기</button> : (
         <div className="banner warn">
           {!owner ? (
@@ -313,7 +316,7 @@ function Detail({ meetingId, onBack, onGone }) {
 }
 
 /** 방 목록·만들기·참여·상세. */
-export default function MeetingTab({ events, initialJoinCode = null, onClose }) {
+export default function MeetingTab({ events, data, commit, notificationStatus, onSettings, initialJoinCode = null, onClose }) {
   const [view, setView] = useState(initialJoinCode ? { name: "join" } : { name: "list" });
   const [uid, setUid] = useState(devAuth.uid());
   const [list, setList] = useState([]);
@@ -351,7 +354,9 @@ export default function MeetingTab({ events, initialJoinCode = null, onClose }) 
       )}
       {view.name === "create" && <CreateForm events={events} onCancel={() => setView({ name: "list" })} onDone={(id) => setView({ name: "detail", id })} />}
       {view.name === "join" && <JoinForm initialCode={initialJoinCode} onCancel={() => setView({ name: "list" })} onDone={(id) => setView({ name: "detail", id })} />}
-      {view.name === "detail" && <Detail key={`${view.id}:${uid}`} meetingId={view.id} onBack={() => setView({ name: "list" })} onGone={() => setView({ name: "list" })} />}
+      {view.name === "detail" && <Detail key={`${view.id}:${uid}`} meetingId={view.id} uid={uid}
+        data={data} commit={commit} notificationStatus={notificationStatus} onSettings={onSettings}
+        onBack={() => setView({ name: "list" })} onGone={() => setView({ name: "list" })} />}
     </section>
   );
 }

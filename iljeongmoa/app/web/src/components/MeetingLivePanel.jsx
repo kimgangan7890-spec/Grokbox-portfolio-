@@ -9,6 +9,7 @@ import { describeMeetingError } from '../lib/meeting/contract.js';
 import { formatInZone } from '../lib/meeting/meetingClient.js';
 import { deviceTimeZone } from '../lib/depart.js';
 import { newRequestId } from '../lib/functionsClient.js';
+import { travelInputError } from '../lib/travel.js';
 
 const routes = createRouteAdapter({ provider: createMockRouteProvider() });
 const phone = createPhoneShare();
@@ -52,10 +53,18 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
   const [travel, setTravel] = useState(local?.travelMin ?? ''), [mode, setMode] = useState(local?.travelMode ?? 'transit');
   const [quality, setQuality] = useState('manual'), [origin, setOrigin] = useState({ lat: '', lng: '' });
   const originVersion = useRef(0);
-  const active = meeting.status === 'active', window = shareWindow(meeting, now);
+  const active = meeting.status === 'active', sharingWindow = shareWindow(meeting, now);
   const tz = deviceTimeZone();
-  const plan = active ? calculateMeetingPlan({ meeting, events: data.events, settings: data.settings, tz,
-    eventId: link?.localEventId, travelMin: travel, mode, quality, now }) : null;
+  const inputError = travelInputError(travel);
+  let plan = null, planError = inputError;
+  if (active && !inputError) {
+    try {
+      plan = calculateMeetingPlan({ meeting, events: data.events, settings: data.settings, tz,
+        eventId: link?.localEventId, travelMin: travel, mode, quality, now });
+    } catch {
+      planError = '출발 계획을 계산할 수 없어요. 입력과 최신 모임 정보를 확인해 주세요.';
+    }
+  }
   const latest = useRef({ meeting, commit }); latest.current = { meeting, commit };
   const run = async (fn) => { setBusy(true); setError(null); try { return await fn(); } catch (e) { setError(e); } finally { setBusy(false); } };
   const refresh = async () => {
@@ -88,7 +97,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
   useEffect(() => { setConsent(false); setRecipients([]); }, [meeting.audienceVersion]);
   const start = () => run(async () => {
     await controller.start({ meetingId: meeting.meetingId, consent, consentVersion: 1, audienceVersion: meeting.audienceVersion,
-      recipientUids: recipients, precision, shareUntil: window.until });
+      recipientUids: recipients, precision, shareUntil: sharingWindow.until });
     await refresh();
   });
   const sendSignal = (signal, retry = false) => run(async () => {
@@ -101,6 +110,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
   const execute = () => run(async () => {
     const action = confirm; setConfirm(null);
     if (action === 'accept') {
+      if (!plan || planError) return;
       const r = await client.getMeeting(meeting.meetingId);
       if (r.meeting.version !== meeting.version) { await onReload(); throw { code: 'VERSION_CONFLICT' }; }
       commit((s) => acceptMeeting(s, r.meeting, uid, { confirmed: true, tz, travel: {
@@ -124,7 +134,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
     <p>[E6] {LOCATION_LABELS[sharing.state] ?? '시작 중'}{sharing.session && ` · 남은 ${Math.max(0, Math.ceil((sharing.session.shareUntil - now) / 60000))}분`}</p>
     <p className="note">현재는 모의 위치만 사용해요. 기기 위치 권한·백그라운드 위치는 연결 전입니다.</p>
     <p className="note">목적: 모임 도착 확인. 선택한 참여자에게만 최신 위치를 제공해요. 경로 연결 시 사업자 전송 범위는 별도 확인이 필요해요. 접근은 최대 90초이며 좌표·동의 기록의 보관 정책과 미성년자 요건은 법 검토 전입니다. 이미 전달·캡처된 위치는 회수할 수 없어요.</p>
-    <p>공유 가능 시간 {fmt(window.from, meeting.timezone)} ~ {fmt(window.until, meeting.timezone)}</p>
+    <p>공유 가능 시간 {fmt(sharingWindow.from, meeting.timezone)} ~ {fmt(sharingWindow.until, meeting.timezone)}</p>
     <fieldset><legend>공유 대상 · 새 참여자는 다시 동의해야 해요</legend>
       {members.filter((p) => p.uid !== uid).map((p) => <label key={p.uid}><input type="checkbox" checked={recipients.includes(p.uid)}
         onChange={(e) => { setConsent(false); setRecipients((r) => e.target.checked ? [...r, p.uid] : r.filter((u) => u !== p.uid)); }} />{p.nickname}</label>)}
@@ -132,7 +142,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
     <label>정확도<select value={precision} onChange={(e) => { setPrecision(e.target.value); setConsent(false); }}><option value="approximate">대략 위치</option><option value="precise">정확한 위치</option></select></label>
     <label><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />위 대상·정확도·목적·기간을 확인하고 공유에 동의해요</label>
     <div className="row">
-      <button disabled={busy || !active || !consent || now < window.from || now >= window.until} onClick={start}>공유 시작</button>
+      <button disabled={busy || !active || !consent || now < sharingWindow.from || now >= sharingWindow.until} onClick={start}>공유 시작</button>
       <button onClick={() => { void controller.stop('paused'); setRows([]); }}>공유 중지·동의 철회</button>
       {sharing.pendingStops > 0 && <button onClick={() => void controller.retryStop()}>서버 중지 재시도</button>}
       <button disabled={sharing.state !== 'sharing'} onClick={() => run(async () => {
@@ -148,7 +158,10 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
     <ParticipantList rows={rows} now={now} timezone={meeting.timezone} />
     {active && <>
       <h3>내 출발 계획·확인함</h3>
-      <label>이동시간(분)<input type="number" min="0" max="600" value={travel} onChange={(e) => { setTravel(e.target.value); setQuality('manual'); }} /></label>
+      <label>이동시간(분)<input type="number" min="0" max="600" step="1" value={travel}
+        aria-invalid={Boolean(inputError)} aria-describedby={planError ? 'meeting-plan-error' : undefined}
+        onChange={(e) => { setTravel(e.target.value); setQuality('manual'); }} /></label>
+      {planError && <p id="meeting-plan-error" role="alert">{planError}</p>}
       <label>교통수단<select value={mode} onChange={(e) => { setMode(e.target.value); setQuality('manual'); originVersion.current++; }}><option value="transit">대중교통</option><option value="walk">도보</option><option value="car">자동차</option></select></label>
       <p>여유 시간은 개인 설정을 사용해요. 입력한 출발지는 기기에만 임시 보관하고 경로 요청을 누를 때 모의 경로에 전달해요.</p>
       <div className="row">{['lat', 'lng'].map((k) => <label key={k}>수동 출발지 {k === 'lat' ? '위도' : '경도'}<input type="number" value={origin[k]} onChange={(e) => { originVersion.current++; setOrigin((o) => ({ ...o, [k]: e.target.value })); }} /></label>)}</div>
@@ -161,7 +174,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
       <MeetingPlanPreview plan={plan} timezone={tz} now={now} notificationStatus={notificationStatus} />
       <button onClick={onSettings}>알림 설정</button>
       {link?.syncState === 'needs-confirmation' && <p role="status">모임 정보가 바뀌었어요. 변경 확인 전 옛 출발 알림을 보류해요.</p>}
-      {link?.unlinkedAt != null ? <p>연결이 해제됐어요. 자동으로 다시 만들지 않아요.</p> : <button disabled={busy} onClick={() => setConfirm('accept')}>{link ? '최신 변경 확인' : '내 시간표에 추가'}</button>}
+      {link?.unlinkedAt != null ? <p>연결이 해제됐어요. 자동으로 다시 만들지 않아요.</p> : <button disabled={busy || !plan} onClick={() => setConfirm('accept')}>{link ? '최신 변경 확인' : '내 시간표에 추가'}</button>}
       {local && <p>연결된 개인 이동시간은 {local.travelMin ?? '미입력'}분이에요. 저장된 준비물·메모·개인 이동시간은 유지하며 개인 일정 편집에서 바꿀 수 있어요.</p>}
       <button disabled={busy} onClick={() => setConfirm('arrive')}>도착했어요 · 자기보고</button>
       <button disabled={busy} onClick={() => run(async () => { await client.setArrival({ meetingId: meeting.meetingId, arrived: false }); await refresh(); setMessage('도착을 취소했어요. 공유는 꺼진 상태예요.'); })}>도착 취소</button>
@@ -185,7 +198,7 @@ export default function MeetingLivePanel({ meeting, members, uid, data, commit, 
     </div>}
     {deleteJob && <p role="status">{deleteJob.state === 'complete' ? '모의 활성 데이터 삭제 완료' : '삭제 처리 중 · 재시도 필요'} · 법정 확인자료·백업 파기 정책은 별도 검토 전이에요.</p>}
     {confirm && <div className="banner" aria-label="작업 확인"><p>{confirm === 'accept' ? `${meeting.title} · ${fmt(meeting.startAt, meeting.timezone)} · ${meeting.destination?.name ?? '목적지 미정'} · 출발 ${fmt(plan?.departAt, tz)}` : '공유·위치 도착 예상·출발 알림을 중단해요. 개인 일정 보존·삭제는 별도로 선택해요.'}</p>
-      <button disabled={busy} onClick={execute}>확인하고 실행</button><button onClick={() => setConfirm(null)}>취소</button></div>}
+      <button disabled={busy || (confirm === 'accept' && !plan)} onClick={execute}>확인하고 실행</button><button onClick={() => setConfirm(null)}>취소</button></div>}
     {message && <p role="status">{message}</p>}
   </section>;
 }

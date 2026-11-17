@@ -100,13 +100,16 @@ export function installLiveServer({ db, requireMember, activeMembers, memberKey,
       const { m } = requireMember(uid, d.meetingId);
       const rows = activeMembers(d.meetingId).map((p) => {
         const s = db.shareSessions.get(key(d.meetingId, p.uid));
-        let location = null, shareUntil = s?.shareUntil ?? 0;
+        // R3: 수신자로 지정되지 않은 사람에게는 타인의 공유 사실(state·shareUntil)도 보이지 않는다. 도착 표시는 별개다.
+        const granted = p.uid === uid || (Boolean(s) && s.recipientUids.includes(uid)
+          && s.recipientJoinedAt[uid] === db.members.get(key(d.meetingId, uid))?.joinedAt);
+        let location = null, shareUntil = granted ? s?.shareUntil ?? 0 : 0;
         try { ({ location, shareUntil } = readLocation(uid, d.meetingId, p.uid, t)); } catch { /* disclose no unauthorized coordinates */ }
         const raw = db.arrivalSummaries.get(key(d.meetingId, p.uid));
         const sig = db.statusSignals.get(key(d.meetingId, p.uid));
         const signal = m.status === 'active' && sig?.recipientUids.includes(uid) && sig.audienceVersion === m.audienceVersion ? sig : null;
         return { uid: p.uid, nickname: p.nickname, arrivalState: p.arrivalState ?? 'none', arrivedAt: p.arrivedAt ?? null,
-          state: m.status !== 'active' ? 'expired' : p.arrivalState === 'arrived' ? 'arrived' : s?.state ?? 'off',
+          state: m.status !== 'active' ? 'expired' : p.arrivalState === 'arrived' ? 'arrived' : granted ? s?.state ?? 'off' : 'off',
           shareUntil, location, summary: location && raw?.meetingVersion === m.version && raw.sessionId === s.sessionId ? raw : null, signal };
       });
       return { participants: visibleParticipants(rows, t), serverAt: t, meetingVersion: m.version };

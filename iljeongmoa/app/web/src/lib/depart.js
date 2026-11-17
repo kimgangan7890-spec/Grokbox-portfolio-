@@ -55,7 +55,9 @@ export function calculateDepartures(events, date, settings = {}, tz = deviceTime
   const rows = valid.map((ev) => {
     // TODO(DQ-60): 옛 품질명을 임의 치환하지 않는다. 품질 없는 기존 분 값만 manual로 읽는다.
     const quality = travelQuality(ev);
-    const travelMin = ["manual", "route", "approx"].includes(quality) ? normMin(ev.travelMin) : null;
+    // R1: 종료·도착·연결 해제된 모임 일정은 일정으로만 남기고 출발 카운트다운(leaveAt)은 만들지 않는다.
+    const spent = Boolean(ev.meetingInactive || ev.arrivedAt);
+    const travelMin = !spent && ["manual", "route", "approx"].includes(quality) ? normMin(ev.travelMin) : null;
     const [start, end] = span(ev);
     const leaveAt = departMin({ ...ev, travelMin }, date, valid, bufferOf(settings));
     return { eventId: ev.id, date, start, end, allDay: false, travelMin,

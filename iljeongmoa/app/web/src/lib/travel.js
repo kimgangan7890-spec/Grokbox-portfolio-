@@ -17,11 +17,18 @@ export function travelQualityLabel(event, now) {
 }
 
 /** 직접 입력은 경로 계산과 독립적이다. 빈칸은 0분과 구별한다. */
+export function travelInputError(value) {
+  if (value == null || String(value).trim() === "") return null;
+  const minutes = Number(value);
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= 600
+    ? null : "이동 시간은 0~600 사이의 정수로 입력하세요.";
+}
+
 export function manualTravelFields(value, mode, now) {
+  const error = travelInputError(value);
+  if (error) throw new Error(error);
   const blank = value == null || String(value).trim() === "";
   const travelMin = blank ? null : Number(value);
-  if (!blank && (!Number.isInteger(travelMin) || travelMin < 0 || travelMin > 600))
-    throw new Error("이동 시간은 0~600 사이의 정수로 입력하세요.");
   // TODO(DQ-4): 기본 수단 미정은 그대로 두고 사용자가 선택한 수단만 저장한다.
   return { travelMin, travelQuality: blank ? "none" : "manual", travelUpdatedAt: +now,
     travelMode: TRAVEL_MODES.some(([key]) => key === mode) ? mode : undefined };
