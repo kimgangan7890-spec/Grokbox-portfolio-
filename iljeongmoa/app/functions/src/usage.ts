@@ -23,13 +23,7 @@ export const STALE_MS = 5 * 60 * 1000;
 /** 저장된 결과를 보관하는 기간. Firestore TTL 정책(expiresAt)과 함께 쓴다. */
 export const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * 같은 사용량 문서에 동시 트랜잭션이 몰리면 SDK 기본 재시도(5회)를 다 써서 ABORTED로 실패할 수 있다.
- * 트랜잭션은 requestId로 멱등이라 재시도해도 이중 차감이 없으므로 시도 횟수만 늘린다.
- */
-const TX_OPTS = { maxAttempts: 30 };
-
-const REQUEST_ID =/^[A-Za-z0-9_-]{8,128}$/;
+const REQUEST_ID = /^[A-Za-z0-9_-]{8,128}$/;
 
 export function effectivePlan(user: { plan?: string; trialEndsAt?: { toDate(): Date } | Date | null } | undefined, now: Date): Plan | "trial" {
   if (user?.plan === "premium") return "premium";
@@ -83,7 +77,7 @@ export async function consume(
       resetsAt,
       duplicated: false,
     };
-  }, TX_OPTS);
+  });
 }
 
 /** 추출이 실패했을 때 차감을 되돌린다. 같은 requestId는 한 번만 되돌린다. */
@@ -99,7 +93,7 @@ export async function refund(db: Firestore, uid: string, requestId: string): Pro
     tx.set(usageRef, { count: Math.max(0, count - 1) }, { merge: true });
     tx.update(reqRef, { refunded: true, startedAt: FieldValue.delete() }); // 처리 중 표시를 지운다
     return { refunded: true };
-  }, TX_OPTS);
+  });
 }
 
 const toDate = (t: unknown): Date | null =>
@@ -126,7 +120,7 @@ export async function claimRerun(db: Firestore, uid: string, requestId: string, 
     if (data.items === undefined && started && now.getTime() - started.getTime() <= STALE_MS) return false;
     tx.update(reqRef, { startedAt: now, items: FieldValue.delete(), completedAt: FieldValue.delete(), expiresAt: FieldValue.delete() });
     return true;
-  }, TX_OPTS);
+  });
 }
 
 export interface UsageView { used: number; limit: number | null; remaining: number | null; resetsAt: string }
