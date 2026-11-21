@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import path from "node:path";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph, appManifestPaths, checkAllManifests } from "./staticCheck.mjs";
 
@@ -23,6 +25,21 @@ describe("debug 매니페스트 검사", () => {
   it("허용 권한(RECORD_AUDIO)만 있는 debug 매니페스트와 debug가 없는 경우는 통과", async () => {
     expect(await checkAllManifests(fixture("ok"))).toEqual([]);
     expect(await checkAllManifests(fixture("nodebug"))).toEqual([]);
+  });
+
+  it("작업 폴더 경로에 debug가 들어 있어도 병합 매니페스트를 오탐하지 않는다(base 기준 상대 경로만 본다)", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "my-debug-work-"));
+    try {
+      const bad = '<manifest><uses-permission android:name="android.permission.READ_CONTACTS" /></manifest>';
+      const dir = (...p) => { const d = path.join(root, "android", "app", ...p); mkdirSync(d, { recursive: true }); return d; };
+      writeFileSync(path.join(dir("src", "main"), "AndroidManifest.xml"), "<manifest></manifest>");
+      // 상대 경로에 release/debug가 없는 폴더: 전체 경로에는 debug가 있어도 검사 대상이 아니다.
+      writeFileSync(path.join(dir("build", "intermediates", "merged_manifests", "other"), "AndroidManifest.xml"), bad);
+      expect(await checkAllManifests(root)).toEqual([]);
+      // 상대 경로에 debug가 있으면 여전히 검사한다.
+      writeFileSync(path.join(dir("build", "intermediates", "merged_manifests", "debug"), "AndroidManifest.xml"), bad);
+      expect((await checkAllManifests(root)).join("\n")).toContain("READ_CONTACTS");
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
   it("현재 저장소의 앱 매니페스트 검사 경로에 main이 항상 들어간다", () => {

@@ -112,7 +112,7 @@ async function mergedManifests(webRoot) {
   const found = [];
   const walk = async (dir) => { for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) await walk(p); else if (e.name === "AndroidManifest.xml" && /release|debug/i.test(p)) found.push(p);
+    if (e.isDirectory()) await walk(p); else if (e.name === "AndroidManifest.xml" && /release|debug/i.test(path.relative(base, p))) found.push(p);
   } };
   await walk(base);
   return found;

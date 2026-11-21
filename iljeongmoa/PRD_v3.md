@@ -3229,6 +3229,8 @@ export function dayPeriod(now: Date): Period {
 | `wallpaper/WallpaperContractTest.kt` | 스냅샷·배경화면 계약 테스트 | 변경 | 스냅샷 v3 계약(출발 필드 없음, 방 약속 `kind: meetup`)과 v2 읽기 호환으로 수정 | SNAP-1, SNAP-3 |
 | `design/DesignPackageRulesTest.kt` | 디자인 패키지 검사 테스트 | 유지 | 축1 유지 | WP-7 |
 
+> 메모(P0-1, 빌드 산출물 `merged_manifests/debug`의 병합 매니페스트와 `src/main` 매니페스트 비교 [보고]): Firebase 플러그인이 병합 과정에서 새 권한 3개를 넣는다 — `android.permission.ACCESS_NETWORK_STATE`, `com.google.android.providers.gsf.permission.READ_GSERVICES`, `com.ilmoa.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(앱 내부용 서명 권한). 앞의 둘은 일반 권한이고, 셋째는 앱 자신이 선언하는 권한이다. debug APK 크기는 약 4.5MB → 6.99MB로 약 2.5MB 늘었다(GPT 교차 확인 측정, 이 작업 폴더의 `app-debug.apk`는 6,994,406바이트).
+
 ### 17.5 서버·설정 (`app/`)
 
 | 경로 | 현재 역할 [보고] | 결정 | 이유 | 관련 새 기능 ID |
