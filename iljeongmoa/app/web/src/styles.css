@@ -145,6 +145,9 @@ textarea { min-height: 64px; resize: vertical; }
 .task-list { list-style: none; padding: 0; margin: 0; }
 .task-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
 .task-item:first-child { border-top: 0; }
+/* 공유 미리보기(S-13): 하루 24시간 띠 위에 바쁨 블록을 회색으로 */
+.share-bar { position: relative; flex: 0 0 96px; height: 10px; border-radius: 5px; background: var(--raised); overflow: hidden; }
+.share-block { position: absolute; top: 0; bottom: 0; background: var(--muted); opacity: .7; min-width: 2px; }
 .task-check { flex: 1; display: flex; flex-direction: row; align-items: flex-start; gap: 10px; color: var(--ink); font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
 .task-check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--accent); }
 .task-check small { display: block; color: var(--muted); font-size: 12px; }

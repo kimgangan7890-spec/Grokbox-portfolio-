@@ -13,6 +13,8 @@ import EventSheet from "./components/EventSheet.jsx";
 import { stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
 import WallpaperNotice from "./components/WallpaperNotice.jsx";
 import MigrationNotice from "./components/MigrationNotice.jsx";
+import { getAppShare, setAppEvents } from "./lib/share/appShare.js";
+import { withTitleShare } from "./lib/share/preview.js";
 
 // P0-0 L-1(18.3): 출발 브리지(departureBridge)·공유 받기(shareBridge·확인 컨트롤러)·개발용 모임 탭(MeetingTab·
 // MeetingLivePanel)을 앱 진입점에서 뺐다(REMOVE-1·2·3). scripts/staticCheck.mjs가 번들 그래프를 검사한다.
@@ -58,6 +60,19 @@ export default function App() {
 
   useEffect(() => connectVisibleMinuteClock(document, window, setNow), []);
 
+  // 공유 동기화(SYNC-1·3, 4.7): 투영에 쓸 최신 일정을 알려 주고, 앱이 앞으로 올 때·네트워크가 돌아올 때 대기열을 비운다.
+  // 공유 중인 방이 없고 대기열도 비어 있으면 서버 모듈을 부르지 않는다(AUTH-1).
+  useEffect(() => {
+    setAppEvents(() => dataRef.current?.events ?? []);
+    const share = getAppShare();
+    const foreground = () => { if (document.visibilityState !== "hidden") void share.onForeground().catch(() => {}); };
+    const online = () => { void share.onOnline().catch(() => {}); };
+    document.addEventListener("visibilitychange", foreground);
+    window.addEventListener("online", online);
+    foreground();
+    return () => { document.removeEventListener("visibilitychange", foreground); window.removeEventListener("online", online); };
+  }, []);
+
   // WP-10: 스냅샷 쓰기 실패 안내 {message, reason, privacy}. 어떤 경로든 성공 작성이면 지운다.
   const [wallpaperNotice, setWallpaperNotice] = useState(null);
   const [wallpaperRetrying, setWallpaperRetrying] = useState(false);
@@ -78,6 +93,8 @@ export default function App() {
     const next = fn(previous);
     dataRef.current = next;
     setData(next);
+    // SYNC-1: 로컬 저장이 먼저고, 일정이 바뀌었으면 공유 갱신을 대기열에 넣는다(30초 묶음).
+    if (previous?.events !== next?.events) { try { getAppShare().eventsChanged(); } catch { /* 공유 실패가 저장을 막지 않는다 */ } }
     const reason = snapshotReason(previous, next);
     // 저장·스냅샷 결과를 버리지 않는다: 실패(더 가리는 쪽 재시도 실패 포함)면 WP-10 안내를 띄운다.
     void persistence.save(previous, next, setStorageOk)
@@ -94,6 +111,11 @@ export default function App() {
   }, [wallpaperNotice]);
 
   const getState = useCallback(() => dataRef.current, []);
+  const getEvents = useCallback(() => dataRef.current?.events ?? [], []);
+  // 일정별 "이 방에 제목 공개" 덮어쓰기는 로컬 일정에만 저장한다(SHARE-2 규칙 2).
+  const applyTitleShare = useCallback((eventId, roomId, value) => {
+    commit((s) => ({ ...s, events: s.events.map((e) => (e.id === eventId ? withTitleShare(e, roomId, value) : e)) }));
+  }, [commit]);
 
   const setPref = useCallback((name, value) => {
     setPrefs((p) => ({ ...p, [name]: value }));
@@ -133,7 +155,7 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} />}
+        {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} share={getAppShare()} getEvents={getEvents} applyTitleShare={applyTitleShare} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} />}
       </div>
 

@@ -9,7 +9,7 @@ import { FirebaseAppCheck } from "@capacitor-firebase/app-check";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { CustomProvider, ReCaptchaV3Provider, initializeAppCheck } from "firebase/app-check";
 import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
-import { connectFirestoreEmulator, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { connectFirestoreEmulator, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 
 const APP_NAME = "teum";
@@ -43,6 +43,15 @@ export function createFirebaseBackends(config) {
     updateDoc: (path, data) => updateDoc(doc(db, path), data),
     /** 컬렉션 한 번 읽기(방 목록·멤버 목록). 리스너가 아니다(SYNC-2). */
     getDocs: async (path) => (await getDocs(collection(db, path))).docs.map((d) => ({ id: d.id, data: d.data() })),
+    /** 한 배치로 쓴다(공유 시작·갱신·중지, 규칙 8.2). ops: [{op:"set"|"update"|"delete", path, data?}] */
+    commitBatch: async (ops) => {
+      const b = writeBatch(db);
+      for (const o of ops) {
+        const ref = doc(db, o.path);
+        if (o.op === "set") b.set(ref, o.data); else if (o.op === "update") b.update(ref, o.data); else b.delete(ref);
+      }
+      await b.commit();
+    },
     serverTimestamp,
     onSnapshot: (path, cb) => onSnapshot(doc(db, path), (s) => cb(snap(s))),
   };

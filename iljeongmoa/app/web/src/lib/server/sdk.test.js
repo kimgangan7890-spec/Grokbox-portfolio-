@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import { createFirebaseServer } from "./index.js";
 import { createFirebaseBackends } from "./sdk.js";
 import { EMULATOR_PORTS } from "./config.js";
+import { createShareEngine } from "../share/shareEngine.js";
+import { createMemoryStorage } from "../share/outbox.js";
+import { addDays, day0, ymd } from "../time.js";
 
 // 진짜 SDK 배선이 깨지지 않았는지만 본다(에뮬레이터 모드는 연결 주소만 설정하고 네트워크를 쓰지 않는다).
 describe("SDK 배선(네트워크 없음)", () => {
@@ -41,4 +44,71 @@ describe("auth 에뮬레이터 실제 로그인", () => {
     expect(token.length).toBeGreaterThan(0);
     await authBackend.signOut();
   }, 20000);
+});
+
+// firestore 에뮬레이터(실제 규칙 firebase/firestore.rules)에서 공유 시작·중지 왕복(PRD_v3 4.5·4.8, P0-3 4/4).
+// 방·멤버 문서는 서버 함수만 만들 수 있어서(규칙 8.2) 에뮬레이터 REST의 관리자 우회 헤더(Bearer owner)로 미리 심고,
+// 그 뒤의 공유 쓰기는 전부 로그인한 사용자의 SDK 배치로 규칙을 통과해야 한다. 접속 주소는 FIRESTORE_EMULATOR_HOST(test:sdk가 설정)에서 읽는다.
+const FS_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? "";
+describe("공유 시작·중지 왕복(firestore 에뮬레이터, 실제 규칙)", () => {
+  it.skipIf(!AUTH_HOST || !FS_HOST)("시작하면 세 문서가 같은 세대로 올라가고 비공개 제목이 없으며, 중지하면 두 문서가 사라지고 off가 된다", async () => {
+    const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
+    const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
+    const server = await createFirebaseServer({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    const { authBackend } = createFirebaseBackends(server.config);
+    const fake = JSON.stringify({ sub: `share-rt-${Date.now()}`, email: "share-rt@example.com", email_verified: true });
+    const user = await authBackend.signInWithGoogleIdToken(fake);
+    const uid = user.uid;
+    const roomId = `sdkshare${Date.now().toString(36)}`;
+
+    const base = `http://${FS_HOST}/v1/projects/demo-teum/databases/(default)/documents`;
+    const admin = { "content-type": "application/json", authorization: "Bearer owner" };
+    const str = (v) => ({ stringValue: v });
+    const int = (n) => ({ integerValue: String(n) });
+    const put = async (path, fields) => {
+      const r = await fetch(`${base}/${path}`, { method: "PATCH", headers: admin, body: JSON.stringify({ fields }) });
+      expect(r.status).toBe(200);
+    };
+    await put(`rooms/${roomId}`, { name: str("왕복 테스트 방"), ownerUid: str(uid), status: str("active"), defaultVisibility: str("busy"), memberCount: int(1), sharingCount: int(0), maxMembers: int(30) });
+    await put(`rooms/${roomId}/members/${uid}`, {
+      uid: str(uid), role: str("owner"), displayName: str("나"),
+      sharing: { mapValue: { fields: { state: str("off"), visibility: str("busy"), generation: int(0), publishedAt: { nullValue: null } } } },
+    });
+    const dump = async () => {
+      const parts = [];
+      for (const p of [`rooms/${roomId}`, `rooms/${roomId}/members`, `rooms/${roomId}/freeBusy`, `rooms/${roomId}/titles`]) parts.push(await (await fetch(`${base}/${p}`, { headers: admin })).text());
+      return parts.join("\n");
+    };
+
+    const SECRET = "고객사 A 미팅";
+    const events = [{ id: "e1", title: SECRET, source: "manual", date: ymd(addDays(day0(), 1)), start: "14:00", end: "15:00" }];
+    const engine = createShareEngine({ server, getEvents: () => events, storage: createMemoryStorage() });
+    engine.setUser({ uid });
+
+    const preview = engine.preview({ roomId, visibility: "busy", otherMemberCount: 0 });
+    expect((await engine.start({ roomId, token: preview.token })).status).toBe("done");
+
+    const member = await server.firestore.getMember(roomId, uid);
+    expect(member.sharing).toMatchObject({ state: "on", visibility: "busy", generation: 1 });
+    const fb = await server.firestore.getFreeBusy(roomId, uid);
+    expect(fb.generation).toBe(1);
+    expect(fb.blocks).toMatch(/^[0-9]{8}-[0-9]{8}$/); // 14:00~15:00 한 블록, 숫자만
+    expect(await dump()).not.toContain("고객사");
+    expect((await fetch(`${base}/rooms/${roomId}/titles/${uid}`, { headers: admin })).status).toBe(404); // 제목 공개 대상이 없으면 titles 문서가 없다
+
+    // 갱신: 일정이 바뀌면 세대 +1(규칙은 세대가 오르는 배치만 받는다)
+    events.push({ id: "e2", title: "스터디", source: "manual", date: ymd(addDays(day0(), 2)), start: "09:00", end: "10:00" });
+    expect((await engine.refresh(roomId)).status).toBe("done");
+    expect((await server.firestore.getMember(roomId, uid)).sharing.generation).toBe(2);
+    expect((await server.firestore.getFreeBusy(roomId, uid)).generation).toBe(2);
+
+    // 중지: 두 문서 삭제 + off, 세대 +1, publishedAt null
+    expect((await engine.stop(roomId)).status).toBe("done");
+    expect(await server.firestore.getFreeBusy(roomId, uid)).toBeNull();
+    expect((await fetch(`${base}/rooms/${roomId}/titles/${uid}`, { headers: admin })).status).toBe(404);
+    const off = await server.firestore.getMember(roomId, uid);
+    expect(off.sharing).toMatchObject({ state: "off", visibility: "busy", generation: 3, publishedAt: null });
+    expect(engine.badge(roomId).key).toBe("off");
+    await authBackend.signOut();
+  }, 30000);
 });

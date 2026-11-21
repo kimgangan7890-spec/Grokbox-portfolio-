@@ -13,7 +13,7 @@ export function createMockBackends({ user = null } = {}) {
   const docs = new Map();
   const watchers = new Map();
   const log = { auth: [], firestore: [], functions: [], appCheck: [] };
-  const fail = { signIn: null, callable: null }; // 다음 한 번만 던질 오류
+  const fail = { signIn: null, callable: null, batch: null, batchAfter: null }; // 다음 한 번만 던질 오류
 
   const notify = () => listeners.forEach((cb) => cb(current));
   const emitDoc = (path) => (watchers.get(path) ?? []).forEach((cb) => cb({ exists: docs.has(path), data: docs.get(path) ?? null }));
@@ -35,6 +35,19 @@ export function createMockBackends({ user = null } = {}) {
       log.firestore.push(["update", path, data]);
       if (!docs.has(path)) throw Object.assign(new Error("not-found"), { code: "firestore/not-found" });
       docs.set(path, { ...docs.get(path), ...data }); emitDoc(path);
+    },
+    /** 한 배치(전부 적용되거나 하나도 안 된다). failNext("batch", 오류)로 실패를 넣는다. 규칙은 흉내 내지 않는다. */
+    async commitBatch(ops) {
+      log.firestore.push(["batch", ops.map((o) => ({ ...o }))]);
+      take("batch");
+      for (const o of ops) if (o.op === "update" && !docs.has(o.path)) throw Object.assign(new Error("not-found"), { code: "not-found" });
+      for (const o of ops) {
+        if (o.op === "set") docs.set(o.path, { ...o.data });
+        else if (o.op === "update") docs.set(o.path, { ...docs.get(o.path), ...o.data });
+        else docs.delete(o.path);
+        emitDoc(o.path);
+      }
+      take("batchAfter"); // 서버에는 반영됐는데 응답만 잃은 경우(11.6)
     },
     async getDocs(path) {
       log.firestore.push(["list", path]);

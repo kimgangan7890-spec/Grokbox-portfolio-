@@ -6,6 +6,7 @@
  */
 import { USER_SCHEMA_REV } from "./config.js";
 import { checkDisplayName } from "./users.js";
+import { toFreeBusyDoc, toTitlesDoc } from "../share/projection.js";
 
 export class UserDocError extends Error {
   constructor(code, message) { super(message); this.name = "UserDocError"; this.code = code; }
@@ -15,6 +16,9 @@ export const userPath = (uid) => {
   if (typeof uid !== "string" || !uid || uid.includes("/")) throw new UserDocError("INVALID_UID", "uid가 올바르지 않아요.");
   return `users/${uid}`;
 };
+
+/** uid가 경로 한 칸으로 안전한지 확인하고 그 값을 돌려준다. */
+const uidSeg = (uid) => userPath(uid).slice("users/".length);
 
 export const roomPath = (roomId) => {
   if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(roomId)) throw new UserDocError("INVALID_ROOM_ID", "방 ID가 올바르지 않아요.");
@@ -69,6 +73,44 @@ export function createFirestoreAdapter({ backend }) {
       const rows = await backend.getDocs(`${roomPath(roomId)}/members`);
       return rows.map((r) => ({ uid: r.id, ...r.data }))
         .sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.displayName).localeCompare(String(b.displayName), "ko"));
+    },
+
+    // ---- 공유(P0-3, SHARE-1·3·4). 쓰기는 항상 한 배치다(규칙 8.2: freeBusy·titles 단독 쓰기와 sharing 단독 변경은 거절).
+    /** 내 멤버 문서 한 번 읽기. 없으면 null. */
+    async getMember(roomId, uid) {
+      const s = await backend.getDoc(`${roomPath(roomId)}/members/${uidSeg(uid)}`);
+      return s.exists ? { uid, ...s.data } : null;
+    },
+    /** freeBusy 문서 한 번 읽기(응답 유실 뒤 같은 내용인지 확인용, 11.6). 없으면 null. */
+    async getFreeBusy(roomId, uid) {
+      const s = await backend.getDoc(`${roomPath(roomId)}/freeBusy/${uidSeg(uid)}`);
+      return s.exists ? s.data : null;
+    },
+    /**
+     * 공유 시작·갱신 배치: freeBusy set + titles set(공개 항목이 있을 때) 또는 delete + 멤버 sharing 갱신.
+     * 문서 내용은 투영 함수(share/projection.js)가 만든 값뿐이다. generation은 호출한 쪽이 서버의 현재 값 + 1로 정한다.
+     */
+    async publishShare({ roomId, uid, visibility, generation, projection }) {
+      const base = roomPath(roomId); const u = uidSeg(uid);
+      const publishedAt = backend.serverTimestamp();
+      const titles = toTitlesDoc(projection, { uid, generation, publishedAt });
+      const ops = [
+        { op: "set", path: `${base}/freeBusy/${u}`, data: toFreeBusyDoc(projection, { uid, generation, publishedAt }) },
+        titles ? { op: "set", path: `${base}/titles/${u}`, data: titles } : { op: "delete", path: `${base}/titles/${u}` },
+        { op: "update", path: `${base}/members/${u}`, data: { sharing: { state: "on", visibility, generation, publishedAt } } },
+      ];
+      await backend.commitBatch(ops);
+      return { generation, hasTitles: !!titles };
+    },
+    /** 공유 중지 배치(SHARE-3): freeBusy·titles 삭제 + sharing off(visibility 그대로, generation + 1, publishedAt null). */
+    async stopShare({ roomId, uid, visibility, generation }) {
+      const base = roomPath(roomId); const u = uidSeg(uid);
+      await backend.commitBatch([
+        { op: "delete", path: `${base}/freeBusy/${u}` },
+        { op: "delete", path: `${base}/titles/${u}` },
+        { op: "update", path: `${base}/members/${u}`, data: { sharing: { state: "off", visibility, generation, publishedAt: null } } },
+      ]);
+      return { generation };
     },
 
     /** users/{uid} 실시간 구독. cb(데이터 또는 null). 해제 함수를 돌려준다. */
