@@ -13,9 +13,15 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RULES = process.env.RULES || path.join(HERE, '..', 'firestore.rules');
 
+// 접속 주소는 FIRESTORE_EMULATOR_HOST(host:port)에서, 없으면 127.0.0.1:8085 (dumpAllDocs와 같은 방식).
+const EMU_ADDR = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085';
+const EMU_AT = EMU_ADDR.lastIndexOf(':');
+const EMU_HOST = EMU_ADDR.slice(0, EMU_AT);
+const EMU_PORT = Number(EMU_ADDR.slice(EMU_AT + 1));
+
 const env = await initializeTestEnvironment({
   projectId: 'demo-teum',
-  firestore: { rules: fs.readFileSync(RULES, 'utf8'), host: '127.0.0.1', port: 8085 },
+  firestore: { rules: fs.readFileSync(RULES, 'utf8'), host: EMU_HOST, port: EMU_PORT },
 });
 
 const T = (ms) => Timestamp.fromMillis(ms);

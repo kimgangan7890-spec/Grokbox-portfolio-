@@ -21,7 +21,7 @@ const MESSAGES = {
   INVALID_ARGUMENT: "이름은 줄바꿈 없이 1~20자로 입력해 주세요.",
   FAILED_PRECONDITION: "계정 정보를 아직 찾지 못했어요. 다시 로그인한 뒤 시도해 주세요.",
   RESOURCE_EXHAUSTED: "참여 중인 방이 너무 많아 이름을 한 번에 바꿀 수 없어요. 방을 정리한 뒤 다시 시도해 주세요.",
-  UNAVAILABLE: "잠시 후 다시 시도해 주세요.",
+  UNAVAILABLE: "잠시 후 다시 시도해 주세요",
   NETWORK: "연결되면 다시 시도해 주세요",
   UNKNOWN: "문제가 생겼어요. 잠시 후 다시 시도해 주세요.",
 };

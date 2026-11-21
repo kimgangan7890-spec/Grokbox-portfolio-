@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { createFirebaseServer } from "./index.js";
+import { createFirebaseServer, createServer } from "./index.js";
 import { createFirebaseBackends } from "./sdk.js";
-import { EMULATOR_PORTS } from "./config.js";
+import { EMULATOR_PORTS, resolveServerConfig } from "./config.js";
+
+// createFirebaseBackends는 부를 때마다 connect*Emulator를 다시 부른다(같은 앱·인스턴스면 "host 두 번 설정" 경고).
+// 그래서 테스트는 백엔드를 한 번만 만들고 같은 백엔드로 서버 객체를 만든다.
+async function serverWithBackends(env) {
+  const config = resolveServerConfig({ env });
+  const backends = createFirebaseBackends(config);
+  return { server: createServer({ config, ...backends }), authBackend: backends.authBackend };
+}
 import { createShareEngine } from "../share/shareEngine.js";
 import { createMemoryStorage } from "../share/outbox.js";
 import { addDays, day0, ymd } from "../time.js";
@@ -33,10 +41,9 @@ describe("auth 에뮬레이터 실제 로그인", () => {
     // test:sdk가 포트를 바꿨으면(TEUM_AUTH_PORT) 그 값, 아니면 config의 기본 포트와 같아야 한다.
     const wantPort = process.env.TEUM_AUTH_PORT ? Number(process.env.TEUM_AUTH_PORT) : EMULATOR_PORTS.auth;
     expect(port).toBe(wantPort);
-    const server = await createFirebaseServer({ DEV: true, VITE_EMULATOR_HOST: host, ...(port !== EMULATOR_PORTS.auth ? { VITE_EMULATOR_AUTH_PORT: String(port) } : {}) });
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, ...(port !== EMULATOR_PORTS.auth ? { VITE_EMULATOR_AUTH_PORT: String(port) } : {}) });
     expect(server.config.emulator.host).toBe(host);
     expect(server.config.emulator.auth).toBe(port);
-    const { authBackend } = createFirebaseBackends(server.config); // 같은 앱·auth 인스턴스를 재사용한다.
     const fake = JSON.stringify({ sub: `sdk-test-${Date.now()}`, email: "sdk-test@example.com", email_verified: true });
     await authBackend.signInWithGoogleIdToken(fake);
     const token = await server.auth.getIdToken();
@@ -54,8 +61,7 @@ describe("공유 시작·중지 왕복(firestore 에뮬레이터, 실제 규칙)
   it.skipIf(!AUTH_HOST || !FS_HOST)("시작하면 세 문서가 같은 세대로 올라가고 비공개 제목이 없으며, 중지하면 두 문서가 사라지고 off가 된다", async () => {
     const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
     const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
-    const server = await createFirebaseServer({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
-    const { authBackend } = createFirebaseBackends(server.config);
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
     const fake = JSON.stringify({ sub: `share-rt-${Date.now()}`, email: "share-rt@example.com", email_verified: true });
     const user = await authBackend.signInWithGoogleIdToken(fake);
     const uid = user.uid;
