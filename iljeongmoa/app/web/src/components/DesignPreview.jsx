@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { connectVisibleMinuteClock } from '../lib/visibleMinuteClock.js';
-import { deviceTimeZone, zonedParts } from '../lib/depart.js';
+import { deviceTimeZone, zonedParts } from '../lib/dayTime.js';
 import { sampleDesign, dotDesign, sampleSnapshot } from '../lib/design/samples.js';
 import { createRenderPlan } from '../lib/design/renderPlan.js';
 import { renderCanvas } from '../lib/design/canvasRenderer.js';

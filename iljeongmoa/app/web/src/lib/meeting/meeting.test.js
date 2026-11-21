@@ -384,7 +384,8 @@ describe("생성·참여만으로 개인 일정 저장 0건, 위치 업로드 0�
 
     expect(writes).toEqual([]); // 개인 일정·meetingLinks 저장 0건
     expect(await local.get()).toEqual(before);
-    expect(JSON.parse(mem.get(KEY)).meetingLinks).toEqual([]);
+    // v3(7.13): meetingLinks는 상태에 없다(변환 때 legacy.kept로만 보관). 새로 생기지도 않아야 한다.
+    expect(JSON.parse(mem.get(KEY)).meetingLinks ?? []).toEqual([]);
     const body = JSON.stringify(sent);
     for (const bad of ["비밀 메모", "노트북", "집 주소", "\"home\"", "\"detail\"", "\"bring\"", "\"location\""]) expect(body).not.toContain(bad);
     // 좌표 키는 목적지 안에서만(값 null) 나온다. 참여자 위치 업로드 0건.

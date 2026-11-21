@@ -1,22 +1,25 @@
 import { createSnapshotWriter } from "./snapshotWriter.js";
-import { createDeparturePublisher } from "./departureBridge.js";
 import { Capacitor } from "@capacitor/core";
 import { largeDataFiles } from "./largeDataStore.js";
 import { writeWithPrivacyRetry } from "./wallpaperPrivacy.js";
 
+const linkKey = (e) => (e?.meetupLink ? JSON.stringify(e.meetupLink) : null);
+
 // 모든 화면의 commit이 이 경계를 지난다. 확인함 초안만 바뀐 경우에는 쓰지 않는다.
+// v3(SNAP-2): 출발 필드 변경(travel-updated)·모임 요약(meeting-summary-changed) 이유는 없다. 약속 연결은 meetup-linked/updated.
 export function snapshotReason(previous, next) {
   if (previous.settings !== next.settings) return "settings-changed";
   if (previous.events !== next.events) {
     const before = new Map(previous.events.map((e) => [e.id, e]));
-    if (next.events.some((e) => !before.has(e.id)))
+    const added = next.events.filter((e) => !before.has(e.id));
+    if (added.length) {
+      if (added.some((e) => e.meetupLink)) return "meetup-linked";
       return next.pending.length < previous.pending.length ? "pending-confirmed" : "event-saved";
+    }
     if (next.events.length < previous.events.length) return "event-deleted";
-    if (next.events.some((e) => ["travelMin", "travelQuality", "travelUpdatedAt", "travelMode"]
-      .some((key) => e[key] !== before.get(e.id)?.[key]))) return "travel-updated";
+    if (next.events.some((e) => linkKey(e) !== linkKey(before.get(e.id)))) return "meetup-updated";
     return "event-updated";
   }
-  if (previous.meetingLinks !== next.meetingLinks) return "meeting-summary-changed";
   if (previous.activeDesignId !== next.activeDesignId) return "design-applied";
   if (previous.todos !== next.todos) return "todos-changed";
   return null;
@@ -24,7 +27,6 @@ export function snapshotReason(previous, next) {
 
 export function createAppPersistence(options) {
   const writer = createSnapshotWriter({ files: largeDataFiles,
-    departurePublisher: Capacitor.getPlatform() === "android" ? createDeparturePublisher(largeDataFiles) : null,
     platform: Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web", ...options });
   let saves = Promise.resolve();
   return {

@@ -4,9 +4,12 @@
  */
 
 export const DOW = "일월화수목금토";
-export const SRC = { kakao: "카톡", mail: "메일", eta: "에타", assistant: "비서", other: "기타", manual: "직접", plan: "계획", meeting: "모임" };
-// TODO(DQ-47): PRD 제안대로 여유 20분과 기존 연강 생략 규칙을 유지한다.
-export const DEFAULT_BUFFER = 20;
+// 출처 표시 라벨. 기존 데이터의 eta(에타)·meeting(모임) 라벨은 표시용으로 유지한다(REMOVE-4). meetup은 v3 확정 약속(17.3).
+export const SRC = { kakao: "카톡", mail: "메일", eta: "에타", assistant: "비서", other: "기타", manual: "직접", plan: "계획", meeting: "모임", meetup: "약속" };
+// REMOVE-4: 새로 들어오는 일정이 가질 수 있는 출처 목록. eta는 없다.
+// TODO(PRD확인): kakao/mail도 새 입력에서 뺄지 PRD는 eta만 명시했다. 자동 읽기 경로가 없어(REMOVE-1) 지금은 목록에 넣지 않았다.
+export const INPUT_SOURCES = Object.freeze(["manual", "assistant", "meetup", "other"]);
+export const inputSource = (source) => (INPUT_SOURCES.includes(source) ? source : "other");
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -61,8 +64,6 @@ export const fmtDur = (m) => {
 };
 export const splitList = (s) => String(s || "").split(/[,，\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
 
-export const bufferOf = (settings) => normMin(settings?.buffer) ?? DEFAULT_BUFFER;
-
 /* ---------- 날짜 펼치기 ---------- */
 export function occursOn(ev, key) {
   if (ev.recur) {
@@ -84,24 +85,6 @@ export function span(ev) {
   return [s, Math.min(e, 1440)];
 }
 
-/** 바로 앞 일정이 60분 안에 끝나는 경우(연강)는 이미 밖에 있으니 출발 계산을 하지 않는다 */
-export function chained(ev, key, events) {
-  if (!key || !ev.start) return false;
-  const s = mins(ev.start);
-  return dayList(events, key).some((o) => {
-    if (o === ev || !o.start) return false;
-    const [os, oe] = span(o);
-    return os < s && oe <= s && s - oe <= 60;
-  });
-}
-
-/** 출발 분 = 시작 − 이동 시간 − 여유. 이동 시간 없음·연강이면 null */
-export function departMin(ev, key, events, buffer) {
-  if (!ev.start || ev.travelMin == null) return null;
-  if (chained(ev, key, events)) return null;
-  return mins(ev.start) - ev.travelMin - buffer;
-}
-
 /** 시간이 겹치는 일정들의 집합 */
 export function clashSet(list) {
   const hit = new Set(), timed = list.filter((ev) => ev.start);
@@ -118,10 +101,10 @@ export function clashSet(list) {
 
 /**
  * 빈 시간. 오늘이면 지금~자정, 아니면 8시~자정.
- * ctx = {events, buffer, now}. 출발 구간도 바쁜 시간으로 친다.
+ * ctx = {now}. v3는 일정 시간만 바쁜 시간으로 친다(출발 구간 없음, REMOVE-3).
  */
 export function freeTime(key, list, ctx) {
-  const { events, buffer, now } = ctx;
+  const { now } = ctx;
   const isToday = key === ymd(now);
   const from = isToday ? minutesOf(now) : 8 * 60, to = 24 * 60;
   if (from >= to) return { free: 0, gaps: [], from, to };
@@ -129,8 +112,7 @@ export function freeTime(key, list, ctx) {
   for (const ev of list) {
     const sp = span(ev);
     if (!sp) continue;
-    const dm = departMin(ev, key, events, buffer);
-    iv.push([dm != null ? Math.max(0, dm) : sp[0], sp[1]]);
+    iv.push([sp[0], sp[1]]);
   }
   iv.sort((a, b) => a[0] - b[0]);
   const gaps = [];
@@ -143,25 +125,6 @@ export function freeTime(key, list, ctx) {
   }
   if (cur < to) gaps.push([cur, to]);
   return { free: gaps.reduce((n, [s, e]) => n + e - s, 0), gaps, from, to };
-}
-
-/** 앞으로 24시간 안의 출발 (약속 시각이 지나면 빠짐). ctx = {events, buffer, now} */
-export function upcomingDepartures(ctx) {
-  const { events, buffer, now } = ctx;
-  const out = [];
-  for (let i = 0; i < 2; i++) {
-    const day = addDays(day0(now), i), key = ymd(day);
-    for (const ev of dayList(events, key)) {
-      const dm = departMin(ev, key, events, buffer);
-      if (dm == null) continue;
-      const start = new Date(day);
-      start.setMinutes(mins(ev.start));
-      const dep = new Date(day);
-      dep.setMinutes(dm);
-      if (start > now && dep - now < 24 * 3600e3) out.push({ ev, key, dep, dm: ((dm % 1440) + 1440) % 1440, late: dep <= now });
-    }
-  }
-  return out.sort((a, b) => a.dep - b.dep);
 }
 
 /** 겹치는 일정을 칸(lane)으로 나눈다. timed는 시작순. 반환: {laneOf: Map, count} */
@@ -180,13 +143,12 @@ export function assignLanes(timed) {
   return { laneOf, count: Math.max(1, lanes.length) };
 }
 
-/** 세로 시간표의 시간 범위(시). 기본 8~22시, 일정(출발 구간 포함)에 맞춰 넓힌다 */
-export function hourRange(timed, key, events, buffer) {
+/** 세로 시간표의 시간 범위(시). 기본 8~22시, 일정에 맞춰 넓힌다(출발 구간 없음) */
+export function hourRange(timed) {
   let lo = 8 * 60, hi = 22 * 60;
   for (const ev of timed) {
     const [s, e] = span(ev);
-    const dm = departMin(ev, key, events, buffer);
-    lo = Math.min(lo, dm != null ? Math.max(0, dm) : s);
+    lo = Math.min(lo, s);
     hi = Math.max(hi, e);
   }
   return [Math.floor(lo / 60), Math.min(24, Math.ceil(hi / 60))];

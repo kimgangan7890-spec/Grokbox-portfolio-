@@ -2,7 +2,7 @@
 import { createRenderPlan } from './renderPlan.js';
 import { renderCanvas } from './canvasRenderer.js';
 import { sampleSnapshot } from './samples.js';
-import { deviceTimeZone, zonedParts } from '../depart.js';
+import { deviceTimeZone, zonedParts } from '../dayTime.js';
 
 export function samplePlan(design, { width, height, now = new Date(), assetStates = {}, preview = true, snapshot } = {}) {
   const tz = deviceTimeZone(), date = zonedParts(now, tz).date;

@@ -29,8 +29,28 @@ describe("SNAP-2 트리거", () => {
     expect((await writer.save(s, "pending-confirmed")).status).toBe("written");
     const result = readSnapshot(await files.read(SNAPSHOT_PATH), { now: new Date("2026-11-16T09:00:00+09:00"), tz: "Asia/Seoul" });
     expect(result.snapshot.upcoming[0].title).toBe("확인 일정");
-    expect([...values.keys()]).toEqual(["ilmoa.v2"]);
-    expect(values.get("ilmoa.v2")).not.toContain("ilmoa.snapshot");
+    expect([...values.keys()]).toEqual(["ilmoa.v3"]);
+    expect(values.get("ilmoa.v3")).not.toContain("ilmoa.snapshot");
+  });
+  it("SNAP-2 v3: travel-updated·meeting-summary-changed는 없고 약속 트리거 3종이 있다", () => {
+    expect(SNAPSHOT_TRIGGERS).not.toContain("travel-updated");
+    expect(SNAPSHOT_TRIGGERS).not.toContain("meeting-summary-changed");
+    for (const t of ["meetup-linked", "meetup-updated", "room-meetups-refreshed"]) expect(SNAPSHOT_TRIGGERS).toContain(t);
+  });
+  it("SNAP-2: room-meetups-refreshed 1회에 스냅샷 1회, 받은 방 약속이 들어가고 v3로 쓴다", async () => {
+    const files = { writeAtomic: vi.fn(async () => {}) };
+    const meetups = [{ meetupId: "m_1", title: "모임", status: "confirmed", startAt: "2026-11-16T09:00:00Z", endAt: "2026-11-16T10:00:00Z" }];
+    const { writer } = setup({ files, readMeetups: async () => meetups });
+    expect((await writer.trigger("room-meetups-refreshed")).status).toBe("written");
+    expect(files.writeAtomic).toHaveBeenCalledTimes(1);
+    const snap = JSON.parse(files.writeAtomic.mock.lastCall[1]);
+    expect(snap.version).toBe(3);
+    expect(snap.upcoming).toEqual([expect.objectContaining({ eventId: null, meetupId: "m_1", kind: "meetup", title: "모임" })]);
+  });
+  it("방 약속 읽기가 실패해도 내 일정만으로 쓴다", async () => {
+    const { writer, files } = setup({ readMeetups: async () => { throw new Error("cache"); } });
+    expect((await writer.trigger("app-foreground")).status).toBe("written");
+    expect(JSON.parse(await files.read(SNAPSHOT_PATH)).upcoming).toEqual([]);
   });
   it("웹·백그라운드·알 수 없는 트리거는 쓰지 않고 앞으로 오면 다시 쓴다", async () => {
     const web = setup({ platform: "web" });
@@ -38,10 +58,11 @@ describe("SNAP-2 트리거", () => {
     expect(await web.files.read(SNAPSHOT_PATH)).toBeNull();
     const { writer, files } = setup();
     writer.setAppActive(false);
-    expect(await writer.trigger("meeting-summary-changed")).toEqual({ status: "skipped", reason: "app-inactive" });
+    expect(await writer.trigger("meetup-updated")).toEqual({ status: "skipped", reason: "app-inactive" });
     expect(await files.read(SNAPSHOT_PATH)).toBeNull();
     expect((await writer.trigger("app-foreground")).status).toBe("written");
     expect((await writer.trigger("not-known")).reason).toBe("unknown-trigger");
+    expect((await writer.trigger("travel-updated")).reason).toBe("unknown-trigger");
   });
   it("원본 저장 실패는 파일 쓰기를 실행하지 않는다", async () => {
     const { writer, files } = setup({ store: { save: async () => false } });
@@ -126,7 +147,7 @@ describe("SNAP-2 트리거", () => {
     const files = { writeAtomic: vi.fn(async () => {}) };
     const { writer } = setup({ files });
     const pending = writer.trigger("event-saved");
-    writer.trigger("travel-updated");
+    writer.trigger("event-updated");
     writer.setAppActive(false);
     expect(await pending).toEqual({ status: "skipped", reason: "app-inactive" });
     expect(files.writeAtomic).not.toHaveBeenCalled();

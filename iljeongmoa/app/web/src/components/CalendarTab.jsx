@@ -1,9 +1,6 @@
 import {
-  DOW, ymd, parseYmd, addDays, day0, fmtDay, hhmm, dayList, clashSet, weekKeys,
+  DOW, ymd, parseYmd, addDays, day0, fmtDay, dayList, clashSet, weekKeys,
 } from "../lib/time.js";
-import { calendarDay } from "../lib/calendarDay.js";
-import { MISSING_TRAVEL } from "../lib/travel.js";
-import DepartureBanner from "./DepartureBanner.jsx";
 import TimeGrid from "./TimeGrid.jsx";
 import { Dial, MiniRing } from "./Dial.jsx";
 
@@ -36,7 +33,6 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
     <section>
       {!storageOk && <p className="banner warn">이 브라우저에 저장할 수 없는 상태예요(비공개 창 등). 새로고침하면 일정이 사라질 수 있어요.</p>}
       {!data.events.length && <p className="banner">아직 일정이 없어요. ‘추가’ 탭에서 직접 입력해 보세요.</p>}
-      <DepartureBanner ctx={ctx} prefs={prefs} setPref={setPref} goTab={goTab} />
       {data.pending.length > 0 && (
         <p className="banner warn">확인 대기 {data.pending.length}건이 있어요. <button className="link" onClick={() => goTab("add")}>확인하러 가기</button></p>
       )}
@@ -61,7 +57,6 @@ export default function CalendarTab({ data, ctx, prefs, setPref, selKey, viewMon
         <div className="day-card" style={{ marginTop: 8, padding: "14px 8px" }}>
           <TimeGrid keys={weekKeys(selKey)} ctx={ctx} selKey={selKey} compact onOpen={openSheet}
             onPickDay={(k) => { goKey(k); setPref("view", "day"); }} />
-          {weekKeys(selKey).map((key) => <MissingTravelEvents key={key} dateKey={key} ctx={ctx} openSheet={openSheet} />)}
         </div>
       )}
       {view === "day" && <DayView data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} openSheet={openSheet} />}
@@ -98,7 +93,6 @@ function MonthView({ ctx, viewMonth, selKey, goKey, openSheet, setPref }) {
           <h3>{fmtDay(selKey)} {DOW[sd.getDay()]}요일{selKey === tKey ? " · 오늘" : ""}</h3>
           <button className="small primary" onClick={() => setPref("view", "day")}>일 보기</button>
         </div>
-        <MissingTravelEvents dateKey={selKey} ctx={ctx} openSheet={openSheet} />
         {sel.length ? (
           <ul className="agenda">
             {sel.map((ev) => (
@@ -120,10 +114,6 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
   const d = parseYmd(selKey), tKey = ymd(day0(now));
   const rel = selKey === tKey ? " · 오늘" : selKey === ymd(addDays(day0(now), 1)) ? " · 내일" : "";
   const list = dayList(events, selKey);
-  const day = calendarDay(selKey, ctx);
-  const prepTotal = day.segments.filter((s) => s.kind === "prep")
-    .reduce((sum, s) => sum + Math.max(0, s.to - Math.max(day.from, s.from)), 0);
-  const rows = new Map(day.occurrences.filter((r) => r.date === selKey).map((r) => [r.eventId, r]));
   const clash = clashSet(list);
   const allday = list.filter((e) => !e.start);
   const timed = list.filter((e) => e.start);
@@ -137,16 +127,11 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
           <button aria-pressed={mode === "ring"} onClick={() => setPref("mode", "ring")}>원형</button>
         </div>
       </div>
-      {/* DEP-1 규칙 10: 준비 시간만큼 빈 시간이 줄어든 이유. PRD는 "처음 켤 때 한 줄"이라 하나
-          한 번만 보일지(닫기·저장 표시) 정한 규칙이 없어 준비 구간이 있는 날에는 계속 보인다. */}
-      {prepTotal > 0 && <p className="note">준비 시간 {prepTotal}분을 빼고 계산했어요</p>}
-      {day.segments.some((s) => s.kind === "prep") && <p className="note">점무늬는 준비 · 빗금/점선은 이동</p>}
       {allday.length > 0 && (
         <div className="allday">
           {allday.map((ev) => <button key={ev.id} className="small" onClick={() => openSheet(ev.id, selKey)}>{ev.title} · 종일</button>)}
         </div>
       )}
-      <MissingTravelEvents dateKey={selKey} ctx={ctx} openSheet={openSheet} />
       {mode === "vert" ? (
         <>
           {!list.length && <p className="empty">일정이 없어요. 아래 버튼이나 ‘추가’ 탭에서 넣을 수 있어요.</p>}
@@ -169,15 +154,12 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
             )}
             <ul className="legend">
               {timed.map((ev) => {
-                const dm = rows.get(ev.id)?.leaveAt;
                 return (
                   <li key={ev.id} className={`src-${ev.source || "other"}`} onClick={() => openSheet(ev.id, selKey)}>
                     <span className="dot" />
                     <span className="t">{ev.start}{ev.end ? `–${ev.end}` : ""}</span>
                     <span style={{ color: "var(--ink)" }}>
                       {ev.title}
-                      {dm != null && <span className="muted"> ({hhmm(dm)} 출발)</span>}
-                      {rows.get(ev.id)?.tight && <span className="chip clash">시간이 빠듯해요</span>}
                       {clash.has(ev) && <> <span className="chip clash">겹침</span></>}
                       {ev.detail && <span className="dt">{ev.detail}</span>}
                     </span>
@@ -192,14 +174,4 @@ function DayView({ ctx, prefs, setPref, selKey, openSheet }) {
       <div className="actions"><button className="small" onClick={() => openSheet(null, selKey)}>+ 이 날 일정 추가</button></div>
     </div>
   );
-}
-
-function MissingTravelEvents({ dateKey, ctx, openSheet }) {
-  const missing = calendarDay(dateKey, ctx).occurrences.filter((r) => r.date === dateKey && r.travelQuality === "none");
-  return missing.map((row) => {
-    const event = ctx.events.find((e) => e.id === row.eventId);
-    return <p className="note" key={row.eventId}>{fmtDay(dateKey)} {event.start} {event.title} · {MISSING_TRAVEL}{" "}
-      <button className="link" onClick={() => openSheet(row.eventId, dateKey)}>이동 시간 입력</button>
-    </p>;
-  });
 }

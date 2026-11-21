@@ -3,7 +3,7 @@
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRenderPlan } from '../renderPlan.js';
-import { sampleDesign, dotDesign, sampleSnapshot } from '../samples.js';
+import { sampleDesign, dotDesign, sampleSnapshot, sampleSnapshotV2 } from '../samples.js';
 export function buildParityFixture() {
 const cases = [];
 const add = (name, overrides = {}) => {
@@ -46,8 +46,9 @@ add('preview-missing-image', { design: primitives, preview: true });
 add('departure-go', { design: primitives, now: '2027-03-04T12:30:00+09:00' });
 add('departure-over', { design: primitives, now: '2027-03-04T12:35:00+09:00' });
 add('departure-soon', { design: primitives, now: '2027-03-04T12:50:00+09:00' });
-const colorOnly = sampleSnapshot(); colorOnly.privacy = 'color'; delete colorOnly.upcoming[0].title; delete colorOnly.upcoming[0].place;
-colorOnly.days.forEach(d => d.segments.forEach(s => { delete s.title; }));
+const colorOnly = sampleSnapshot(); colorOnly.privacy = 'color';
+colorOnly.upcoming.forEach(r => { delete r.title; delete r.place; delete r.source; });
+colorOnly.days.forEach(d => d.segments.forEach(s => { delete s.title; delete s.source; }));
 add('color-only', { snapshot: colorOnly });
 add('cutout-fallback', { design: { ...sampleDesign, layers: [] }, safeInset: 180 });
 add('future-and-unknown', { design: { ...sampleDesign, version: 9, minRenderer: 3, layers: [...sampleDesign.layers, { type: 'future.thing' }, { type: 'bind.text', bind: 'unknown.private' }] } });
@@ -76,6 +77,12 @@ hands.layers = [...hands.layers.slice(0, 2),
 const handStates = { h1: { status: 'pass' }, m1: { status: 'pass' }, cut: { status: 'pass' } };
 add('p1-image-hands-mask', { design: hands, assetStates: handStates });
 add('p1-image-hands-missing-minute', { design: hands, assetStates: { h1: { status: 'pass' }, cut: { status: 'pass' } }, now: '2027-03-04T07:05:00+09:00' });
+// P0-0(SNAP-3·12.5): 샘플 스냅샷은 v3다. 위 사례의 leave.countdown 요소('depart')는 빈 문자열(그리지 않음)이 기대값이다.
+// 전환 기간 v2 파일 읽기: travel 구간은 점선 없이 빈 시간으로, 출발 문구 없이 일정만 그린다(Kotlin RenderPlan과 같아야 함).
+add('v2-snapshot-legacy', { design: primitives, snapshot: sampleSnapshotV2(), now: '2027-03-04T12:30:00+09:00' });
+add('v2-snapshot-legacy-ring', { snapshot: sampleSnapshotV2(), now: '2027-03-04T12:40:00+09:00' });
+// 내 일정에 추가하지 않은 방 약속(eventId null)이 다음 일정이면 제목 연결에 약속 제목이 나온다(12.7).
+add('v3-room-meetup-next', { snapshot: sampleSnapshot(), now: '2027-03-04T15:00:00+09:00' });
 return { version: 1, cases };
 }
 export const FIXTURE_URL = new URL('./parity.json', import.meta.url);

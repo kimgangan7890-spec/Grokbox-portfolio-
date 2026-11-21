@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calculateDepartures, calculateDay, readFreeTime, selectNextAppointment, minuteTimestamp, zonedParts, readyTimestamp } from "./depart.js";
-import { departMin, upcomingDepartures, freeTime, dayList } from "./time.js";
+// [레거시 · L-4 삭제 대상] P0-0에서 출발 함수는 time.js → depart.js로 옮겼다. 시간대 유틸 검사는 dayTime.test.js로 옮겼다(18.4).
+import { departMin, upcomingDepartures } from "./depart.js";
 
 const date = "2026-11-16", tz = "Asia/Seoul";
 const event = (extra = {}) => ({ id: "e", date, title: "일정", start: "13:00", end: "14:00", travelMin: 35, ...extra });
@@ -100,10 +101,11 @@ describe("DEP-1 출발과 준비", () => {
   it("하루 끝의 9분 빈 시간에는 이동 준비라고 쓰지 않는다", () => {
     expect(readFreeTime([{ kind: "free", from: 0, to: 1440 }], 1431)).toMatchObject({ freeToday: 9, compactLabel: null });
   });
-  it("never는 기존 freeTime 합계와 같고 겹침을 중복 차감하지 않는다", () => {
+  it("never는 출발 구간까지 바쁨으로 치고 겹침을 중복 차감하지 않는다", () => {
+    // v3 time.freeTime은 출발 구간을 빼지 않으므로(REMOVE-3) 손 계산값과 대조한다:
+    // 12:15(=13:00−35−10)~15:00 바쁨 → 11:45~12:15 30분 + 15:00~24:00 540분.
     const events = [event(), event({ id: "b", start: "13:30", end: "15:00" })];
-    const old = freeTime(date, dayList(events, date), { events, buffer: 10, now: new Date(2026, 10, 16, 11, 45) });
-    expect(day(events, { buffer: 10, departure: { prepFrom: "never" } }).freeToday).toBe(old.free);
+    expect(day(events, { buffer: 10, departure: { prepFrom: "never" } }).freeToday).toBe(570);
   });
   it("끝이 이르면 60분, 잘못된 시작은 제외, 입력을 변경하지 않는다", () => {
     const e = Object.freeze(event({ end: "12:00" }));

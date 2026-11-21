@@ -8,8 +8,10 @@ internal object DesignDocument {
     const val RENDERER_VERSION = 2
     const val MAX_MASK_POINTS = 500
     val types = setOf("bg", "clock.digital", "clock.analog", "ring24", "text", "bind.text", "image", "shape", "path", "timeline")
+    // 12.4: leave.countdown은 지원 중단. 기존 디자인 파일 호환을 위해 읽기는 받고, RenderPlan은 빈 문자열로 그린다.
     val binds = setOf("next.title", "next.start", "next.place", "next.countdown", "leave.countdown", "date.today", "free.today")
     val pins = listOf("top", "bottom", "left", "right")
+    // 12.4: 팔레트 travel/prep 키는 기존 디자인 파일 호환을 위해 읽기만 한다(v3 스냅샷에는 그 구간이 없다).
     val palette = o("event" to "#7AA2FF", "travel" to "#FFB86B", "prep" to "#BE9AFF", "free" to "#3DDC97", "past" to "#55606B")
     fun id(v: Any?): String { require(v is String && Regex("[A-Za-z0-9_-]{1,80}").matches(v)); return v }
     fun assetPath(v: Any?) = v is String && Regex("assets/[A-Za-z0-9]+\\.webp").matches(v)

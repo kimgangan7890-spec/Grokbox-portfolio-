@@ -75,9 +75,10 @@ describe('WP-5 형식 호환 (버전 규칙 4: 옛 형식도 읽고, 저장은 �
 });
 
 describe('WP-3 free.today (DEP-1 규칙 8: 지금~자정 free 합)', () => {
-  it('11:40 → free 0–750 중 50분 + 840–1440 600분 = 10시간 50분', () => {
-    expect(freeToday(sampleSnapshot().days[0].segments, 700)).toBe(650);
-    expect(texts(layerOf(caseOf('p1-timeline-free-pin').expected, 'free'))).toEqual(['자정까지 빈 시간 10시간 50분']);
+  // v3 샘플(travel 구간 없음): free 0–780, 840–1440
+  it('11:40 → free 0–780 중 80분 + 840–1440 600분 = 11시간 20분', () => {
+    expect(freeToday(sampleSnapshot().days[0].segments, 700)).toBe(680);
+    expect(texts(layerOf(caseOf('p1-timeline-free-pin').expected, 'free'))).toEqual(['자정까지 빈 시간 11시간 20분']);
   });
   it('오늘 일정이 없으면 "오늘은 비었어요"(사용자가 고친 문구 우선)', () => {
     const p = caseOf('p1-free-empty').expected;

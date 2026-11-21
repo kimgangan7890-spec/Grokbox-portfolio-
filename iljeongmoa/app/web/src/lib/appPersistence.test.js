@@ -20,11 +20,12 @@ describe("App commit → 원본 저장 → 스냅샷 연결", () => {
     ["event-updated", (s) => ({ ...s, events: [{ ...event, title: "수정" }] })],
     ["event-deleted", (s) => ({ ...s, events: [] })],
     ["pending-confirmed", (s) => ({ ...s, events: [...s.events, { ...event, id: "new" }], pending: [] })],
-    ["settings-changed", (s) => ({ ...s, settings: { ...s.settings, buffer: 30 } })],
+    ["settings-changed", (s) => ({ ...s, settings: { ...s.settings, dial: { currentTimeStyle: "dot" } } })],
     ["settings-changed", (s) => ({ ...s, settings: { ...s.settings, wallpaper: { privacy: "color" } } })],
-    ["settings-changed", (s) => ({ ...s, settings: { ...s.settings, departure: { prepMin: 25 } } })],
-    ["travel-updated", (s) => ({ ...s, events: [{ ...event, travelMin: 50, travelQuality: "route" }] })],
-    ["meeting-summary-changed", (s) => ({ ...s, meetingLinks: [{ localEventId: "e", myLeaveAt: 600 }] })],
+    // v3: 이동 필드 변경은 일반 일정 수정으로 본다(travel-updated 없음, SNAP-2).
+    ["event-updated", (s) => ({ ...s, events: [{ ...event, travelMin: 50, travelQuality: "route" }] })],
+    ["meetup-linked", (s) => ({ ...s, events: [...s.events, { ...event, id: "m", source: "meetup", meetupLink: { roomId: "r", meetupId: "m_1", version: 1 } }] })],
+    ["meetup-updated", (s) => ({ ...s, events: [{ ...event, meetupLink: { roomId: "r", meetupId: "m_1", version: 2 } }] })],
     ["todos-changed", (s) => ({ ...s, todos: [{ id: "t", done: false }] })],
   ])("%s 변경은 저장 성공 뒤 현재 어댑터에 쓴다 %#", async (reason, change) => {
     const { app, store, files, advance } = setup();
@@ -130,8 +131,8 @@ describe("App commit → 원본 저장 → 스냅샷 연결", () => {
     const first = app.writer.trigger("app-foreground");
     await begin;
     const writes = [];
-    for (let buffer = 1; buffer <= 10; buffer++) {
-      const next = { ...previous, settings: { ...previous.settings, buffer } };
+    for (let n = 1; n <= 10; n++) {
+      const next = { ...previous, settings: { ...previous.settings, wallpaper: { privacy: "title", hiddenEventIds: [], n } } };
       let stored;
       const saved = new Promise((resolve) => { stored = resolve; });
       writes.push(app.save(previous, next, stored));
@@ -144,7 +145,9 @@ describe("App commit → 원본 저장 → 스냅샷 연결", () => {
     expect((await first).status).toBe("written");
     expect((await Promise.all(writes)).every((result) => result.status === "written")).toBe(true);
     expect(files.writeAtomic).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(files.writeAtomic.mock.lastCall[1]).upcoming[0]).toMatchObject({ bufferMin: 10, leaveAt: 735 });
+    const last = JSON.parse(files.writeAtomic.mock.lastCall[1]);
+    expect(last.upcoming[0]).toMatchObject({ eventId: "e", kind: "event" });
+    expect(last.upcoming[0]).not.toHaveProperty("leaveAt");
   });
 });
 

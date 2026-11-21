@@ -81,7 +81,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -93,13 +93,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -121,6 +115,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -135,15 +142,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -324,22 +336,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -702,7 +702,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -714,13 +714,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -742,6 +736,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -756,15 +763,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -945,22 +957,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 701,
-                "duration": 49,
+                "duration": 79,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -1324,7 +1324,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -1336,13 +1336,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -1364,6 +1358,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -1378,15 +1385,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -1567,22 +1579,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -3011,7 +3011,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -3023,13 +3023,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -3051,6 +3045,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -3061,7 +3068,6 @@
               "eventId": "bad"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -3545,7 +3551,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -3557,13 +3563,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -3585,6 +3585,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -3599,15 +3612,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -4091,7 +4109,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -4103,13 +4121,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -4131,6 +4143,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -4145,15 +4170,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -4637,7 +4667,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -4649,13 +4679,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -4677,6 +4701,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -4691,15 +4728,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -4726,13 +4768,13 @@
           "clockId": "clock"
         },
         "next": {
-          "nextEventId": null,
-          "nextStartAt": null,
-          "nextRemainingMin": null,
-          "simultaneousCount": 0,
-          "arcMinutes": 0,
-          "wholeDays": 0,
-          "message": "표시할 다음 약속 없음"
+          "nextEventId": "meetup:m_sample",
+          "nextStartAt": 1804240800000,
+          "nextRemainingMin": 1800,
+          "simultaneousCount": 1,
+          "arcMinutes": 1440,
+          "wholeDays": 1,
+          "message": null
         },
         "commands": [
           {
@@ -4871,22 +4913,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 0,
-                "duration": 750,
+                "duration": 780,
                 "color": "#55606B",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#55606B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -4907,6 +4937,15 @@
                 "dash": []
               },
               {
+                "op": "arc",
+                "r": 308,
+                "from": 780,
+                "duration": 1440,
+                "color": "#FFD166",
+                "width": 10,
+                "dash": []
+              },
+              {
                 "op": "line",
                 "x1": 0,
                 "y1": 0,
@@ -4917,7 +4956,7 @@
               },
               {
                 "op": "text",
-                "text": "표시할 다음 약속 없음",
+                "text": "다음 약속까지 30시간 · 2027-03-05 · 1일",
                 "x": 0,
                 "y": 0,
                 "w": 456,
@@ -4927,64 +4966,154 @@
                 "color": "#FFFFFF",
                 "glyphs": [
                   {
-                    "text": "표",
-                    "x": -179.1,
-                    "y": 12.6
-                  },
-                  {
-                    "text": "시",
-                    "x": -143.1,
-                    "y": 12.6
-                  },
-                  {
-                    "text": "할",
-                    "x": -107.1,
-                    "y": 12.6
-                  },
-                  {
-                    "text": " ",
-                    "x": -77.4,
-                    "y": 12.6
-                  },
-                  {
                     "text": "다",
-                    "x": -47.7,
-                    "y": 12.6
+                    "x": -202.5,
+                    "y": -9.9
                   },
                   {
                     "text": "음",
-                    "x": -11.7,
-                    "y": 12.6
+                    "x": -166.5,
+                    "y": -9.9
                   },
                   {
                     "text": " ",
-                    "x": 18,
-                    "y": 12.6
+                    "x": -136.8,
+                    "y": -9.9
                   },
                   {
                     "text": "약",
-                    "x": 47.7,
-                    "y": 12.6
+                    "x": -107.1,
+                    "y": -9.9
                   },
                   {
                     "text": "속",
-                    "x": 83.7,
-                    "y": 12.6
+                    "x": -71.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "까",
+                    "x": -35.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "지",
+                    "x": 0.9,
+                    "y": -9.9
                   },
                   {
                     "text": " ",
-                    "x": 113.4,
-                    "y": 12.6
+                    "x": 30.6,
+                    "y": -9.9
                   },
                   {
-                    "text": "없",
+                    "text": "3",
+                    "x": 54,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "0",
+                    "x": 77.4,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "시",
+                    "x": 107.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "간",
                     "x": 143.1,
-                    "y": 12.6
+                    "y": -9.9
                   },
                   {
-                    "text": "음",
-                    "x": 179.1,
-                    "y": 12.6
+                    "text": " ",
+                    "x": 172.8,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "·",
+                    "x": 202.5,
+                    "y": -9.9
+                  },
+                  {
+                    "text": " ",
+                    "x": -188.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "2",
+                    "x": -164.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": -141.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "2",
+                    "x": -117.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "7",
+                    "x": -94.5,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "-",
+                    "x": -71.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": -47.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "3",
+                    "x": -24.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "-",
+                    "x": -0.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": 22.5,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "5",
+                    "x": 45.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": " ",
+                    "x": 69.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "·",
+                    "x": 99,
+                    "y": 35.1
+                  },
+                  {
+                    "text": " ",
+                    "x": 128.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "1",
+                    "x": 152.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "일",
+                    "x": 181.8,
+                    "y": 35.1
                   }
                 ]
               }
@@ -5008,7 +5137,7 @@
             "items": [
               {
                 "op": "text",
-                "text": "오늘 일정 없음",
+                "text": "샘플 방 약속",
                 "x": 0,
                 "y": 0,
                 "w": 850,
@@ -5018,43 +5147,38 @@
                 "color": "#FFFFFF",
                 "glyphs": [
                   {
-                    "text": "오",
-                    "x": -138.6,
+                    "text": "샘",
+                    "x": -116.6,
                     "y": 15.4
                   },
                   {
-                    "text": "늘",
-                    "x": -94.6,
-                    "y": 15.4
-                  },
-                  {
-                    "text": " ",
-                    "x": -58.3,
-                    "y": 15.4
-                  },
-                  {
-                    "text": "일",
-                    "x": -22,
-                    "y": 15.4
-                  },
-                  {
-                    "text": "정",
-                    "x": 22,
+                    "text": "플",
+                    "x": -72.6,
                     "y": 15.4
                   },
                   {
                     "text": " ",
-                    "x": 58.3,
+                    "x": -36.3,
                     "y": 15.4
                   },
                   {
-                    "text": "없",
-                    "x": 94.6,
+                    "text": "방",
+                    "x": 0,
                     "y": 15.4
                   },
                   {
-                    "text": "음",
-                    "x": 138.6,
+                    "text": " ",
+                    "x": 36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "약",
+                    "x": 72.6,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "속",
+                    "x": 116.6,
                     "y": 15.4
                   }
                 ]
@@ -5240,7 +5364,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -5252,13 +5376,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -5280,6 +5398,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -5294,12 +5425,18 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             },
             {
               "eventId": "a",
@@ -5309,15 +5446,9 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -5498,22 +5629,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -5916,7 +6035,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -5928,13 +6047,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -5956,6 +6069,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -5970,15 +6096,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -6159,22 +6290,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -6620,7 +6739,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -6632,13 +6751,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -6660,6 +6773,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -6674,15 +6800,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -6809,22 +6940,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -7250,7 +7369,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -7262,13 +7381,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -7290,6 +7403,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -7304,15 +7430,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -7439,22 +7570,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -7888,7 +8007,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -7900,13 +8019,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -7928,6 +8041,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -7942,15 +8068,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -8133,22 +8264,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -8552,7 +8671,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -8564,13 +8683,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -8592,6 +8705,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -8606,15 +8732,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -8747,7 +8878,7 @@
         "design": "{}",
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -8759,13 +8890,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -8787,6 +8912,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -8801,15 +8939,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -9118,7 +9261,7 @@
         "design": null,
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -9130,13 +9273,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -9158,6 +9295,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -9172,15 +9322,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -9504,7 +9659,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -9516,13 +9671,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -9544,6 +9693,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -9558,15 +9720,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -9749,22 +9916,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -10310,7 +10465,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -10322,13 +10477,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -10350,6 +10499,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -10364,15 +10526,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -10674,22 +10841,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 740,
-                "duration": 10,
+                "duration": 40,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -11512,111 +11667,7 @@
               "w": 900,
               "h": 90
             },
-            "items": [
-              {
-                "op": "text",
-                "text": "곧 나갈 준비 · 12:30 출발",
-                "x": 0,
-                "y": 0,
-                "w": 900,
-                "h": 90,
-                "size": 32,
-                "font": "builtin:sans",
-                "color": "#FFFFFF",
-                "glyphs": [
-                  {
-                    "text": "곧",
-                    "x": -216,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -189.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "나",
-                    "x": -163.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "갈",
-                    "x": -131.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -104.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "준",
-                    "x": -78.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "비",
-                    "x": -46.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -20,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "·",
-                    "x": 6.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 32.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "1",
-                    "x": 53.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "2",
-                    "x": 74.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": ":",
-                    "x": 95.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "3",
-                    "x": 116,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": 136.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 157.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "출",
-                    "x": 184,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "발",
-                    "x": 216,
-                    "y": 11.2
-                  }
-                ]
-              }
-            ]
+            "items": []
           }
         ]
       }
@@ -11822,7 +11873,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -11834,13 +11885,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -11862,6 +11907,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -11876,15 +11934,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -12182,22 +12245,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -13077,106 +13128,7 @@
               "w": 900,
               "h": 90
             },
-            "items": [
-              {
-                "op": "text",
-                "text": "12:30 출발 · 50분 남음",
-                "x": 0,
-                "y": 0,
-                "w": 900,
-                "h": 90,
-                "size": 32,
-                "font": "builtin:sans",
-                "color": "#FFFFFF",
-                "glyphs": [
-                  {
-                    "text": "1",
-                    "x": -200,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "2",
-                    "x": -179.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": ":",
-                    "x": -158.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "3",
-                    "x": -137.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": -116.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -96,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "출",
-                    "x": -69.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "발",
-                    "x": -37.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -11.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "·",
-                    "x": 15.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 41.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "5",
-                    "x": 62.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": 83.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "분",
-                    "x": 109.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 136,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "남",
-                    "x": 162.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "음",
-                    "x": 194.4,
-                    "y": 11.2
-                  }
-                ]
-              }
-            ]
+            "items": []
           }
         ]
       }
@@ -13382,7 +13334,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -13394,13 +13346,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -13422,6 +13368,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -13436,15 +13395,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -13742,12 +13706,9 @@
                 "r": 356,
                 "from": 750,
                 "duration": 30,
-                "color": "#FFB86B",
+                "color": "#3DDC97",
                 "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
+                "dash": []
               },
               {
                 "op": "arc",
@@ -14552,121 +14513,7 @@
               "w": 900,
               "h": 90
             },
-            "items": [
-              {
-                "op": "text",
-                "text": "지금 나가요 · 13:00 샘플 약속",
-                "x": 0,
-                "y": 0,
-                "w": 900,
-                "h": 90,
-                "size": 32,
-                "font": "builtin:sans",
-                "color": "#FFFFFF",
-                "glyphs": [
-                  {
-                    "text": "지",
-                    "x": -248,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "금",
-                    "x": -216,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -189.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "나",
-                    "x": -163.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "가",
-                    "x": -131.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "요",
-                    "x": -99.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -72.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "·",
-                    "x": -46.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -20,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "1",
-                    "x": 0.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "3",
-                    "x": 21.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": ":",
-                    "x": 42.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": 63.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": 84,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 104.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "샘",
-                    "x": 131.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "플",
-                    "x": 163.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 189.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "약",
-                    "x": 216,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "속",
-                    "x": 248,
-                    "y": 11.2
-                  }
-                ]
-              }
-            ]
+            "items": []
           }
         ]
       }
@@ -14872,7 +14719,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -14884,13 +14731,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -14912,6 +14753,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -14926,15 +14780,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -15222,7 +15081,7 @@
                 "op": "arc",
                 "r": 356,
                 "from": 0,
-                "duration": 750,
+                "duration": 755,
                 "color": "#55606B",
                 "width": 48,
                 "dash": []
@@ -15230,26 +15089,11 @@
               {
                 "op": "arc",
                 "r": 356,
-                "from": 750,
-                "duration": 5,
-                "color": "#55606B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
-              },
-              {
-                "op": "arc",
-                "r": 356,
                 "from": 755,
                 "duration": 25,
-                "color": "#FFB86B",
+                "color": "#3DDC97",
                 "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
+                "dash": []
               },
               {
                 "op": "arc",
@@ -16054,191 +15898,7 @@
               "w": 900,
               "h": 90
             },
-            "items": [
-              {
-                "op": "text",
-                "text": "출발 시각에서 5분 지났어요 · 지금 출발하면 12:55 도착",
-                "x": 0,
-                "y": 0,
-                "w": 900,
-                "h": 90,
-                "size": 32,
-                "font": "builtin:sans",
-                "color": "#FFFFFF",
-                "glyphs": [
-                  {
-                    "text": "출",
-                    "x": -433.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "발",
-                    "x": -401.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": -375.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "시",
-                    "x": -348.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "각",
-                    "x": -316.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "에",
-                    "x": -284.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "서",
-                    "x": -252.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": -226.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "5",
-                    "x": -205.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "분",
-                    "x": -179.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": -152.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "지",
-                    "x": -126.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "났",
-                    "x": -94.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "어",
-                    "x": -62.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "요",
-                    "x": -30.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": -4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "·",
-                    "x": 22.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": 48.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "지",
-                    "x": 75.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "금",
-                    "x": 107.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": 133.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "출",
-                    "x": 160,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "발",
-                    "x": 192,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "하",
-                    "x": 224,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "면",
-                    "x": 256,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": 282.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "1",
-                    "x": 303.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "2",
-                    "x": 324,
-                    "y": -8.8
-                  },
-                  {
-                    "text": ":",
-                    "x": 344.8,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "5",
-                    "x": 365.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "5",
-                    "x": 386.4,
-                    "y": -8.8
-                  },
-                  {
-                    "text": " ",
-                    "x": 407.2,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "도",
-                    "x": 433.6,
-                    "y": -8.8
-                  },
-                  {
-                    "text": "착",
-                    "x": 0,
-                    "y": 31.2
-                  }
-                ]
-              }
-            ]
+            "items": []
           }
         ]
       }
@@ -16444,7 +16104,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -16456,13 +16116,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -16484,6 +16138,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -16498,15 +16165,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -16794,7 +16466,7 @@
                 "op": "arc",
                 "r": 356,
                 "from": 0,
-                "duration": 750,
+                "duration": 770,
                 "color": "#55606B",
                 "width": 48,
                 "dash": []
@@ -16802,26 +16474,11 @@
               {
                 "op": "arc",
                 "r": 356,
-                "from": 750,
-                "duration": 20,
-                "color": "#55606B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
-              },
-              {
-                "op": "arc",
-                "r": 356,
                 "from": 770,
                 "duration": 10,
-                "color": "#FFB86B",
+                "color": "#3DDC97",
                 "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
+                "dash": []
               },
               {
                 "op": "arc",
@@ -17626,61 +17283,7 @@
               "w": 900,
               "h": 90
             },
-            "items": [
-              {
-                "op": "text",
-                "text": "10분 뒤 시작",
-                "x": 0,
-                "y": 0,
-                "w": 900,
-                "h": 90,
-                "size": 32,
-                "font": "builtin:sans",
-                "color": "#FFFFFF",
-                "glyphs": [
-                  {
-                    "text": "1",
-                    "x": -95.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "0",
-                    "x": -74.4,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "분",
-                    "x": -48,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": -21.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "뒤",
-                    "x": 4.8,
-                    "y": 11.2
-                  },
-                  {
-                    "text": " ",
-                    "x": 31.2,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "시",
-                    "x": 57.6,
-                    "y": 11.2
-                  },
-                  {
-                    "text": "작",
-                    "x": 89.6,
-                    "y": 11.2
-                  }
-                ]
-              }
-            ]
+            "items": []
           }
         ]
       }
@@ -17765,7 +17368,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -17777,13 +17380,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -17804,6 +17401,17 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -17816,15 +17424,18 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -18005,22 +17616,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -18284,7 +17883,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -18296,13 +17895,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -18324,6 +17917,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -18338,15 +17944,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -18561,7 +18172,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -18573,13 +18184,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -18601,6 +18206,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -18615,15 +18233,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -18804,22 +18427,10 @@
                 "op": "arc",
                 "r": 356,
                 "from": 700,
-                "duration": 50,
+                "duration": 80,
                 "color": "#3DDC97",
                 "width": 48,
                 "dash": []
-              },
-              {
-                "op": "arc",
-                "r": 356,
-                "from": 750,
-                "duration": 30,
-                "color": "#FFB86B",
-                "width": 48,
-                "dash": [
-                  8,
-                  8
-                ]
               },
               {
                 "op": "arc",
@@ -19200,7 +18811,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -19212,13 +18823,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -19240,6 +18845,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -19254,15 +18872,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -19447,20 +19070,9 @@
                 "op": "rect",
                 "x": -12.5,
                 "y": -30,
-                "w": 31.25,
+                "w": 50,
                 "h": 60,
                 "fill": "#3DDC97",
-                "radius": 0,
-                "stroke": null,
-                "width": 0
-              },
-              {
-                "op": "rect",
-                "x": 18.75,
-                "y": -30,
-                "w": 18.75,
-                "h": 60,
-                "fill": "#FFB86B",
                 "radius": 0,
                 "stroke": null,
                 "width": 0
@@ -19541,19 +19153,8 @@
                 "x": -20,
                 "y": -8.333333,
                 "w": 40,
-                "h": 20.833333,
+                "h": 33.333333,
                 "fill": "#3DDC97",
-                "radius": 0,
-                "stroke": null,
-                "width": 0
-              },
-              {
-                "op": "rect",
-                "x": -20,
-                "y": 12.5,
-                "w": 40,
-                "h": 12.5,
-                "fill": "#FFB86B",
                 "radius": 0,
                 "stroke": null,
                 "width": 0
@@ -19609,7 +19210,7 @@
             "items": [
               {
                 "op": "text",
-                "text": "자정까지 빈 시간 10시간 50분",
+                "text": "자정까지 빈 시간 11시간 20분",
                 "x": 0,
                 "y": 0,
                 "w": 900,
@@ -19674,7 +19275,7 @@
                     "y": 14
                   },
                   {
-                    "text": "0",
+                    "text": "1",
                     "x": 93,
                     "y": 14
                   },
@@ -19694,7 +19295,7 @@
                     "y": 14
                   },
                   {
-                    "text": "5",
+                    "text": "2",
                     "x": 225,
                     "y": 14
                   },
@@ -19730,7 +19331,7 @@
             "items": [
               {
                 "op": "text",
-                "text": "자정까지 빈 시간 10시간 50분",
+                "text": "자정까지 빈 시간 11시간 20분",
                 "x": 0,
                 "y": 0,
                 "w": 180,
@@ -19795,7 +19396,7 @@
                     "y": 9.8
                   },
                   {
-                    "text": "0",
+                    "text": "1",
                     "x": 18.2,
                     "y": 9.8
                   },
@@ -19815,7 +19416,7 @@
                     "y": 44.8
                   },
                   {
-                    "text": "5",
+                    "text": "2",
                     "x": -14,
                     "y": 44.8
                   },
@@ -19934,7 +19535,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -19946,13 +19547,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -19974,6 +19569,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -19988,15 +19596,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -20025,13 +19638,13 @@
           "clockId": "clock"
         },
         "next": {
-          "nextEventId": null,
-          "nextStartAt": null,
-          "nextRemainingMin": null,
-          "simultaneousCount": 0,
-          "arcMinutes": 0,
-          "wholeDays": 0,
-          "message": "표시할 다음 약속 없음"
+          "nextEventId": "meetup:m_sample",
+          "nextStartAt": 1804240800000,
+          "nextRemainingMin": 1780,
+          "simultaneousCount": 1,
+          "arcMinutes": 1440,
+          "wholeDays": 1,
+          "message": null
         },
         "commands": [
           {
@@ -20172,18 +19785,7 @@
                 "op": "rect",
                 "x": -450,
                 "y": -30,
-                "w": 468.75,
-                "h": 60,
-                "fill": "#55606B",
-                "radius": 0,
-                "stroke": null,
-                "width": 0
-              },
-              {
-                "op": "rect",
-                "x": 18.75,
-                "y": -30,
-                "w": 18.75,
+                "w": 487.5,
                 "h": 60,
                 "fill": "#55606B",
                 "radius": 0,
@@ -20266,18 +19868,7 @@
                 "x": -20,
                 "y": -300,
                 "w": 40,
-                "h": 312.5,
-                "fill": "#55606B",
-                "radius": 0,
-                "stroke": null,
-                "width": 0
-              },
-              {
-                "op": "rect",
-                "x": -20,
-                "y": 12.5,
-                "w": 40,
-                "h": 12.5,
+                "h": 325,
                 "fill": "#55606B",
                 "radius": 0,
                 "stroke": null,
@@ -21255,7 +20846,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -21277,13 +20868,25 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
             }
           ],
           "upcoming": [],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -21810,7 +21413,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -21822,13 +21425,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -21850,6 +21447,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -21864,15 +21474,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -22747,7 +22362,7 @@
         },
         "snapshot": {
           "schema": "ilmoa.snapshot",
-          "version": 2,
+          "version": 3,
           "generatedAt": "2027-03-04T00:00:00+09:00",
           "validUntil": "2027-03-04T15:00:00.000Z",
           "tz": "Asia/Seoul",
@@ -22759,13 +22374,7 @@
                 {
                   "kind": "free",
                   "from": 0,
-                  "to": 750
-                },
-                {
-                  "kind": "travel",
-                  "from": 750,
-                  "to": 780,
-                  "eventId": "sample1"
+                  "to": 780
                 },
                 {
                   "kind": "event",
@@ -22787,6 +22396,19 @@
                 {
                   "kind": "free",
                   "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
                   "to": 1440
                 }
               ]
@@ -22801,15 +22423,20 @@
               "start": 780,
               "end": 840,
               "allDay": false,
-              "travelMin": 20,
-              "bufferMin": 10,
-              "prepMin": 0,
-              "leaveAt": 750,
-              "prepAt": null,
-              "travelQuality": "manual"
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
             }
           ],
-          "meeting": null,
           "counts": {
             "todoOpen": 0
           }
@@ -23393,6 +23020,2674 @@
                   -90,
                   0,
                   135
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "v2-snapshot-legacy",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_dot",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [
+            {
+              "id": "a1",
+              "kind": "image",
+              "file": "assets/a1.webp",
+              "mime": "image/webp",
+              "w": 10,
+              "h": 10,
+              "bytes": 16,
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 280,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 80,
+                "format": "a h:mm",
+                "outline": {
+                  "color": "#000000",
+                  "width": 3
+                },
+                "shadow": {
+                  "color": "#333333",
+                  "x": 2,
+                  "y": 3
+                }
+              },
+              "rot": 10,
+              "showDate": true,
+              "showWeekday": true
+            },
+            {
+              "id": "ring",
+              "type": "ring24",
+              "x": 500,
+              "y": 950,
+              "w": 760,
+              "h": 760,
+              "currentTimeStyle": "dot",
+              "nextCountdownPlacement": "below",
+              "style": {
+                "size": 36
+              }
+            },
+            {
+              "id": "title",
+              "type": "bind.text",
+              "bind": "next.title",
+              "x": 500,
+              "y": 1450,
+              "w": 850,
+              "h": 100,
+              "style": {
+                "size": 44,
+                "maxLines": 2
+              }
+            },
+            {
+              "id": "caption",
+              "type": "text",
+              "text": "샘플 일정 · 읽기 전용",
+              "x": 500,
+              "y": 1700,
+              "w": 800,
+              "h": 80,
+              "style": {
+                "size": 36
+              }
+            },
+            {
+              "id": "analog",
+              "type": "clock.analog",
+              "x": 500,
+              "y": 1810,
+              "w": 240,
+              "h": 240
+            },
+            {
+              "id": "rect",
+              "type": "shape",
+              "x": 140,
+              "y": 1700,
+              "w": 90,
+              "h": 90,
+              "shape": "roundRect",
+              "fill": "#FFD166",
+              "radius": 20,
+              "strokeWidth": 2
+            },
+            {
+              "id": "circle",
+              "type": "shape",
+              "x": 800,
+              "y": 1700,
+              "w": 90,
+              "h": 60,
+              "shape": "circle",
+              "fill": null,
+              "stroke": "#FF0000",
+              "strokeWidth": 3
+            },
+            {
+              "id": "line",
+              "type": "shape",
+              "x": 800,
+              "y": 1800,
+              "w": 90,
+              "h": 60,
+              "shape": "line",
+              "strokeWidth": 3
+            },
+            {
+              "id": "path",
+              "type": "path",
+              "x": 150,
+              "y": 1850,
+              "w": 200,
+              "h": 100,
+              "rot": -20,
+              "opacity": 0.6,
+              "strokes": [
+                {
+                  "color": "#FFB86B",
+                  "width": 6,
+                  "points": [
+                    0,
+                    30,
+                    60,
+                    10,
+                    100,
+                    50,
+                    180,
+                    70
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "img",
+              "type": "image",
+              "asset": "a1",
+              "x": 800,
+              "y": 1900,
+              "w": 100,
+              "h": 90,
+              "flipX": true,
+              "radius": 10,
+              "crop": {
+                "x": 0.1,
+                "y": 0.2,
+                "w": 0.8,
+                "h": 0.7
+              }
+            },
+            {
+              "id": "depart",
+              "type": "bind.text",
+              "bind": "leave.countdown",
+              "x": 500,
+              "y": 1550,
+              "w": 900,
+              "h": 90,
+              "style": {
+                "size": 32,
+                "maxLines": 2
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T12:30:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "sample1",
+          "nextStartAt": 1804132800000,
+          "nextRemainingMin": 30,
+          "simultaneousCount": 1,
+          "arcMinutes": 30,
+          "wholeDays": 0,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 422.4,
+            "scale": 1.08,
+            "rot": 10,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "오후 12:30",
+                "x": 0,
+                "y": -45,
+                "w": 800,
+                "h": 180,
+                "size": 80,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "오",
+                    "x": -196,
+                    "y": -17
+                  },
+                  {
+                    "text": "후",
+                    "x": -116,
+                    "y": -17
+                  },
+                  {
+                    "text": " ",
+                    "x": -50,
+                    "y": -17
+                  },
+                  {
+                    "text": "1",
+                    "x": 2,
+                    "y": -17
+                  },
+                  {
+                    "text": "2",
+                    "x": 54,
+                    "y": -17
+                  },
+                  {
+                    "text": ":",
+                    "x": 106,
+                    "y": -17
+                  },
+                  {
+                    "text": "3",
+                    "x": 158,
+                    "y": -17
+                  },
+                  {
+                    "text": "0",
+                    "x": 210,
+                    "y": -17
+                  }
+                ],
+                "outline": {
+                  "color": "#000000",
+                  "width": 3
+                },
+                "shadow": {
+                  "color": "#333333",
+                  "x": 2,
+                  "y": 3
+                }
+              },
+              {
+                "op": "text",
+                "text": "2027-03-04 목요일",
+                "x": 0,
+                "y": 45,
+                "w": 800,
+                "h": 180,
+                "size": 32,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "2",
+                    "x": -152,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "0",
+                    "x": -131.2,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "2",
+                    "x": -110.4,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "7",
+                    "x": -89.6,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "-",
+                    "x": -68.8,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "0",
+                    "x": -48,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "3",
+                    "x": -27.2,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "-",
+                    "x": -6.4,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "0",
+                    "x": 14.4,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "4",
+                    "x": 35.2,
+                    "y": 56.2
+                  },
+                  {
+                    "text": " ",
+                    "x": 56,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "목",
+                    "x": 82.4,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "요",
+                    "x": 114.4,
+                    "y": 56.2
+                  },
+                  {
+                    "text": "일",
+                    "x": 146.4,
+                    "y": 56.2
+                  }
+                ],
+                "outline": {
+                  "color": "#000000",
+                  "width": 3
+                },
+                "shadow": {
+                  "color": "#333333",
+                  "x": 2,
+                  "y": 3
+                }
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "ring",
+            "x": 540,
+            "y": 1146,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -380,
+              "y": -380,
+              "w": 760,
+              "h": 880
+            },
+            "items": [
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 1440,
+                "color": "#28323C",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 750,
+                "color": "#55606B",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 750,
+                "duration": 30,
+                "color": "#3DDC97",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 780,
+                "duration": 60,
+                "color": "#7AA2FF",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 840,
+                "duration": 600,
+                "color": "#3DDC97",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 308,
+                "from": 750,
+                "duration": 30,
+                "color": "#FFD166",
+                "width": 10,
+                "dash": []
+              },
+              {
+                "op": "ellipse",
+                "x": -56.467324,
+                "y": 342.954371,
+                "w": 20,
+                "h": 20,
+                "fill": "#FFFFFF",
+                "stroke": null,
+                "width": 0
+              },
+              {
+                "op": "text",
+                "text": "다음 약속까지 30분",
+                "x": 0,
+                "y": 440,
+                "w": 760,
+                "h": 120,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "다",
+                    "x": -154.8,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "음",
+                    "x": -118.8,
+                    "y": 452.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -89.1,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "약",
+                    "x": -59.4,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "속",
+                    "x": -23.4,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "까",
+                    "x": 12.6,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "지",
+                    "x": 48.6,
+                    "y": 452.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 78.3,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "3",
+                    "x": 101.7,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "0",
+                    "x": 125.1,
+                    "y": 452.6
+                  },
+                  {
+                    "text": "분",
+                    "x": 154.8,
+                    "y": 452.6
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "title",
+            "x": 540,
+            "y": 1686,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -425,
+              "y": -50,
+              "w": 850,
+              "h": 100
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 약속",
+                "x": 0,
+                "y": 0,
+                "w": 850,
+                "h": 100,
+                "size": 44,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -80.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "플",
+                    "x": -36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": " ",
+                    "x": 0,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "약",
+                    "x": 36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "속",
+                    "x": 80.3,
+                    "y": 15.4
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "caption",
+            "x": 540,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -400,
+              "y": -40,
+              "w": 800,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 일정 · 읽기 전용",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 80,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -190.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "플",
+                    "x": -154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "일",
+                    "x": -95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "정",
+                    "x": -59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "·",
+                    "x": 0,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "읽",
+                    "x": 59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "기",
+                    "x": 95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "전",
+                    "x": 154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "용",
+                    "x": 190.8,
+                    "y": 12.6
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "analog",
+            "x": 540,
+            "y": 2074.8,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -120,
+              "y": -120,
+              "w": 240,
+              "h": 240
+            },
+            "items": [
+              {
+                "op": "ellipse",
+                "x": -120,
+                "y": -120,
+                "w": 240,
+                "h": 240,
+                "fill": "#101418",
+                "stroke": "#FFFFFF",
+                "width": 2
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": -108,
+                "x2": 0,
+                "y2": -98.4,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "12",
+                "x": 0,
+                "y": -84,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -4.68,
+                    "y": -78.96
+                  },
+                  {
+                    "text": "2",
+                    "x": 4.68,
+                    "y": -78.96
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 54,
+                "y1": -93.530744,
+                "x2": 49.2,
+                "y2": -85.2169,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "1",
+                "x": 42,
+                "y": -72.746134,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": 42,
+                    "y": -67.706134
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 93.530744,
+                "y1": -54,
+                "x2": 85.2169,
+                "y2": -49.2,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "2",
+                "x": 72.746134,
+                "y": -42,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "2",
+                    "x": 72.746134,
+                    "y": -36.96
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 108,
+                "y1": 0,
+                "x2": 98.4,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "3",
+                "x": 84,
+                "y": 0,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "3",
+                    "x": 84,
+                    "y": 5.04
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 93.530744,
+                "y1": 54,
+                "x2": 85.2169,
+                "y2": 49.2,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "4",
+                "x": 72.746134,
+                "y": 42,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "4",
+                    "x": 72.746134,
+                    "y": 47.04
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 54,
+                "y1": 93.530744,
+                "x2": 49.2,
+                "y2": 85.2169,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "5",
+                "x": 42,
+                "y": 72.746134,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "5",
+                    "x": 42,
+                    "y": 77.786134
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 108,
+                "x2": 0,
+                "y2": 98.4,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "6",
+                "x": 0,
+                "y": 84,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "6",
+                    "x": 0,
+                    "y": 89.04
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -54,
+                "y1": 93.530744,
+                "x2": -49.2,
+                "y2": 85.2169,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "7",
+                "x": -42,
+                "y": 72.746134,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "7",
+                    "x": -42,
+                    "y": 77.786134
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -93.530744,
+                "y1": 54,
+                "x2": -85.2169,
+                "y2": 49.2,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "8",
+                "x": -72.746134,
+                "y": 42,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "8",
+                    "x": -72.746134,
+                    "y": 47.04
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -108,
+                "y1": 0,
+                "x2": -98.4,
+                "y2": 0,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "9",
+                "x": -84,
+                "y": 0,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "9",
+                    "x": -84,
+                    "y": 5.04
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -93.530744,
+                "y1": -54,
+                "x2": -85.2169,
+                "y2": -49.2,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "10",
+                "x": -72.746134,
+                "y": -42,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -77.426134,
+                    "y": -36.96
+                  },
+                  {
+                    "text": "0",
+                    "x": -68.066134,
+                    "y": -36.96
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": -54,
+                "y1": -93.530744,
+                "x2": -49.2,
+                "y2": -85.2169,
+                "color": "#FFFFFF",
+                "width": 3
+              },
+              {
+                "op": "text",
+                "text": "11",
+                "x": -42,
+                "y": -72.746134,
+                "w": 48,
+                "h": 36,
+                "size": 14.4,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -46.68,
+                    "y": -67.706134
+                  },
+                  {
+                    "text": "1",
+                    "x": -37.32,
+                    "y": -67.706134
+                  }
+                ]
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": 16.150308,
+                "y2": -60.273772,
+                "color": "#FFFFFF",
+                "width": 8
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": 0,
+                "y2": 93.6,
+                "color": "#FFFFFF",
+                "width": 5
+              },
+              {
+                "op": "ellipse",
+                "x": -6,
+                "y": -6,
+                "w": 12,
+                "h": 12,
+                "fill": "#FFFFFF",
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "rect",
+            "x": 151.2,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -45,
+              "y": -45,
+              "w": 90,
+              "h": 90
+            },
+            "items": [
+              {
+                "op": "rect",
+                "x": -45,
+                "y": -45,
+                "w": 90,
+                "h": 90,
+                "fill": "#FFD166",
+                "radius": 20,
+                "stroke": "#FFFFFF",
+                "width": 2
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "circle",
+            "x": 864,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -45,
+              "y": -30,
+              "w": 90,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "ellipse",
+                "x": -45,
+                "y": -30,
+                "w": 90,
+                "h": 60,
+                "fill": null,
+                "stroke": "#FF0000",
+                "width": 3
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "line",
+            "x": 864,
+            "y": 2064,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -45,
+              "y": -30,
+              "w": 90,
+              "h": 60
+            },
+            "items": [
+              {
+                "op": "line",
+                "x1": -45,
+                "y1": -30,
+                "x2": 45,
+                "y2": 30,
+                "color": "#FFFFFF",
+                "width": 3
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "path",
+            "x": 162,
+            "y": 2118,
+            "scale": 1.08,
+            "rot": -20,
+            "opacity": 0.6,
+            "dynamic": false,
+            "clip": {
+              "x": -100,
+              "y": -50,
+              "w": 200,
+              "h": 100
+            },
+            "items": [
+              {
+                "op": "polyline",
+                "color": "#FFB86B",
+                "width": 6,
+                "points": [
+                  -100,
+                  -20,
+                  -40,
+                  -40,
+                  0,
+                  0,
+                  80,
+                  20
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "img",
+            "x": 864,
+            "y": 2172,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -50,
+              "y": -45,
+              "w": 100,
+              "h": 90
+            },
+            "items": []
+          },
+          {
+            "op": "layer",
+            "id": "depart",
+            "x": 540,
+            "y": 1794,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -450,
+              "y": -45,
+              "w": 900,
+              "h": 90
+            },
+            "items": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "v2-snapshot-legacy-ring",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_hand",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 280,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              }
+            },
+            {
+              "id": "ring",
+              "type": "ring24",
+              "x": 500,
+              "y": 950,
+              "w": 760,
+              "h": 760,
+              "currentTimeStyle": "hand",
+              "nextCountdownPlacement": "center",
+              "style": {
+                "size": 36
+              }
+            },
+            {
+              "id": "title",
+              "type": "bind.text",
+              "bind": "next.title",
+              "x": 500,
+              "y": 1450,
+              "w": 850,
+              "h": 100,
+              "style": {
+                "size": 44,
+                "maxLines": 2
+              }
+            },
+            {
+              "id": "caption",
+              "type": "text",
+              "text": "샘플 일정 · 읽기 전용",
+              "x": 500,
+              "y": 1700,
+              "w": 800,
+              "h": 80,
+              "style": {
+                "size": 36
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 2,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 750
+                },
+                {
+                  "kind": "travel",
+                  "from": 750,
+                  "to": 780,
+                  "eventId": "sample1"
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "travelMin": 20,
+              "bufferMin": 10,
+              "prepMin": 0,
+              "leaveAt": 750,
+              "prepAt": null,
+              "travelQuality": "manual"
+            }
+          ],
+          "meeting": null,
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T12:40:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "sample1",
+          "nextStartAt": 1804132800000,
+          "nextRemainingMin": 20,
+          "simultaneousCount": 1,
+          "arcMinutes": 20,
+          "wholeDays": 0,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 422.4,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "12:40",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "2",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "4",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "ring",
+            "x": 540,
+            "y": 1146,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -380,
+              "y": -380,
+              "w": 760,
+              "h": 760
+            },
+            "items": [
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 1440,
+                "color": "#28323C",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 760,
+                "color": "#55606B",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 760,
+                "duration": 20,
+                "color": "#3DDC97",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 780,
+                "duration": 60,
+                "color": "#7AA2FF",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 840,
+                "duration": 600,
+                "color": "#3DDC97",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 308,
+                "from": 760,
+                "duration": 20,
+                "color": "#FFD166",
+                "width": 10,
+                "dash": []
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": -61.818751,
+                "y2": 350.59156,
+                "color": "#FFFFFF",
+                "width": 5
+              },
+              {
+                "op": "text",
+                "text": "다음 약속까지 20분",
+                "x": 0,
+                "y": 0,
+                "w": 456,
+                "h": 380,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "다",
+                    "x": -154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "음",
+                    "x": -118.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -89.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "약",
+                    "x": -59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "속",
+                    "x": -23.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "까",
+                    "x": 12.6,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "지",
+                    "x": 48.6,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 78.3,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "2",
+                    "x": 101.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "0",
+                    "x": 125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "분",
+                    "x": 154.8,
+                    "y": 12.6
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "title",
+            "x": 540,
+            "y": 1686,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -425,
+              "y": -50,
+              "w": 850,
+              "h": 100
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 약속",
+                "x": 0,
+                "y": 0,
+                "w": 850,
+                "h": 100,
+                "size": 44,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -80.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "플",
+                    "x": -36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": " ",
+                    "x": 0,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "약",
+                    "x": 36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "속",
+                    "x": 80.3,
+                    "y": 15.4
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "caption",
+            "x": 540,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -400,
+              "y": -40,
+              "w": 800,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 일정 · 읽기 전용",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 80,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -190.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "플",
+                    "x": -154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "일",
+                    "x": -95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "정",
+                    "x": -59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "·",
+                    "x": 0,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "읽",
+                    "x": 59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "기",
+                    "x": 95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "전",
+                    "x": 154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "용",
+                    "x": 190.8,
+                    "y": 12.6
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "v3-room-meetup-next",
+      "input": {
+        "design": {
+          "schema": "ilmoa.design",
+          "version": 1,
+          "minRenderer": 1,
+          "id": "fixture_hand",
+          "name": "렌더러 비교 샘플",
+          "canvas": {
+            "frameW": 1000,
+            "frameH": 2000,
+            "fit": "contain",
+            "bleed": "#101418"
+          },
+          "assets": [],
+          "layers": [
+            {
+              "id": "bg",
+              "type": "bg",
+              "fill": {
+                "kind": "gradient",
+                "color": "#101418",
+                "color2": "#243044"
+              }
+            },
+            {
+              "id": "clock",
+              "type": "clock.digital",
+              "x": 500,
+              "y": 280,
+              "w": 800,
+              "h": 180,
+              "style": {
+                "size": 120,
+                "font": "builtin:sans-bold"
+              }
+            },
+            {
+              "id": "ring",
+              "type": "ring24",
+              "x": 500,
+              "y": 950,
+              "w": 760,
+              "h": 760,
+              "currentTimeStyle": "hand",
+              "nextCountdownPlacement": "center",
+              "style": {
+                "size": 36
+              }
+            },
+            {
+              "id": "title",
+              "type": "bind.text",
+              "bind": "next.title",
+              "x": 500,
+              "y": 1450,
+              "w": 850,
+              "h": 100,
+              "style": {
+                "size": 44,
+                "maxLines": 2
+              }
+            },
+            {
+              "id": "caption",
+              "type": "text",
+              "text": "샘플 일정 · 읽기 전용",
+              "x": 500,
+              "y": 1700,
+              "w": 800,
+              "h": 80,
+              "style": {
+                "size": 36
+              }
+            }
+          ]
+        },
+        "snapshot": {
+          "schema": "ilmoa.snapshot",
+          "version": 3,
+          "generatedAt": "2027-03-04T00:00:00+09:00",
+          "validUntil": "2027-03-04T15:00:00.000Z",
+          "tz": "Asia/Seoul",
+          "privacy": "title",
+          "days": [
+            {
+              "date": "2027-03-04",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 780
+                },
+                {
+                  "kind": "event",
+                  "from": 780,
+                  "to": 840,
+                  "eventId": "sample1",
+                  "title": "샘플 약속"
+                },
+                {
+                  "kind": "free",
+                  "from": 840,
+                  "to": 1440
+                }
+              ]
+            },
+            {
+              "date": "2027-03-05",
+              "segments": [
+                {
+                  "kind": "free",
+                  "from": 0,
+                  "to": 1140
+                },
+                {
+                  "kind": "event",
+                  "from": 1140,
+                  "to": 1260,
+                  "meetup": true,
+                  "title": "샘플 방 약속",
+                  "source": "room"
+                },
+                {
+                  "kind": "free",
+                  "from": 1260,
+                  "to": 1440
+                }
+              ]
+            }
+          ],
+          "upcoming": [
+            {
+              "eventId": "sample1",
+              "date": "2027-03-04",
+              "title": "샘플 약속",
+              "place": "샘플 장소",
+              "start": 780,
+              "end": 840,
+              "allDay": false,
+              "kind": "event"
+            },
+            {
+              "eventId": null,
+              "date": "2027-03-05",
+              "title": "샘플 방 약속",
+              "start": 1140,
+              "end": 1260,
+              "allDay": false,
+              "source": "room",
+              "kind": "meetup",
+              "meetupId": "m_sample"
+            }
+          ],
+          "counts": {
+            "todoOpen": 0
+          }
+        },
+        "now": "2027-03-04T15:00:00+09:00",
+        "tz": "Asia/Seoul",
+        "width": 1080,
+        "height": 2400
+      },
+      "expected": {
+        "version": 1,
+        "viewport": {
+          "width": 1080,
+          "height": 2400,
+          "scale": 1.08,
+          "offsetX": 0,
+          "offsetY": 120
+        },
+        "snapshotStatus": "normal",
+        "clockCheck": {
+          "status": "pass",
+          "ok": true,
+          "failed": [],
+          "clockId": "clock"
+        },
+        "next": {
+          "nextEventId": "meetup:m_sample",
+          "nextStartAt": 1804240800000,
+          "nextRemainingMin": 1680,
+          "simultaneousCount": 1,
+          "arcMinutes": 1440,
+          "wholeDays": 1,
+          "message": null
+        },
+        "commands": [
+          {
+            "op": "layer",
+            "id": "$bleed",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": "#101418",
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "bg",
+            "x": 0,
+            "y": 0,
+            "scale": 1,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": null,
+            "items": [
+              {
+                "op": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 1080,
+                "h": 2400,
+                "fill": {
+                  "color": "#101418",
+                  "color2": "#243044"
+                },
+                "radius": 0,
+                "stroke": null,
+                "width": 0
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "clock",
+            "x": 540,
+            "y": 422.4,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -400,
+              "y": -90,
+              "w": 800,
+              "h": 180
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "15:00",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 180,
+                "size": 120,
+                "font": "builtin:sans-bold",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "1",
+                    "x": -156,
+                    "y": 42
+                  },
+                  {
+                    "text": "5",
+                    "x": -78,
+                    "y": 42
+                  },
+                  {
+                    "text": ":",
+                    "x": 0,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 78,
+                    "y": 42
+                  },
+                  {
+                    "text": "0",
+                    "x": 156,
+                    "y": 42
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "ring",
+            "x": 540,
+            "y": 1146,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -380,
+              "y": -380,
+              "w": 760,
+              "h": 760
+            },
+            "items": [
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 1440,
+                "color": "#28323C",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 0,
+                "duration": 780,
+                "color": "#55606B",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 780,
+                "duration": 60,
+                "color": "#55606B",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 840,
+                "duration": 60,
+                "color": "#55606B",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 356,
+                "from": 900,
+                "duration": 540,
+                "color": "#3DDC97",
+                "width": 48,
+                "dash": []
+              },
+              {
+                "op": "arc",
+                "r": 308,
+                "from": 900,
+                "duration": 1440,
+                "color": "#FFD166",
+                "width": 10,
+                "dash": []
+              },
+              {
+                "op": "line",
+                "x1": 0,
+                "y1": 0,
+                "x2": -251.730014,
+                "y2": 251.730014,
+                "color": "#FFFFFF",
+                "width": 5
+              },
+              {
+                "op": "text",
+                "text": "다음 약속까지 28시간 · 2027-03-05 · 1일",
+                "x": 0,
+                "y": 0,
+                "w": 456,
+                "h": 380,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "다",
+                    "x": -202.5,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "음",
+                    "x": -166.5,
+                    "y": -9.9
+                  },
+                  {
+                    "text": " ",
+                    "x": -136.8,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "약",
+                    "x": -107.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "속",
+                    "x": -71.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "까",
+                    "x": -35.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "지",
+                    "x": 0.9,
+                    "y": -9.9
+                  },
+                  {
+                    "text": " ",
+                    "x": 30.6,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "2",
+                    "x": 54,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "8",
+                    "x": 77.4,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "시",
+                    "x": 107.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "간",
+                    "x": 143.1,
+                    "y": -9.9
+                  },
+                  {
+                    "text": " ",
+                    "x": 172.8,
+                    "y": -9.9
+                  },
+                  {
+                    "text": "·",
+                    "x": 202.5,
+                    "y": -9.9
+                  },
+                  {
+                    "text": " ",
+                    "x": -188.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "2",
+                    "x": -164.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": -141.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "2",
+                    "x": -117.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "7",
+                    "x": -94.5,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "-",
+                    "x": -71.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": -47.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "3",
+                    "x": -24.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "-",
+                    "x": -0.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "0",
+                    "x": 22.5,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "5",
+                    "x": 45.9,
+                    "y": 35.1
+                  },
+                  {
+                    "text": " ",
+                    "x": 69.3,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "·",
+                    "x": 99,
+                    "y": 35.1
+                  },
+                  {
+                    "text": " ",
+                    "x": 128.7,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "1",
+                    "x": 152.1,
+                    "y": 35.1
+                  },
+                  {
+                    "text": "일",
+                    "x": 181.8,
+                    "y": 35.1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "title",
+            "x": 540,
+            "y": 1686,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": true,
+            "clip": {
+              "x": -425,
+              "y": -50,
+              "w": 850,
+              "h": 100
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 방 약속",
+                "x": 0,
+                "y": 0,
+                "w": 850,
+                "h": 100,
+                "size": 44,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -116.6,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "플",
+                    "x": -72.6,
+                    "y": 15.4
+                  },
+                  {
+                    "text": " ",
+                    "x": -36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "방",
+                    "x": 0,
+                    "y": 15.4
+                  },
+                  {
+                    "text": " ",
+                    "x": 36.3,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "약",
+                    "x": 72.6,
+                    "y": 15.4
+                  },
+                  {
+                    "text": "속",
+                    "x": 116.6,
+                    "y": 15.4
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "layer",
+            "id": "caption",
+            "x": 540,
+            "y": 1956,
+            "scale": 1.08,
+            "rot": 0,
+            "opacity": 1,
+            "dynamic": false,
+            "clip": {
+              "x": -400,
+              "y": -40,
+              "w": 800,
+              "h": 80
+            },
+            "items": [
+              {
+                "op": "text",
+                "text": "샘플 일정 · 읽기 전용",
+                "x": 0,
+                "y": 0,
+                "w": 800,
+                "h": 80,
+                "size": 36,
+                "font": "builtin:sans",
+                "color": "#FFFFFF",
+                "glyphs": [
+                  {
+                    "text": "샘",
+                    "x": -190.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "플",
+                    "x": -154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "일",
+                    "x": -95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "정",
+                    "x": -59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": -29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "·",
+                    "x": 0,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 29.7,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "읽",
+                    "x": 59.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "기",
+                    "x": 95.4,
+                    "y": 12.6
+                  },
+                  {
+                    "text": " ",
+                    "x": 125.1,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "전",
+                    "x": 154.8,
+                    "y": 12.6
+                  },
+                  {
+                    "text": "용",
+                    "x": 190.8,
+                    "y": 12.6
+                  }
                 ]
               }
             ]

@@ -1,6 +1,6 @@
 // WP-2/WP-3 편집기 상태. 화면(React)과 분리한 순수 함수라 조작·되돌리기를 그대로 시험한다.
 // 편집 전용 상태(selection, history, notice, drawLayerId)는 design 밖에 두며 파일에 쓰지 않는다(WP-2 데이터).
-import { readDesign, TYPES, BINDS, PINS, LIMITS } from './document.js';
+import { readDesign, TYPES, PLACEABLE_BINDS, PINS, LIMITS } from './document.js';
 import { checkClock } from './clockCheck.js';
 
 // WP-2 한도 표 [제안: 기기 측정 뒤 조정]. 읽기 한도(document.js LIMITS)보다 편집 한도가 같거나 좁다.
@@ -39,7 +39,8 @@ export function defaultLayer(kind, design, options = {}) {
       currentTimeStyle: 'hand', nextCountdownPlacement: 'center' };
     case 'text': return { ...base, h: 120, name: '글자', text: options.text ?? '글자를 입력하세요', style: { ...white, size: 64, maxLines: 2 } };
     case 'bind.text': {
-      const bind = BINDS.includes(options.bind) ? options.bind : 'next.title';
+      // WP-2: 지원 중단 연결(leave.countdown)은 새로 배치하지 않는다.
+      const bind = PLACEABLE_BINDS.includes(options.bind) ? options.bind : 'next.title';
       return { ...base, h: 100, name: '일정 연결', bind, empty: { 'next.title': '오늘 일정 없음', 'free.today': '오늘은 비었어요' }[bind] ?? '', style: { ...white, size: 56 } };
     }
     case 'shape': return { ...base, h: 400, name: '도형', shape: options.shape ?? 'rect', fill: '#7AA2FF', stroke: '#FFFFFF', strokeWidth: 0, radius: 24 };
@@ -317,7 +318,8 @@ export function editorReducer(state, action) {
       for (const k of ['id', 'type', 'x', 'y', 'w', 'h', 'rot']) delete props[k]; // 기하는 전용 동작으로만
       if ('text' in props && textLength(props.text) > EDIT_LIMITS.text) return noted(state, 'text');
       if ('empty' in props && textLength(props.empty) > EDIT_LIMITS.text) return noted(state, 'text');
-      if ('bind' in props && (l.type !== 'bind.text' || !BINDS.includes(props.bind))) return noted(state, 'invalid');
+      // WP-2: leave.countdown으로 바꿀 수 없다(기존 요소는 그대로 읽히고 다른 연결로 교체만 가능).
+      if ('bind' in props && (l.type !== 'bind.text' || !PLACEABLE_BINDS.includes(props.bind))) return noted(state, 'invalid');
       // P1 고정 배치 보조: undefined = 붙이지 않음. 배경은 붙일 수 없다.
       if ('pin' in props && props.pin !== undefined && (l.type === 'bg' || !PINS.includes(props.pin))) return noted(state, 'invalid');
       if ('orientation' in props && l.type !== 'timeline') return noted(state, 'invalid');

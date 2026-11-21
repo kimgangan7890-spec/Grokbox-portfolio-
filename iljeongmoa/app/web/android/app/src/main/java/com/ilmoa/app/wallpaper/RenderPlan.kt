@@ -109,7 +109,8 @@ internal object RenderPlan {
                 "ring24" -> { val thick = s.n("thickness"); val r = max(1.0, min(lw, lh) / 2 - thick / 2); val p = DesignDocument.palette + s["palette"].obj()
                     items.add(arc(r, 0.0, 1440.0, "#28323C", thick))
                     val day = snapshot.list("days").map { it.obj() }.find { it.s("date") == local.s("date") }
-                    for (seg in day?.list("segments")?.map { it.obj() } ?: emptyList()) { val dash = when (seg.s("kind")) { "travel" -> listOf(8, 8); "prep" -> listOf(2, 8); else -> emptyList() }; val endPast = min(minute, seg.n("to")); val startFuture = max(minute, seg.n("from"))
+                    // SNAP-3: SnapshotReader가 v2 travel/prep 구간을 free로 바꿔 준다. v3 구간은 event/free뿐이라 점선은 없다(renderPlan.js와 같음).
+                    for (seg in day?.list("segments")?.map { it.obj() } ?: emptyList()) { val dash = emptyList<Int>(); val endPast = min(minute, seg.n("to")); val startFuture = max(minute, seg.n("from"))
                         if (seg.n("from") < endPast) items.add(arc(r, seg.n("from"), endPast - seg.n("from"), p.s("past"), thick, dash))
                         if (startFuture < seg.n("to")) items.add(arc(r, startFuture, seg.n("to") - startFuture, p.s(seg.s("kind")), thick, dash))
                     }
@@ -120,13 +121,14 @@ internal object RenderPlan {
                 }
                 "text" -> items.add(label(l.s("text"), l))
                 "bind.text" -> {
-                    val row = snapshot.list("upcoming").map { it.obj() }.find { it["eventId"] == next["nextEventId"] && it.s("date") == Time.parts(next.n("nextStartAt").toLong(), tz).s("date") }
+                    val row = snapshot.list("upcoming").map { it.obj() }.find { SnapshotReader.rowKey(it) == next["nextEventId"] && it.s("date") == Time.parts(next.n("nextStartAt").toLong(), tz).s("date") }
                     val value = if (l.s("bind") == "date.today") local.s("date") else if (!snap.b("showSchedule")) snap.s("message") else when (l.s("bind")) {
                         "next.countdown" -> countdown(next, local, tz)
                         "next.title" -> if (row != null) row.s("title") else l.s("empty").ifEmpty { "오늘 일정 없음" }
                         "next.start" -> row?.let { Time.hhmm(it.n("start")) } ?: ""
                         "next.place" -> row?.s("place") ?: ""
-                        "leave.countdown" -> snap["departure"].obj().s("message")
+                        // 12.4·12.5 규칙 4: 지원 중단. 그 요소만 비워 그린다(renderPlan.js와 같음).
+                        "leave.countdown" -> ""
                         "free.today" -> { val day = snapshot.list("days").map { it.obj() }.find { it.s("date") == local.s("date") }
                             val m = freeToday(day?.list("segments")?.map { it.obj() }, minute)
                             if (m == null) l.s("empty").ifEmpty { "오늘은 비었어요" } else "자정까지 빈 시간 ${duration(m)}" }

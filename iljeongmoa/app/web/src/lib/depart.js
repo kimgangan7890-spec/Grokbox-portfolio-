@@ -1,47 +1,68 @@
-/* DEP-1: 확인 일정만 입력받는 공통 순수 계산. 시각 단위는 날짜 자정 기준 분이다.
- * 출발은 기존 departMin을 재사용한다. 앱 화면과 스냅샷은 calculateDay 결과를 함께 쓴다.
+/* [레거시 · REMOVE-3 · L-4 삭제 대상] DEP-1 출발 계산. 앱 화면·스냅샷·디자인 번들은 이 파일을 쓰지 않는다
+ * (P0-0 L-1 진입점 분리, scripts/staticCheck.mjs가 검사). 시간대·구간 유틸은 dayTime.js로 옮겼다(17.3).
+ * 이 파일과 짝 테스트(depart.test.js 등)는 사용자 확인 후 별도 커밋으로 지운다(17.1, 18.3 L-4).
+ * time.js·store.js에서 뺀 출발 전용 함수(chained·departMin·upcomingDepartures·bufferOf·departureDefaults)도
+ * 남은 레거시 파일(departurePlan·departureStages·departureWidget)이 쓰므로 여기로 옮겨 두었다.
  */
-import { dayList, departMin, span, normTime, normMin, bufferOf } from "./time.js";
-import { departureDefaults } from "./store.js";
+import { dayList, span, mins, normTime, normMin, addDays, day0, ymd } from "./time.js";
 import { travelQuality } from "./travel.js";
+import { deviceTimeZone, zonedParts, shiftDate, minuteTimestamp, compareId, selectNextAppointment } from "./dayTime.js";
 
-export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+export { deviceTimeZone, zonedParts, shiftDate, minuteTimestamp, compareId, selectNextAppointment };
 const MINUTE = 60000;
-const formatters = new Map();
-export function zonedParts(now, tz) {
-  if (!formatters.has(tz)) formatters.set(tz, new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }));
-  const p = Object.fromEntries(formatters.get(tz).formatToParts(new Date(now)).map(({ type, value }) => [type, value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, minute: +p.hour * 60 + +p.minute, second: +p.second };
-}
-export function shiftDate(date, days) {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+
+// TODO(DQ-47): PRD 제안대로 여유 20분과 기존 연강 생략 규칙을 유지한다.
+export const DEFAULT_BUFFER = 20;
+export const bufferOf = (settings) => normMin(settings?.buffer) ?? DEFAULT_BUFFER;
+
+export const departureDefaults = () => ({
+  // TODO(DQ-48): 제안값 20분·home. 간격은 미정(null)이므로 첫 출발에만 적용한다.
+  prepMin: 20, prepFrom: "home", prepGapMin: null,
+  // TODO(DQ-52): 기본값 결정 전에는 PRD STO-1 예시 true를 사용한다.
+  persistent: true,
+  // TODO(DQ-4): 기본 이동수단은 답이 없어 미설정으로 보존한다.
+  mode: null,
+});
+
+/** 바로 앞 일정이 60분 안에 끝나는 경우(연강)는 이미 밖에 있으니 출발 계산을 하지 않는다 */
+export function chained(ev, key, events) {
+  if (!key || !ev.start) return false;
+  const s = mins(ev.start);
+  return dayList(events, key).some((o) => {
+    if (o === ev || !o.start) return false;
+    const [os, oe] = span(o);
+    return os < s && oe <= s && s - oe <= 60;
+  });
 }
 
-/** 날짜+벽시계 분을 timestamp(ms)로 변환. 음수 분은 전날이다.
- * DST 중복 시각은 이른 회차, 존재하지 않는 시각은 NaN(계산 불가)이다.
- */
-export function minuteTimestamp(date, minute, tz) {
-  const target = Date.parse(`${date}T00:00:00Z`) + minute * MINUTE;
-  const offsets = new Set();
-  for (const delta of [-86400000, 0, 86400000]) {
-    const t = target + delta, p = zonedParts(t, tz);
-    offsets.add(Date.parse(`${p.date}T00:00:00Z`) + p.minute * MINUTE - t);
+/** 출발 분 = 시작 − 이동 시간 − 여유. 이동 시간 없음·연강이면 null */
+export function departMin(ev, key, events, buffer) {
+  if (!ev.start || ev.travelMin == null) return null;
+  if (chained(ev, key, events)) return null;
+  return mins(ev.start) - ev.travelMin - buffer;
+}
+
+/** 앞으로 24시간 안의 출발 (약속 시각이 지나면 빠짐). ctx = {events, buffer, now} */
+export function upcomingDepartures(ctx) {
+  const { events, buffer, now } = ctx;
+  const out = [];
+  for (let i = 0; i < 2; i++) {
+    const day = addDays(day0(now), i), key = ymd(day);
+    for (const ev of dayList(events, key)) {
+      const dm = departMin(ev, key, events, buffer);
+      if (dm == null) continue;
+      const start = new Date(day);
+      start.setMinutes(mins(ev.start));
+      const dep = new Date(day);
+      dep.setMinutes(dm);
+      if (start > now && dep - now < 24 * 3600e3) out.push({ ev, key, dep, dm: ((dm % 1440) + 1440) % 1440, late: dep <= now });
+    }
   }
-  const matches = [...offsets].map((offset) => target - offset).filter((t) => {
-    const p = zonedParts(t, tz);
-    return Date.parse(`${p.date}T00:00:00Z`) + p.minute * MINUTE === target;
-  });
-  return matches.length ? Math.min(...matches) : NaN;
+  return out.sort((a, b) => a.dep - b.dep);
 }
 
 const prepValue = (v) => (typeof v === "number" || typeof v === "string") && String(v).trim() !== ""
   && Number.isInteger(Number(v)) && +v >= 0 && +v <= 120 ? +v : null;
-export const compareId = (a, b) => String(a.eventId) < String(b.eventId) ? -1 : String(a.eventId) > String(b.eventId) ? 1 : 0;
 
 export function calculateDepartures(events, date, settings = {}, tz = deviceTimeZone()) {
   const departure = { ...departureDefaults(), ...settings.departure };
@@ -128,21 +149,6 @@ export function calculateDay({ events, settings = {}, date, now, tz = deviceTime
   const current = zonedParts(now, tz);
   const from = current.date === date ? current.minute : 480;
   return { date, from, segments, occurrences, ...readFreeTime(segments, from) };
-}
-
-/** 다음 약속은 출발 순서와 별개. 스냅샷도 동일 함수를 사용한다. */
-export function selectNextAppointment(occurrences, now, tz = deviceTimeZone(), limited = false) {
-  // TODO(DQ-79): 미래 비종일·동시 ID순·분 올림·최대 한 바퀴 호는 PRD 후보이다.
-  const future = occurrences.filter((r) => !r.allDay && r.start !== null)
-    .map((r) => ({ ...r, startAt: minuteTimestamp(r.date, r.start, tz) }))
-    .filter((r) => r.startAt > +now).sort((a, b) => a.startAt - b.startAt || compareId(a, b));
-  const next = future[0];
-  if (!next) return { nextEventId: null, nextStartAt: null, nextRemainingMin: null, simultaneousCount: 0,
-    arcMinutes: 0, wholeDays: 0, message: limited ? "표시할 다음 약속 없음" : "다음 약속 없음" };
-  const remaining = Math.ceil((next.startAt - +now) / MINUTE);
-  return { nextEventId: next.eventId, nextStartAt: next.startAt, nextRemainingMin: remaining,
-    simultaneousCount: future.filter((r) => r.startAt === next.startAt).length,
-    arcMinutes: Math.min(1440, remaining), wholeDays: Math.floor(remaining / 1440), message: null };
 }
 
 export function readyTimestamp(row, tz) {

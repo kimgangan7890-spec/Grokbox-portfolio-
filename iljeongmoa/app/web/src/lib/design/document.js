@@ -9,6 +9,16 @@ export const P0_TYPES = ['bg', 'clock.digital', 'clock.analog', 'ring24', 'text'
 export const P0_BINDS = ['next.title', 'next.start', 'next.place', 'next.countdown', 'leave.countdown', 'date.today'];
 export const TYPES = [...P0_TYPES, 'timeline'];
 export const BINDS = [...P0_BINDS, 'free.today'];
+// 12.4·WP-2: leave.countdown은 지원 중단. 기존 디자인 파일 호환을 위해 BINDS(읽기)에는 남기고, 새 배치·변경 대상에서는 뺀다.
+// 렌더러는 빈 문자열로 그린다(renderPlan.js·RenderPlan.kt). TODO(PRD확인·12.4): next.kind(약속 표식) 추가는 [제안]이라 아직 넣지 않았다.
+// TODO(PRD확인·12.4): 팔레트 travel/prep 키는 "읽기만" 한다. 지금은 기존처럼 정규화 결과에 남긴다(그리는 곳은 없음).
+export const RETIRED_BINDS = Object.freeze(['leave.countdown']);
+export const PLACEABLE_BINDS = Object.freeze(BINDS.filter(b => !RETIRED_BINDS.includes(b)));
+export const RETIRED_BIND_TEXT = '출발 카운트다운은 더 이상 지원하지 않아요';
+/** 디자인 안의 지원 중단 연결 요소 id 목록(편집기 경고·18.1 안내용). */
+export function retiredBindLayers(design) {
+  return (design?.layers ?? []).filter(l => l?.type === 'bind.text' && RETIRED_BINDS.includes(l.bind)).map(l => l.id);
+}
 export const PINS = ['top', 'bottom', 'left', 'right'];
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const fail = code => { throw new TypeError(code); };

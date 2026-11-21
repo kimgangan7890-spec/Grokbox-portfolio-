@@ -49,7 +49,8 @@ describe("할 일과 준비물", () => {
     const reloaded = await createLocalStore(memory).get();
     expect(reloaded.todos[0]).toMatchObject({ text: "공부하기", done: true, updatedAt: 1200 });
     expect(reloaded.events[0]).toMatchObject({ title: "시험", bring: ["신분증", "필기구"], bringDone: ["신분증"], bringUpdatedAt: { 신분증: 1300, 필기구: 1100 } });
-    expect(reloaded.settings.buffer).toBe(20);
+    // v3(7.13): 출발 설정(buffer)은 상태에 없다.
+    expect(reloaded.settings.buffer).toBeUndefined();
 
     let edited = updateTodo(reloaded, reloaded.todos[0].id, { text: "복습하기" }, clock(1400));
     edited = updateBring(edited, "e1", "필기구", "연필", clock(1500));

@@ -1,13 +1,13 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { createEditorState, editorReducer, lightCheck, fixesFor, CHECK_TEXT, LIMIT_TEXT, EDIT_LIMITS, newAssetId, hitTest, snapMove, pickDragGesture } from '../lib/design/editor.js';
-import { BINDS, PINS } from '../lib/design/document.js';
+import { PLACEABLE_BINDS, RETIRED_BINDS, RETIRED_BIND_TEXT, retiredBindLayers, PINS } from '../lib/design/document.js';
 import ProofShotSheet from './ProofShotSheet.jsx';
 import { reencodeImage } from '../lib/design/assets.js';
 import { ingestImage, AUTOSAVE_MS } from '../lib/design/library.js';
 import { drawSample } from '../lib/design/thumb.js';
 import { connectVisibleMinuteClock } from '../lib/visibleMinuteClock.js';
 
-const BIND_LABEL = { 'next.title': '다음 일정 제목', 'next.start': '다음 일정 시작', 'next.place': '다음 일정 장소', 'next.countdown': '다음 약속까지', 'leave.countdown': '출발까지', 'date.today': '오늘 날짜', 'free.today': '오늘 남은 빈 시간' };
+const BIND_LABEL = { 'next.title': '다음 일정 제목', 'next.start': '다음 일정 시작', 'next.place': '다음 일정 장소', 'next.countdown': '다음 약속까지', 'leave.countdown': '출발 카운트다운', 'date.today': '오늘 날짜', 'free.today': '오늘 남은 빈 시간' };
 const PIN_LABEL = { top: '위', bottom: '아래', left: '왼쪽', right: '오른쪽' };
 const TYPE_LABEL = { bg: '배경', 'clock.digital': '숫자 시계', 'clock.analog': '바늘 시계', ring24: '24시간 고리', text: '글자', 'bind.text': '일정 연결', image: '이미지', shape: '도형', path: '손그림', timeline: '하루 막대' };
 const W = 360, H = 720;
@@ -142,7 +142,11 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
   const box = selected && selected.type !== 'bg' ? selected : null;
   const failText = [...new Set(check.failed)].map(c => CHECK_TEXT[c]).filter(Boolean);
 
+  const retired = retiredBindLayers(d);
   return <section className="design-editor" aria-label="디자인 편집기">
+    {/* 4.15 단계 4: 편집기를 열면 기존 leave.countdown 요소를 경고하고 요소를 골라 교체할 수 있게 한다. */}
+    {retired.length > 0 && <p className="note warn" role="alert">{RETIRED_BIND_TEXT}{' '}
+      <button className="small" onClick={() => dispatch({ type: 'select', id: retired[0] })}>요소 교체</button></p>}
     <div className="editor-top" role="toolbar" aria-label="편집기 위 막대">
       <button onClick={close} aria-label="뒤로">뒤로</button>
       <button onClick={() => dispatch({ type: 'undo' })} disabled={!state.past.length} aria-label="실행 취소">↶</button>
@@ -239,7 +243,13 @@ export default function DesignEditor({ design, bitmaps: initialBitmaps = {}, ass
       {selected.type === 'text' && <label>글자 ({[...selected.text].length}/{EDIT_LIMITS.text}) <textarea value={selected.text} onChange={e => set({ text: e.target.value })} /></label>}
       {selected.type === 'text' && <p className="note">직접 쓴 글자는 디자인의 일부라 공유하면 그대로 전달돼요</p>}
       {selected.type === 'bind.text' && <>
-        <label>연결 <select value={selected.bind} onChange={e => set({ bind: e.target.value })}>{BINDS.map(b => <option key={b} value={b}>{BIND_LABEL[b]}</option>)}</select></label>
+        {/* WP-2·4.15: leave.countdown은 새로 고를 수 없다. 이미 있는 요소는 목록에 '지원 중단'으로만 보이고 경고·교체 버튼을 준다. */}
+        <label>연결 <select value={selected.bind} onChange={e => set({ bind: e.target.value })}>
+          {RETIRED_BINDS.includes(selected.bind) && <option value={selected.bind} disabled>{BIND_LABEL[selected.bind]} (지원 중단)</option>}
+          {PLACEABLE_BINDS.map(b => <option key={b} value={b}>{BIND_LABEL[b]}</option>)}</select></label>
+        {RETIRED_BINDS.includes(selected.bind) && <p className="note warn" role="alert">{RETIRED_BIND_TEXT}{' '}
+          {/* TODO(PRD확인): 교체 대상 기본값은 PRD에 없다. 가장 가까운 '다음 약속까지'(next.countdown)로 바꾼다. */}
+          <button className="small" onClick={() => set({ bind: 'next.countdown' })}>다음 약속까지로 바꾸기</button></p>}
         <label>비었을 때 글자 <input value={selected.empty} onChange={e => set({ empty: e.target.value })} /></label>
       </>}
       {selected.type === 'clock.digital' && <>

@@ -2,10 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- P0-0 L-1 (PRD_v3 17.4, REMOVE-3·13.6): 정확 알람 권한과 출발 재예약용 부팅 수신 권한을 뺐다.
+         TODO(DQ-17): POST_NOTIFICATIONS는 약속 알림(푸시) 결정 전까지 그대로 둔다. 지금 이 권한을 쓰는 코드는 출발 런타임(사용 안 함)뿐이다.
+         TODO(P0-6): RECORD_AUDIO·RecognitionService <queries>는 음성 입력(AI-3) 단계에서 추가한다. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- TODO(DQ-49): exact-alarm policy/permission UI requires user review. No request is launched. -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:allowBackup="true"
@@ -53,13 +53,7 @@
                 <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="application/zip" />
             </intent-filter>
-            <!-- IN-8 방법 1 / IN-1·IN-5: 다른 앱 공유 시트에서 글 받기. 권한·서비스 없음. 원문은 메모리에만(ShareIntakePlugin).
-                 TODO(DQ-69): 방법 1만. TODO(DQ-74): image/*·SEND_MULTIPLE은 한도 승인 전이라 선언하지 않는다. TODO(V73): 카톡 실기기 MIME 확인. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
+            <!-- P0-0 L-1 (REMOVE-1): 다른 앱 공유 시트에서 글 받기(text/plain SEND) 필터를 뺐다. 위 디자인 파일 필터(WP-7)만 남긴다. -->
 
         </activity>
 
@@ -74,18 +68,10 @@
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/ilmoa_wallpaper" />
         </service>
 
-        <receiver android:name=".departure.DepartureAlarmReceiver" android:exported="false" />
-        <receiver android:name=".departure.DepartureActionReceiver" android:exported="false" />
-        <receiver android:name=".departure.DepartureRescheduleReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
-            </intent-filter>
-        </receiver>
-        <receiver android:name=".departure.DepartureWidget" android:exported="false" android:label="일정모아 출발">
+        <!-- P0-0 L-1 (REMOVE-3): 출발 알람·행동·재예약 리시버 3종을 뺐다. 이미 예약된 알람은 DepartureCleanup이 첫 실행 때 취소한다(L-2).
+             L-3: 홈 화면에 놓인 위젯이 깨지지 않도록 같은 리시버 이름을 한 버전 유지하고 지원 종료 화면만 그린다.
+             TODO(L-4, 사용자 확인 후): 다음 버전에서 이 리시버와 위젯 리소스를 지운다. -->
+        <receiver android:name=".departure.DepartureWidget" android:exported="false" android:label="일정모아 (지원 종료)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/departure_widget_info" />
         </receiver>

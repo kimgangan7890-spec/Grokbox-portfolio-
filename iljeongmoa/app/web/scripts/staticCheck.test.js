@@ -1,0 +1,48 @@
+import { describe, it, expect } from "vitest";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph } from "./staticCheck.mjs";
+
+const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// PRD_v3 13.6·6.12 REMOVE-1~4 정적 검사(P0-0 완료 조건).
+describe("13.6 정적 검사", () => {
+  it("현재 저장소는 모든 검사를 통과한다", async () => {
+    const { failures, inputs } = await runStaticChecks(webRoot);
+    expect(failures).toEqual([]);
+    expect(inputs).toContain("src/App.jsx");
+  }, 30000);
+
+  it("번들 글자는 한글이 그대로 남아 문구 검사가 동작한다(주석은 없다)", async () => {
+    const { code } = await bundleGraph(webRoot);
+    expect(code).toContain("직접 입력");
+    expect(code).not.toMatch(/\/\/ TODO/);
+  }, 30000);
+
+  it("v2 매니페스트의 금지 항목을 모두 잡는다", () => {
+    const xml = `<manifest><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+      <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+      <uses-permission android:name="android.permission.READ_CONTACTS" />
+      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+      <uses-permission android:name="android.permission.RECORD_AUDIO" />
+      <activity><intent-filter><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent-filter></activity>
+      <receiver android:name=".departure.DepartureAlarmReceiver" android:exported="false" />
+      <service android:name=".X" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"></service></manifest>`;
+    const f = checkManifest(xml, "m").join("\n");
+    for (const s of ["SCHEDULE_EXACT_ALARM", "ACCESS_FINE_LOCATION", "READ_CONTACTS", "text/plain", "DepartureAlarmReceiver", "BIND_ACCESSIBILITY_SERVICE"])
+      expect(f).toContain(s);
+    expect(f).not.toContain("POST_NOTIFICATIONS");
+    expect(f).not.toContain("RECORD_AUDIO");
+    // 주석 안의 글자와 디자인 파일 SEND 필터는 문제 삼지 않는다.
+    expect(checkManifest(`<manifest><!-- SCHEDULE_EXACT_ALARM --><intent-filter><action android:name="android.intent.action.SEND" />
+      <data android:mimeType="application/vnd.ilmoa.design" /></intent-filter></manifest>`)).toEqual([]);
+  });
+
+  it("플러그인 등록·출발 문구를 잡고 지원 종료 안내는 허용한다", () => {
+    expect(checkMainActivity("registerPlugin(com.ilmoa.app.departure.DeparturePlugin.class);")).toHaveLength(1);
+    expect(checkMainActivity("registerPlugin(com.ilmoa.app.design.DesignFilesPlugin.class);")).toEqual([]);
+    expect(checkBundleText('const a="지금 나가요 · 12:00 출발";')).toHaveLength(1);
+    expect(checkBundleText('const a="출발 카운트다운은 더 이상 지원하지 않아요";')).toEqual([]);
+    expect(checkBundleText('const a="에브리타임 시간표 읽기";')).toHaveLength(1);
+  });
+});

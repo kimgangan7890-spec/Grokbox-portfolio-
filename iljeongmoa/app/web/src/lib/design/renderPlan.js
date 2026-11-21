@@ -1,8 +1,8 @@
 import { readDesign } from './document.js';
 import { checkClock } from './clockCheck.js';
 import { viewport, digitalSize, layerCenter } from './geometry.js';
-import { readSnapshot } from '../snapshot.js';
-import { deviceTimeZone, zonedParts } from '../depart.js';
+import { readSnapshot, rowKey } from '../snapshot.js';
+import { deviceTimeZone, zonedParts } from '../dayTime.js';
 import { polar } from '../ring.js';
 
 const PALETTE = { event: '#7AA2FF', travel: '#FFB86B', prep: '#BE9AFF', free: '#3DDC97', past: '#55606B' };
@@ -118,8 +118,9 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
     } else if (l.type === 'ring24') {
       const r = Math.max(1, Math.min(l.w, l.h) / 2 - s.thickness / 2), p = { ...PALETTE, ...s.palette };
       items.push(arc(r, 0, 1440, '#28323C', s.thickness));
+      // SNAP-3: readSnapshot이 v2의 travel/prep 구간을 free로 바꿔 준다. v3 구간은 event/free뿐이라 점선은 없다(WP-3).
       for (const seg of snap.snapshot?.days.find(day => day.date === local.date)?.segments ?? []) {
-        const dash = seg.kind === 'travel' ? [8, 8] : seg.kind === 'prep' ? [2, 8] : [];
+        const dash = [];
         const endPast = Math.min(local.minute, seg.to), startFuture = Math.max(local.minute, seg.from);
         if (seg.from < endPast) items.push(arc(r, seg.from, endPast - seg.from, p.past, s.thickness, dash));
         if (startFuture < seg.to) items.push(arc(r, startFuture, seg.to - startFuture, p[seg.kind], s.thickness, dash));
@@ -148,7 +149,7 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
         : line(-l.w / 2 + at * l.w, -l.h / 2, -l.w / 2 + at * l.w, l.h / 2, s.color, 5));
     } else if (l.type === 'text') items.push(textItem(l.text, l));
     else if (l.type === 'bind.text') {
-      const row = snap.snapshot?.upcoming.find(r => r.eventId === snap.next?.nextEventId && r.date === zonedParts(snap.next.nextStartAt, tz).date);
+      const row = snap.snapshot?.upcoming.find(r => rowKey(r) === snap.next?.nextEventId && r.date === zonedParts(snap.next.nextStartAt, tz).date);
       let text = '';
       if (l.bind === 'date.today') text = local.date;
       else if (!snap.showSchedule) text = snap.message;
@@ -156,7 +157,8 @@ export function createRenderPlan({ design: input, snapshot = null, now = new Dat
       else if (l.bind === 'next.title') text = row ? (row.title ?? '') : (l.empty || '오늘 일정 없음');
       else if (l.bind === 'next.start') text = row ? hhmm(row.start) : '';
       else if (l.bind === 'next.place') text = row?.place ?? '';
-      else if (l.bind === 'leave.countdown') text = snap.departure?.message ?? '';
+      // 12.4·12.5 규칙 4: 지원 중단. 오류로 빠지지 않고 그 요소만 비워 그린다(4.15 수용 기준).
+      else if (l.bind === 'leave.countdown') text = '';
       else if (l.bind === 'free.today') {
         const m = freeToday(snap.snapshot?.days.find(day => day.date === local.date)?.segments, local.minute);
         text = m === null ? (l.empty || '오늘은 비었어요') : `자정까지 빈 시간 ${duration(m)}`;

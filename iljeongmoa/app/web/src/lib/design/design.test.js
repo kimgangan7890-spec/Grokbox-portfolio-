@@ -135,7 +135,8 @@ describe('render plan data and fallback', () => {
   it('start boundary reselects, ignores all-day and tie uses stable ID', () => {
     const s = sampleSnapshot(); s.upcoming.push({ ...s.upcoming[0], eventId: 'a' }, { ...s.upcoming[0], eventId: 'all', allDay: true, leaveAt: null });
     expect(plan({ snapshot: s }).next.simultaneousCount).toBe(2); expect(plan({ snapshot: s }).next.nextEventId).toBe('a');
-    expect(plan({ snapshot: s, now: new Date('2027-03-04T13:00:00+09:00') }).next.nextEventId).toBe(null);
+    // v3 샘플: 13:00 이후 다음 일정은 내일의 방 약속(eventId null → rowKey 'meetup:<id>', 12.3)
+    expect(plan({ snapshot: s, now: new Date('2027-03-04T13:00:00+09:00') }).next.nextEventId).toBe('meetup:m_sample');
   });
   it('color-only snapshots do not mislabel a hidden title as no appointments', () => {
     const s = sampleSnapshot(); s.privacy = 'color'; delete s.upcoming[0].title; delete s.upcoming[0].place;

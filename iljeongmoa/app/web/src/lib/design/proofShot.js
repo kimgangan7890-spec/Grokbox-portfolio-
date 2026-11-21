@@ -6,7 +6,7 @@ import { createRenderPlan, textItem } from './renderPlan.js';
 import { renderCanvas } from './canvasRenderer.js';
 import { sampleSnapshot } from './samples.js';
 import { createSnapshot } from '../snapshot.js';
-import { deviceTimeZone, zonedParts } from '../depart.js';
+import { deviceTimeZone, zonedParts } from '../dayTime.js';
 
 // TODO(DQ-9): 워터마크 기본값은 PRD 원문 추천 없음. 선택지 첫 번째("작게 기본 켬")를 임시 기본값으로 둔다.
 export const WATERMARK_DEFAULT = true;

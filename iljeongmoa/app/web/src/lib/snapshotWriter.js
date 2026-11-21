@@ -1,20 +1,24 @@
-/* SNAP-2: 앱 수명주기/저장 호출부가 사용할 트리거 경계. 네이티브 연결 전에도 주입해 검증한다. */
+/* SNAP-2: 앱 수명주기/저장 호출부가 사용할 트리거 경계. 네이티브 연결 전에도 주입해 검증한다.
+ * v3(6.10 SNAP-2): travel-updated·meeting-summary-changed 제거, 약속 트리거 3종 추가. 출발 게시(departurePublisher) 없음.
+ */
 import { createSnapshot, isSnapshot, SNAPSHOT_PATH } from "./snapshot.js";
-import { deviceTimeZone } from "./depart.js";
+import { deviceTimeZone } from "./dayTime.js";
 import { withTimeout, FILE_WRITE_TIMEOUT_MS } from "./largeDataStore.js";
 
 export const SNAPSHOT_TRIGGERS = Object.freeze([
   "event-saved", "event-updated", "event-deleted", "pending-confirmed", "settings-changed",
-  "app-foreground", "travel-updated", "meeting-summary-changed", "design-applied", "todos-changed",
+  "app-foreground", "design-applied", "todos-changed",
+  "meetup-linked", "meetup-updated", "room-meetups-refreshed",
 ]);
 
 /** files는 STO-2 createAtomicFileStore. 웹에서는 파일을 쓰지 않는다.
  * store.save 성공 뒤 trigger를 호출하거나 아래 save를 사용한다.
  * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
  * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
+ * readMeetups: 스냅샷에 넣을 방 확정 약속 목록(4.15). TODO(P0-5): ilmoa.v3.roomCache 연결 전에는 빈 목록.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
-  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, departurePublisher = null, onResult = null }) {
+  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, readMeetups = () => [], onResult = null }) {
   const notify = (result) => { try { onResult?.(result); } catch { /* UI listener must not break writing */ } return result; };
   let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
@@ -31,23 +35,13 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
         const state = await store.get();
         // 원본을 읽는 사이 숨김으로 바뀌었으면 쓰지 않는다. 복귀 시 최신 상태로 다시 쓴다.
         if (!active) return { status: "skipped", reason: "app-inactive" };
-        let snapshot = createSnapshot(state, { now: now(), tz: tz() });
+        let meetups = [];
+        try { meetups = (await readMeetups()) ?? []; } catch { meetups = []; }
+        const snapshot = createSnapshot(state, { now: now(), tz: tz(), meetups });
         // TODO(결정필요: 전체 실패 vs 해당 일정만 제외) PRD에 누락 ID 등의 처리 규칙이 없어 전체 갱신 실패를 유지한다.
         if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
-        // DEP-2/3: alarm plan + widget frames are recalculated at every snapshot write (Android only).
-        let prepared = null, departure = null;
-        if (departurePublisher) {
-          try { prepared = await withTimeout(departurePublisher.prepare({ state, snapshot }), writeTimeoutMs); snapshot = prepared.snapshot; }
-          catch { departure = "failed"; }
-        }
         await withTimeout(files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot)), writeTimeoutMs);
-        if (prepared) {
-          try { await withTimeout(departurePublisher.publish({ snapshot, prepared }), writeTimeoutMs); departure = "scheduled"; }
-          catch { departure = "failed"; }
-        }
-        // 스냅샷은 써졌다. 예약 실패는 따로 알려 배너가 "출발 알림을 걸지 못했어요"를 보일 수 있게 한다(DEP-2).
-        if (departure === "failed") return notify({ status: "written", generatedAt: snapshot.generatedAt, departure, message: "출발 알림을 걸지 못했어요" });
-        return notify({ status: "written", generatedAt: snapshot.generatedAt, ...(departure ? { departure } : {}) });
+        return notify({ status: "written", generatedAt: snapshot.generatedAt });
       } catch (error) {
         if (error?.message === "FILE_WRITE_TIMEOUT")
           return { status: "failed", reason: "snapshot-write-timeout", message: "배경화면에 아직 반영되지 않았어요" };

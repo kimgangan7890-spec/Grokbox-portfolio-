@@ -72,6 +72,43 @@ class WallpaperContractTest {
         assertFalse(DesignDocument.read(design(after = listOf(o("id" to "x", "type" to "text", "pin" to "middle"))))!!.list("layers")[1].obj().containsKey("pin"))
         assertNotNull(DesignDocument.read(design(after = listOf(o("id" to "f", "type" to "bind.text", "bind" to "free.today")))))
     }
+    // SNAP-3 (PRD_v3 12.5·12.7): v2·v3 둘 다 읽고, 출발 필드는 무시하며, 방 약속(eventId null)도 다음 일정이 된다.
+    private fun snapshot(version: Int, days: List<Obj>, upcoming: List<Obj>, extra: Obj = emptyMap()): Obj =
+        o("schema" to "ilmoa.snapshot", "version" to version, "generatedAt" to "2027-03-04T00:00:00+09:00", "validUntil" to "2027-03-05T00:00:00+09:00",
+            "tz" to "Asia/Seoul", "privacy" to "title", "days" to days, "upcoming" to upcoming, "counts" to o("todoOpen" to 0)) + extra
+    private val now = Time.iso("2027-03-04T12:00:00+09:00")
+    @Test fun v2SnapshotIsReadWithoutDepartureAndTravelBecomesFree() {
+        val v2 = snapshot(2, listOf(
+            o("date" to "2027-03-04", "segments" to listOf(o("kind" to "free", "from" to 0, "to" to 750), o("kind" to "travel", "from" to 750, "to" to 780, "eventId" to "e1"),
+                o("kind" to "event", "from" to 780, "to" to 840, "eventId" to "e1", "title" to "약속", "tight" to true), o("kind" to "free", "from" to 840, "to" to 1440))),
+            o("date" to "2027-03-05", "segments" to emptyList<Any?>())),
+            listOf(o("eventId" to "e1", "date" to "2027-03-04", "title" to "약속", "start" to 780, "end" to 840, "allDay" to false,
+                "travelMin" to 30, "bufferMin" to 0, "prepMin" to 0, "leaveAt" to 750, "prepAt" to null, "travelQuality" to "manual")), o("meeting" to null))
+        val r = SnapshotReader.read(v2, now, "Asia/Seoul")
+        assertEquals("normal", r.s("status")); assertFalse(r.containsKey("departure"))
+        val segs = r["snapshot"].obj().list("days")[0].obj().list("segments").map { it.obj() }
+        assertEquals(listOf("free", "event", "free"), segs.map { it.s("kind") }); assertEquals(780.0, segs[0].n("to"), 0.0); assertFalse(segs[1].containsKey("tight"))
+        assertEquals("e1", r["next"].obj()["nextEventId"])
+        val design = design(after = listOf(o("id" to "leave", "type" to "bind.text", "bind" to "leave.countdown", "x" to 500, "y" to 900, "w" to 800, "h" to 120, "style" to o("size" to 48))))
+        val plan = RenderPlan.create(o("design" to design, "snapshot" to v2, "now" to "2027-03-04T12:30:00+09:00", "tz" to "Asia/Seoul", "width" to 1000, "height" to 2000))
+        assertEquals("normal", plan.s("snapshotStatus"))
+        assertTrue(plan.list("commands").map { it.obj() }.first { it.s("id") == "leave" }.list("items").isEmpty())
+    }
+    @Test fun v3RoomMeetupWithoutEventIdIsNextAndDepartureFieldsAreIgnored() {
+        val v3 = snapshot(3, listOf(
+            o("date" to "2027-03-04", "segments" to listOf(o("kind" to "free", "from" to 0, "to" to 840), o("kind" to "event", "from" to 840, "to" to 930, "meetup" to true, "title" to "모임", "source" to "room"), o("kind" to "free", "from" to 930, "to" to 1440))),
+            o("date" to "2027-03-05", "segments" to emptyList<Any?>())),
+            listOf(o("eventId" to null, "date" to "2027-03-04", "title" to "모임", "start" to 840, "end" to 930, "allDay" to false, "source" to "room", "kind" to "meetup", "meetupId" to "m_1",
+                "leaveAt" to "not-a-minute")))
+        val r = SnapshotReader.read(v3, now, "Asia/Seoul")
+        assertEquals("normal", r.s("status")); assertEquals("meetup:m_1", r["next"].obj()["nextEventId"])
+        val design = design(after = listOf(o("id" to "title", "type" to "bind.text", "bind" to "next.title", "x" to 500, "y" to 900, "w" to 800, "h" to 120, "style" to o("size" to 48))))
+        val plan = RenderPlan.create(o("design" to design, "snapshot" to v3, "now" to now, "tz" to "Asia/Seoul", "width" to 1000, "height" to 2000))
+        assertEquals("모임", plan.list("commands").map { it.obj() }.first { it.s("id") == "title" }.list("items")[0].obj().s("text"))
+        // eventId도 meetupId도 없는 행·v1 파일은 깨진 파일이다.
+        assertEquals("broken", SnapshotReader.read(v3 + ("upcoming" to listOf(o("eventId" to null, "date" to "2027-03-04", "start" to 840, "end" to 930, "allDay" to false))), now, "Asia/Seoul").s("status"))
+        assertEquals("broken", SnapshotReader.read(v3 + ("version" to 1), now, "Asia/Seoul").s("status"))
+    }
     @Test fun dstWallTimesMatchSharedContract() {
         assertEquals(Time.iso("2027-11-07T05:30:00Z"), Time.timestamp("2027-11-07", 90.0, "America/New_York"))
         try { Time.timestamp("2027-03-14", 150.0, "America/New_York"); fail("nonexistent wall time must fail") } catch (_: IllegalStateException) { }

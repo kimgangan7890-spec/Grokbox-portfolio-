@@ -1,8 +1,26 @@
 import { describe, it, expect } from "vitest";
 import {
-  hhmm, mins, span, normTime, normDate, normMin, fmtDur, splitList, occursOn, dayList, chained, departMin,
-  clashSet, freeTime, upcomingDepartures, assignLanes, hourRange, weekKeys, bufferOf,
+  hhmm, mins, span, normTime, normDate, normMin, fmtDur, splitList, occursOn, dayList,
+  clashSet, freeTime, assignLanes, hourRange, weekKeys, SRC, INPUT_SOURCES, inputSource,
 } from "./time.js";
+import * as time from "./time.js";
+// P0-0(17.3): 출발 함수는 time.js에서 빠져 레거시 depart.js(L-4 삭제 대상)로 옮겼다. 그 전까지 회귀 확인에 쓴다(18.4).
+import { chained, departMin, upcomingDepartures, bufferOf } from "./depart.js";
+
+describe("v3 time.js 정리 (17.3·REMOVE-4)", () => {
+  it("출발 함수(departMin·upcomingDepartures·chained·bufferOf)는 time.js에 없다", () => {
+    for (const name of ["departMin", "upcomingDepartures", "chained", "bufferOf", "DEFAULT_BUFFER"]) expect(time[name]).toBeUndefined();
+  });
+  it("SRC.meetup이 있고 기존 eta 라벨은 표시용으로 남는다", () => {
+    expect(SRC.meetup).toBe("약속");
+    expect(SRC.eta).toBe("에타");
+  });
+  it("새 입력 출처 목록에 eta가 없고 eta 입력은 other로 바뀐다", () => {
+    expect(INPUT_SOURCES).not.toContain("eta");
+    expect(inputSource("eta")).toBe("other");
+    expect(inputSource("manual")).toBe("manual");
+  });
+});
 
 const ev = (o) => ({ id: Math.random().toString(36), title: "x", source: "manual", ...o });
 const NOW = new Date(2026, 10, 5, 10, 0); // 2026-11-05(목) 10:00
@@ -119,10 +137,9 @@ describe("freeTime", () => {
     expect(r.from).toBe(600);
     expect(r.free).toBe(1440 - 600);
   });
-  it("출발 구간(이동+여유)도 바쁜 시간", () => {
+  it("v3: 이동 시간이 있어도 일정 시간만 바쁜 시간(출발 구간 없음)", () => {
     const e = ev({ date: "2026-11-06", start: "13:00", end: "14:00", travelMin: 40 });
-    // 출발 12:00 → 12:00~14:00 바쁨 = 120분
-    expect(freeTime("2026-11-06", [e], ctx([e])).free).toBe(960 - 120);
+    expect(freeTime("2026-11-06", [e], ctx([e])).free).toBe(960 - 60);
   });
   it("겹치는 일정은 한 번만 센다", () => {
     const a = ev({ date: "2026-11-06", start: "09:00", end: "11:00" }), b = ev({ date: "2026-11-06", start: "10:00", end: "12:00" });
@@ -164,10 +181,10 @@ describe("레이아웃", () => {
     expect(laneOf.get(b)).toBe(1);
     expect(laneOf.get(c)).toBe(0);
   });
-  it("시간 범위는 기본 8~22, 이른 출발·늦은 일정에 맞춰 늘어난다", () => {
-    expect(hourRange([], KEY, [], 20)).toEqual([8, 22]);
-    const e = ev({ date: KEY, start: "08:30", end: "23:10", travelMin: 60 });
-    expect(hourRange([e], KEY, [e], 20)).toEqual([7, 24]);
+  it("시간 범위는 기본 8~22, 이른·늦은 일정에 맞춰 늘어나고 이동 시간은 보지 않는다", () => {
+    expect(hourRange([])).toEqual([8, 22]);
+    const e = ev({ date: KEY, start: "07:30", end: "23:10", travelMin: 60 });
+    expect(hourRange([e])).toEqual([7, 24]);
   });
   it("weekKeys 는 일요일부터 7일", () => {
     expect(weekKeys("2026-11-05")).toEqual([
