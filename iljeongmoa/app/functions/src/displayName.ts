@@ -1,4 +1,4 @@
-import { ServerError } from "./errors.js";
+import { ServerError } from "./errors";
 
 /**
  * PRD_v3 AUTH-1 규칙 5: 표시 이름 1~20자, 줄바꿈·제어문자 금지.
@@ -11,7 +11,11 @@ export const DISPLAY_NAME_MAX = 20;
 const FORBIDDEN = new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]");
 
 /** 정규화(NFC, 앞뒤 공백 제거)한 이름 또는 문제 종류("type"|"empty"|"too-long"|"control") */
-export function checkDisplayName(raw) {
+export type DisplayNameCheck =
+  | { ok: true; value: string }
+  | { ok: false; problem: "type" | "empty" | "too-long" | "control" };
+
+export function checkDisplayName(raw: unknown): DisplayNameCheck {
   if (typeof raw !== "string") return { ok: false, problem: "type" };
   if (FORBIDDEN.test(raw)) return { ok: false, problem: "control" };
   const value = raw.normalize("NFC").trim();
@@ -20,7 +24,7 @@ export function checkDisplayName(raw) {
   return { ok: true, value };
 }
 
-export function validateDisplayName(raw) {
+export function validateDisplayName(raw: unknown): string {
   const r = checkDisplayName(raw);
   if (!r.ok) {
     throw new ServerError("INVALID_ARGUMENT", "표시 이름은 줄바꿈·제어문자 없이 1~20자여야 한다", { problem: r.problem });

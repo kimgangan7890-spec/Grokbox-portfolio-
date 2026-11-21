@@ -1,21 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { checkDisplayName, validateDisplayName } from "../src/logic/displayName.js";
-import { ServerError } from "../src/logic/errors.js";
-import { handleRenameDisplayName, MAX_RENAME_WRITES, planRename } from "../src/logic/rename.js";
+import { checkDisplayName, validateDisplayName } from "../src/displayName";
+import { ServerError } from "../src/errors";
+import { handleRenameDisplayName, MAX_RENAME_WRITES, planRename } from "../src/rename";
+import type { MemberRef, RenameStore, RenameTx, RenameWrite } from "../src/rename";
+
+type Doc = Record<string, any>;
 
 /** 메모리 저장소. transact 안에서 읽고, update는 커밋 시점에 한꺼번에 반영한다(실패하면 반영 없음). */
-function fakeStore({ users = {}, members = {} } = {}) {
-  const docs = { ...users };
+function fakeStore({ users = {}, members = {} }: { users?: Record<string, Doc>; members?: Record<string, Partial<MemberRef>[]> } = {}) {
+  const docs: Record<string, Doc> = { ...users };
   const log = { commits: 0 };
-  return {
+  const store = {
     docs,
     log,
-    async transact(fn) {
-      const pending = [];
-      const tx = {
+    async transact<T>(fn: (tx: RenameTx) => Promise<T>): Promise<T> {
+      const pending: RenameWrite[] = [];
+      const tx: RenameTx = {
         getUser: async (uid) => (docs[`users/${uid}`] ? { ...docs[`users/${uid}`] } : null),
-        listMembers: async (uid) => (members[uid] ?? []).map((m) => ({ ...m })),
-        update: (w) => pending.push(...w),
+        listMembers: async (uid) => (members[uid] ?? []).map((m) => ({ ...m }) as MemberRef),
+        update: (w) => void pending.push(...w),
       };
       const r = await fn(tx);
       if (pending.length) log.commits++;
@@ -23,9 +26,10 @@ function fakeStore({ users = {}, members = {} } = {}) {
       return r;
     },
   };
+  return store satisfies RenameStore;
 }
 
-const code = async (p) => {
+const code = async (p: Promise<unknown>) => {
   try { await p; } catch (e) { return e instanceof ServerError ? e.code : "other"; }
   return "no-error";
 };

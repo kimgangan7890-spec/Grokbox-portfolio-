@@ -32,4 +32,16 @@ node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only fires
 ## 메모
 
 - T-78(미공유 멤버가 남의 바쁨·제목 읽기)은 DQ-34 결정 전 기본 (가)=허용으로 쓰여 있다. (나)로 정해지면 `canReadShared`와 이 테스트 기대값을 함께 바꾼다.
-- 이 테스트는 아직 에뮬레이터로 실행하지 않았다(작성자 환경에 Java 없음). 첫 실행 결과를 확인해야 한다.
+- 규칙 테스트는 에뮬레이터에서 94/94 통과했다(ce390b1 기준).
+
+## 서버 함수 (`app/functions`, TypeScript)
+
+- 서버 코드는 `app/functions` 한 곳뿐이다. `firebase.json`의 functions source가 `../app/functions`이고, 배포 전에 `npm run build`(tsc → `lib/`)가 돈다.
+- 타입 검사: `cd app/functions && node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit`
+- 테스트(에뮬레이터 필요, 기존 v2 규칙 테스트 `test/rules.test.ts`가 8080 포트를 쓴다): 이 폴더에서
+  `node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --only firestore --project demo-ilmoa --config ../app/firebase.json "cd ../app/functions && node node_modules/vitest/vitest.mjs run"`
+
+## Android 빌드 주의
+
+- `@capacitor-firebase/authentication`이 `com.google.android.libraries.identity.googleid:googleid:1.1.0`을 끌어온다. 처음 한 번은 `--offline` 없이 `./gradlew testDebugUnitTest assembleDebug`로 받아 두어야 하고, 캐시가 생긴 뒤에는 `--offline`으로 돌려도 된다.
+- 새 워크트리에서는 gitignore된 `app/web/android/capacitor-cordova-android-plugins`를 main 워크트리에서 복사해 와야 gradle이 `cordova.variables.gradle`을 찾는다.

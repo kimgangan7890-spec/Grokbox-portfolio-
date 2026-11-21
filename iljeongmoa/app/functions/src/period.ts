@@ -42,6 +42,18 @@ export function semesterPeriod(now: Date, semesters: SemesterDef[]): Period {
   return monthPeriod(now);
 }
 
+/**
+ * PRD_v3 10.7: KST 하루 기간. 키 "YYYY-MM-DD", resetsAt = 다음 날 00:00 KST.
+ * 기기 시간과 무관하게 서버 시각(now)으로만 계산한다(AI-5). 한국은 일광 절약 시간이 없어 +9시간 고정.
+ */
+export function dayPeriod(now: Date): Period {
+  const k = new Date(now.getTime() + KST_OFFSET_MS);
+  const y = k.getUTCFullYear(), m = k.getUTCMonth(), d = k.getUTCDate();
+  const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return { key, resetsAt: new Date(Date.UTC(y, m, d + 1) - KST_OFFSET_MS) };
+}
+
 export function periodFor(window: Window, now: Date, semesters: SemesterDef[]): Period {
+  if (window === "day") return dayPeriod(now);
   return window === "month" ? monthPeriod(now) : semesterPeriod(now, semesters);
 }
