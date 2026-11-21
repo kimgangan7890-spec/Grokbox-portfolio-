@@ -58,7 +58,7 @@ describe("S-10 방 목록 · S-11 방 만들기", () => {
     expect(m.ctl.getState().screen).toBe("detail");
     expect(h).toContain("독서모임");
     expect(h).toContain("내 시간표는 아직 공유되지 않았어요");
-    expect(h).toContain('data-testid="placeholder-meetups"'); expect(h).toContain('data-testid="placeholder-free"');
+    expect(h).toContain('data-testid="placeholder-meetups"'); expect(h).toContain('data-testid="free-alone"'); // 3/4: 빈 시간 자리표시는 실제 구역으로 바뀌었다(공유 중인 다른 멤버가 없으면 안내)
     expect(h).toContain("준비 중이에요.");
     expect(h).toContain("나 (나)"); expect(h).toContain("방장");
     expect(m.ctl.getState().rooms.map((r) => r.name)).toEqual(["독서모임"]);

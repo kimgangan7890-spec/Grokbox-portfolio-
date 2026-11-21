@@ -5,10 +5,11 @@ import { checkDisplayName } from "../lib/server/users.js";
 import { getSharedServer } from "../lib/server/shared.js";
 import { agoLabel } from "../lib/share/status.js";
 import { getAppEvents, getAppShare } from "../lib/share/appShare.js";
+import FreePanel from "./FreePanel.jsx";
 
 /*
- * 방 탭: S-10 목록, S-11 만들기, S-12 상세, S-13 공유 미리보기, S-18 초대, S-19 참여 확인, S-20·S-21 설정·멤버 관리.
- * 빈 시간·약속은 이후 단계(P0-4~)라 "준비 중" 자리만 둔다. 상태·동작은 roomsController가 갖는다.
+ * 방 탭: S-10 목록, S-11 만들기, S-12 상세(함께 비는 시간은 FreePanel), S-13 공유 미리보기, S-18 초대, S-19 참여 확인, S-20·S-21 설정·멤버 관리.
+ * 약속은 이후 단계(P0-5)라 "준비 중" 자리만 둔다. 상태·동작은 roomsController가 갖는다.
  * share: 공유 엔진(앱 전체가 하나를 같이 쓴다. server를 직접 줄 때는 생략하면 그 서버로 따로 만든다).
  * getEvents·applyTitleShare: 내 로컬 일정 읽기와 일정별 제목 공개 덮어쓰기 저장(App이 넘긴다).
  */
@@ -53,7 +54,7 @@ export function RoomsView({ state: s, actions: a, copy }) {
   switch (s.screen) {
     case "create": return <CreateRoom s={s} a={a} />;
     case "join": return <JoinRoom s={s} a={a} />;
-    case "detail": return <RoomDetail s={s} a={a} />;
+    case "detail": return <RoomDetail s={s} a={a} copy={copy} />;
     case "sharePreview": return <SharePreview s={s} a={a} />;
     case "invite": return <Invite s={s} a={a} copy={copy} />;
     case "settings": return <Settings s={s} a={a} />;
@@ -221,7 +222,7 @@ function JoinRoom({ s, a }) {
 }
 
 // ---- S-12 방 상세
-function RoomDetail({ s, a }) {
+function RoomDetail({ s, a, copy }) {
   const d = s.detail;
   if (!d) return <section><Back a={a} label="← 방 목록" />{s.error ? <ErrorLine error={s.error} /> : <p className="empty">불러오는 중…</p>}</section>;
   const { room, members, me } = d;
@@ -239,7 +240,7 @@ function RoomDetail({ s, a }) {
       <h2>다음 약속</h2>
       <p className="empty" data-testid="placeholder-meetups">준비 중이에요.</p>
       <h2>함께 비는 시간</h2>
-      <p className="empty" data-testid="placeholder-free">준비 중이에요.</p>
+      {closed ? <p className="empty" data-testid="free-closed">닫힌 방에서는 빈 시간을 볼 수 없어요.</p> : <FreePanel s={s} a={a} copy={copy} />}
       <h2>멤버</h2>
       <ul className="task-list">
         {members.map((m) => (
