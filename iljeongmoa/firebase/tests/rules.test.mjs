@@ -213,6 +213,26 @@ try {
     await setDoc(doc(db('m1'), 'rooms/r1/meetups/n1'), meetupBase('m1'));
   });
   await t('T-71 메모에 displayName 키 포함', 'DENY', () => setDoc(doc(db('m3'), 'rooms/r1/meetups/mt1/notes/m3'), note('m3', { displayName: '준호' })));
+  // ----- P0-5 1/5 보강: 수용 기준(MEETUP-1·3, NOTE-1·2)에 대응하는 테스트가 없던 항목. 번호는 기존 번호에 문자를 붙인다. -----
+  await t('T-27b 같은 ID로 약속 두 번 생성(같은 내용 setDoc 두 번) → 두 번째 거절', 'DENY', async () => {
+    await setDoc(doc(db('m1'), 'rooms/r1/meetups/n1'), meetupBase('m1')); // 첫 번째는 허용되어야 한다(아래에서 확인)
+    const first = await admin((d) => getDoc(doc(d, 'rooms/r1/meetups/n1')));
+    if (!first.exists()) throw new Error('first create missing');
+    await setDoc(doc(db('m1'), 'rooms/r1/meetups/n1'), meetupBase('m1'));
+  });
+  await t('T-27c 닫힌 방에 약속 생성', 'DENY', () => setDoc(doc(db('mc'), 'rooms/rc/meetups/n1'), meetupBase('mc')));
+  await t('T-27d 약속 생성에 address 키 포함', 'DENY', () => setDoc(doc(db('m1'), 'rooms/r1/meetups/n1'), meetupBase('m1', { address: '서울시 어딘가' })));
+  await t('T-33b 두 사람이 같은 version(1→2)으로 차례로 변경 → 둘째 거절', 'DENY', async () => {
+    await updateDoc(doc(db('m1'), 'rooms/r1/meetups/mt3'), meetupEdit('m1', 2, { title: '수연 수정' })); // 첫째는 허용
+    const cur = await admin((d) => getDoc(doc(d, 'rooms/r1/meetups/mt3')));
+    if (cur.data().version !== 2) throw new Error('first update not applied');
+    await updateDoc(doc(db('owner'), 'rooms/r1/meetups/mt3'), meetupEdit('owner', 2, { title: '방장 수정' })); // 같은 version 2 → 거절
+  });
+  await t('T-33c 작성자가 취소(status cancelled, cancelledAt = 서버 시각, version +1)', 'ALLOW', () => updateDoc(doc(db('m1'), 'rooms/r1/meetups/mt3'), meetupEdit('m1', 2, { status: 'cancelled', cancelledAt: serverTimestamp() })));
+  await t('T-33d 취소인데 cancelledAt이 과거 시각', 'DENY', () => updateDoc(doc(db('m1'), 'rooms/r1/meetups/mt3'), meetupEdit('m1', 2, { status: 'cancelled', cancelledAt: T(0) })));
+  await t('T-40b 메모에 lat 키 포함', 'DENY', () => setDoc(doc(db('m3'), 'rooms/r1/meetups/mt1/notes/m3'), note('m3', { lat: 37.5 })));
+  await t('T-40c 본인 메모 수정(text 변경)', 'ALLOW', () => setDoc(doc(db('m1'), 'rooms/r1/meetups/mt1/notes/m1'), note('m1', { text: '5분 늦어요' })));
+  await t('T-40d 본인 메모 삭제', 'ALLOW', () => deleteDoc(doc(db('m1'), 'rooms/r1/meetups/mt1/notes/m1')));
   await t('T-72a freeBusy blocks에 글자 포함', 'DENY', () => shareBatch('m2', 4, { blocks: '29386620-29386740,병원 진료' }));
   await t('T-72b freeBusy blocks를 배열로', 'DENY', () => shareBatch('m2', 4, { blocks: [{ s: 110, e: 120, t: '병원 진료' }, '비밀 제목'] }));
   await t('T-73 freeBusy blocks 500구간(8,999자) 정상', 'ALLOW', () => shareBatch('m2', 4, { blocks: nBlocks(500) }));

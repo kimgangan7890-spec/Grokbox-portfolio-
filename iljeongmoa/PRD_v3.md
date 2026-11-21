@@ -1748,6 +1748,7 @@
 
 - TTL 정책 필드: `usageRequests.expiresAt`([보고] 기존), `usage.expiresAt`, `notes.expiresAt`, `meetups.expiresAt`, `invites.expiresAt`, `accountDeletions.expiresAt`, `opsCounters.expiresAt`, `rateLimits.expiresAt`.
 - [보고] 현재 `app/firebase.json`에는 `firestore.indexes` 설정이 없다. 인덱스 파일 추가는 구현 단계의 변경이다.
+- [구현 메모, P0-5 1/5] `firebase/firestore.indexes.json`에 `meetups` `status ASC + endAt ASC`만 넣었다(`onMeetupWritten` 집계용). `endAt` 단일 필드 오름·내림은 자동 인덱스라 파일에 없다. 나머지 행(notes·members 컬렉션 그룹)은 해당 기능 단계에서 추가한다.
 
 ### 7.13 로컬 저장 — `ilmoa.v2` → `ilmoa.v3`
 

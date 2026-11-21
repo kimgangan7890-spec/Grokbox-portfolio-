@@ -8,6 +8,7 @@ import { createRenameStore } from "./renameStore";
 import { handleCloseRoom, handleLeaveRoom, handleListInvites, handleRemoveMember, handleRenameRoom, handleRevokeInvite, handleTransferOwnership } from "./roomAdmin";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { handleMemberWritten } from "./sharingCount";
+import { handleMeetupWritten } from "./meetupSummary";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -86,5 +87,10 @@ export const listInvites = onCall(opts, (req) => roomCall(() => handleListInvite
 export const onMemberWritten = onDocumentWritten({ document: "rooms/{roomId}/members/{uid}", region: opts.region, retry: true }, (event) =>
   handleMemberWritten(getFirestore(), event.params.roomId, event.data?.before.data(), event.data?.after.data()).then(() => undefined),
 );
+// ---------- 약속 요약 트리거 (P0-5 1/5) ----------
+// 약속 쓰기마다 방의 upcomingMeetupCount·nextMeetup을 다시 세고, endAt이 바뀌면 메모 expiresAt을 새 endAt + 12시간으로 쓴다. 다시 세기는 멱등이라 retry를 켜도 안전하다.
+export const onMeetupWritten = onDocumentWritten({ document: "rooms/{roomId}/meetups/{meetupId}", region: opts.region, retry: true }, (event) =>
+  handleMeetupWritten(getFirestore(), event.params.roomId, event.params.meetupId, event.data?.before.data(), event.data?.after.data()).then(() => undefined),
+);
 
-export const renameRoom = onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));
+export const renameRoom =onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));
