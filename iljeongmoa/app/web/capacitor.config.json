@@ -1,5 +1,11 @@
 {
   "appId": "com.ilmoa.app",
   "appName": "일정모아",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
 }

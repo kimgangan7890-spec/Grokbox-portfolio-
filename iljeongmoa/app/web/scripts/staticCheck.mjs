@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* PRD_v3 13.6·6.12(REMOVE-1~4) 정적 검사 — P0-0 L-1(진입점 분리) 확인용.
  *
- * 1) 매니페스트: 금지 권한 문자열 없음, 실행 중 요청 권한(위험 권한)은 RECORD_AUDIO·POST_NOTIFICATIONS뿐,
+ * 1) 매니페스트(앱 main·debug 변형 포함): 금지 권한 문자열 없음, 실행 중 요청 권한(위험 권한)은 RECORD_AUDIO·POST_NOTIFICATIONS뿐,
  *    text/plain SEND 필터 없음, 출발 리시버 없음, 알림 접근·접근성 서비스 선언 없음.
  *    앱 매니페스트와 capacitor.settings.gradle에 연결된 플러그인 매니페스트를 함께 본다.
  *    TODO(13.6 "릴리스 빌드 매니페스트"): 빌드 도구가 없는 환경이라 병합 매니페스트(build/intermediates)는 있으면만 본다.
@@ -112,7 +112,7 @@ async function mergedManifests(webRoot) {
   const found = [];
   const walk = async (dir) => { for (const e of await readdir(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) await walk(p); else if (e.name === "AndroidManifest.xml" && /release/i.test(p)) found.push(p);
+    if (e.isDirectory()) await walk(p); else if (e.name === "AndroidManifest.xml" && /release|debug/i.test(p)) found.push(p);
   } };
   await walk(base);
   return found;
@@ -133,12 +133,26 @@ export async function bundleGraph(webRoot) {
   return { inputs, code };
 }
 
-export async function runStaticChecks(webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")) {
+/** 앱 매니페스트(main)와 debug 변형 매니페스트(src/debug, 있으면). 디버그 빌드에만 권한을 얹는 우회를 막는다. */
+export function appManifestPaths(webRoot) {
+  const src = path.join(webRoot, "android", "app", "src");
+  const found = [{ file: path.join(src, "main", "AndroidManifest.xml"), label: "app AndroidManifest.xml" }];
+  const debug = path.join(src, "debug", "AndroidManifest.xml");
+  if (existsSync(debug)) found.push({ file: debug, label: "app debug AndroidManifest.xml" });
+  return found;
+}
+
+/** 매니페스트만 검사: 앱(main·debug), 연결된 플러그인, 병합 결과(release·debug, 있으면). */
+export async function checkAllManifests(webRoot) {
   const failures = [];
-  const manifest = path.join(webRoot, "android", "app", "src", "main", "AndroidManifest.xml");
-  failures.push(...checkManifest(await readFile(manifest, "utf8"), "app AndroidManifest.xml"));
+  for (const { file, label } of appManifestPaths(webRoot)) failures.push(...checkManifest(await readFile(file, "utf8"), label));
   for (const p of [...await pluginManifests(webRoot), ...await mergedManifests(webRoot)])
     failures.push(...checkManifest(await readFile(p, "utf8"), path.relative(webRoot, p)));
+  return failures;
+}
+
+export async function runStaticChecks(webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")) {
+  const failures = [...await checkAllManifests(webRoot)];
   const main = path.join(webRoot, "android", "app", "src", "main", "java", "com", "ilmoa", "app", "MainActivity.java");
   failures.push(...checkMainActivity(await readFile(main, "utf8")));
 

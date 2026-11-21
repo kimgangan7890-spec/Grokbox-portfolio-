@@ -1,0 +1,8 @@
+<!-- 정적 검사 테스트용: 디버그 매니페스트에만 얹은 금지 권한과 출발 리시버 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <application>
+        <receiver android:name=".departure.DepartureAlarmReceiver" android:exported="false" />
+    </application>
+</manifest>

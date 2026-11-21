@@ -1,7 +1,34 @@
 import { describe, it, expect } from "vitest";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph } from "./staticCheck.mjs";
+import { runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph, appManifestPaths, checkAllManifests } from "./staticCheck.mjs";
+
+const fixture = (name) => path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "debugManifest", name);
+
+// 제안 4: 디버그 빌드 변형 매니페스트(src/debug)도 검사한다.
+describe("debug 매니페스트 검사", () => {
+  it("src/debug가 있으면 검사 대상에 들어가고 없으면 main만 본다", () => {
+    expect(appManifestPaths(fixture("ok")).map((m) => m.label)).toEqual(["app AndroidManifest.xml", "app debug AndroidManifest.xml"]);
+    expect(appManifestPaths(fixture("nodebug")).map((m) => m.label)).toEqual(["app AndroidManifest.xml"]);
+  });
+
+  it("debug 매니페스트에만 있는 금지 권한·출발 리시버를 잡는다", async () => {
+    const f = (await checkAllManifests(fixture("bad"))).join("\n");
+    expect(f).toContain("app debug AndroidManifest.xml: 금지 문자열 ACCESS_FINE_LOCATION");
+    expect(f).toContain("app debug AndroidManifest.xml: 허용되지 않은 실행 중 요청 권한 READ_CONTACTS");
+    expect(f).toContain("출발 리시버");
+    expect(f).not.toContain("app AndroidManifest.xml: ");
+  });
+
+  it("허용 권한(RECORD_AUDIO)만 있는 debug 매니페스트와 debug가 없는 경우는 통과", async () => {
+    expect(await checkAllManifests(fixture("ok"))).toEqual([]);
+    expect(await checkAllManifests(fixture("nodebug"))).toEqual([]);
+  });
+
+  it("현재 저장소의 앱 매니페스트 검사 경로에 main이 항상 들어간다", () => {
+    expect(appManifestPaths(webRoot)[0].label).toBe("app AndroidManifest.xml");
+  });
+});
 
 const webRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 

@@ -3300,6 +3300,7 @@ export function dayPeriod(now: Date): Period {
 | L-4 | 17장 "삭제" 파일 삭제 커밋 | **사용자 확인 후 별도 커밋**, L-2 버전이 충분히 퍼진 뒤 |
 | L-5 | `legacy.kept` 정리 | DQ-31 |
 
+- L-4 삭제 목록에 포함하는 레거시 테스트 7개 [보고: P0-0에서 `app/web/vite.config.js`의 `LEGACY_EXCLUDED_TESTS`로 실행 대상에서 뺐고 파일은 남겨 둠]: `src/components/departureBanner.test.js`, `src/components/departureStatusBanner.test.js`, `src/lib/departureStatus.test.js`, `src/lib/departureBridge.test.js`, `src/lib/departureWidget.test.js`, `src/lib/departureFixtures/parity.test.js`, `src/lib/meeting/liveLinking.test.js`. L-4 삭제 커밋에서 짝 파일과 함께 지우고 `LEGACY_EXCLUDED_TESTS` 목록(TODO(DQ-31))도 같이 지운다.
 - `feat/axis3-p1`(`a80c574`)은 [확정] 보류. 병합·리베이스·삭제하지 않는다. v3 브랜치와 충돌 해결도 하지 않는다.
 
 ### 18.4 기존 테스트 처리
@@ -3369,6 +3370,12 @@ export function dayPeriod(now: Date): Period {
 | DQ-16 약속 권한 | P0-5 규칙 |
 
 - 그 밖의 DQ는 제안 기본값으로 진행할 수 있으며, 결정이 바뀌면 해당 기능만 고친다.
+
+### 19.5 사용자 실기기 확인 항목
+
+코드·단위 테스트로는 판정할 수 없어 사용자가 실기기에서 확인할 항목의 모음이다(각 기능의 수용 기준에도 따로 있다).
+
+- **DepartureCleanup(L-2) 실기기 확인** [제안]: v2(출발 알람 예약 상태)를 설치한 기기에 v3 빌드를 덮어 설치하고 첫 실행한 뒤, ① 예약돼 있던 출발 알람이 울리지 않는다 ② 알림 서랍·채널 목록에 출발 알림·`departure-sound` 채널이 남지 않는다 ③ 기존 출발 위젯은 지원 종료 안내가 보이고 누르면 앱이 열린다. `DepartureCleanup.kt`는 단위 테스트가 어려운 `AlarmManager`·`NotificationManager` 호출이라 실기기가 유일한 확인 수단이다. L-4 삭제 커밋 전에 한 번 확인한다.
 
 ## 20. 위험과 대응
 

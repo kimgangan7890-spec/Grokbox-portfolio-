@@ -1,0 +1,63 @@
+/*
+ * 실제 Firebase SDK 연결. 어댑터가 받는 backend·native 모양으로 SDK를 감싼다.
+ * 앱 진입점은 아직 이 파일을 부르지 않는다(P0-2 화면이 index.js의 createFirebaseServer를 부를 때만 로드된다).
+ * 에뮬레이터 모드(config.mode === "emulator")면 auth 9099·firestore 8085·functions 5001에 붙는다.
+ */
+import { Capacitor } from "@capacitor/core";
+import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
+import { FirebaseAppCheck } from "@capacitor-firebase/app-check";
+import { getApp, getApps, initializeApp } from "firebase/app";
+import { CustomProvider, ReCaptchaV3Provider, initializeAppCheck } from "firebase/app-check";
+import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
+import { connectFirestoreEmulator, doc, getDoc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
+
+const APP_NAME = "teum";
+
+export function createFirebaseBackends(config) {
+  const app = getApps().some((a) => a.name === APP_NAME) ? getApp(APP_NAME) : initializeApp({ ...config.firebaseOptions }, APP_NAME);
+  const native = Capacitor.isNativePlatform();
+
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const fns = getFunctions(app, config.region);
+  if (config.mode === "emulator") {
+    const { host, auth: authPort, firestore, functions } = config.emulator;
+    connectAuthEmulator(auth, `http://${host}:${authPort}`, { disableWarnings: true });
+    connectFirestoreEmulator(db, host, firestore);
+    connectFunctionsEmulator(fns, host, functions);
+  }
+
+  const authBackend = {
+    onAuthStateChanged: (cb) => onAuthStateChanged(auth, cb),
+    signInWithGoogleIdToken: async (idToken) => (await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))).user,
+    signInWithGooglePopup: async () => (await signInWithPopup(auth, new GoogleAuthProvider())).user,
+    signOut: () => signOut(auth),
+    getIdToken: async (force) => (auth.currentUser ? auth.currentUser.getIdToken(force) : null),
+  };
+
+  const snap = (s) => ({ exists: s.exists(), data: s.exists() ? s.data() : null });
+  const firestoreBackend = {
+    getDoc: async (path) => snap(await getDoc(doc(db, path))),
+    setDoc: (path, data) => setDoc(doc(db, path), data),
+    updateDoc: (path, data) => updateDoc(doc(db, path), data),
+    serverTimestamp,
+    onSnapshot: (path, cb) => onSnapshot(doc(db, path), (s) => cb(snap(s))),
+  };
+
+  const functionsBackend = { callable: async (name, data) => (await httpsCallable(fns, name)(data)).data };
+
+  const initWeb = async ({ provider, siteKey }) => {
+    initializeAppCheck(app, {
+      provider: provider ? new CustomProvider(provider) : new ReCaptchaV3Provider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  };
+
+  return {
+    authBackend, firestoreBackend, functionsBackend, initWeb,
+    // 네이티브(안드로이드 앱)에서만 플러그인을 쓴다. 브라우저에서는 null.
+    nativeAuth: native ? FirebaseAuthentication : null,
+    nativeAppCheck: native ? FirebaseAppCheck : null,
+  };
+}

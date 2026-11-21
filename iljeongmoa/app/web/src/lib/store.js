@@ -137,6 +137,8 @@ export function createLocalStore(storage = globalThis.localStorage, { now = () =
     /** 전체 상태 읽기. ilmoa.v3가 없고 ilmoa.v2가 있으면 먼저 변환한다(MIG-1 규칙 1). */
     async get() {
       // 변환 실패는 이 실행 동안 유지한다(스냅샷 쓰기도 get을 부른다). 재시도는 다음 실행 때(7.13 수용 기준).
+      // TODO(P1-내보내기): 읽기 전용에 갇힌 사용자가 일정·할 일을 꺼낼 길이 없다. 이 상태(migration failed)에서도 쓸 수 있는
+      // 내보내기(백업 파일 저장)를 P1에서 만든다. 지금은 원본 ilmoa.v2를 보존만 한다.
       if (migration?.status === "failed") return failedState;
       const t3 = read(KEY);
       if (t3) {

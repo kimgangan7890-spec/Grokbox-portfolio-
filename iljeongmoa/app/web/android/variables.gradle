@@ -13,4 +13,7 @@ ext {
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '14.0.1'
+    // @capacitor-firebase/authentication: 구글 로그인 라이브러리(Credential Manager·play-services-auth·googleid)를 앱에 포함한다.
+    // 이 값이 false(기본)면 플러그인이 해당 라이브러리를 compileOnly로만 두어 실행 중 구글 로그인이 실패한다(AUTH-1).
+    rgcfaIncludeGoogle = true
 }
