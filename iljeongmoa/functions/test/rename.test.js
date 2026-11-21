@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import { checkDisplayName, validateDisplayName } from "../src/logic/displayName.js";
+import { ServerError } from "../src/logic/errors.js";
+import { handleRenameDisplayName, MAX_RENAME_WRITES, planRename } from "../src/logic/rename.js";
+
+/** 메모리 저장소. transact 안에서 읽고, update는 커밋 시점에 한꺼번에 반영한다(실패하면 반영 없음). */
+function fakeStore({ users = {}, members = {} } = {}) {
+  const docs = { ...users };
+  const log = { commits: 0 };
+  return {
+    docs,
+    log,
+    async transact(fn) {
+      const pending = [];
+      const tx = {
+        getUser: async (uid) => (docs[`users/${uid}`] ? { ...docs[`users/${uid}`] } : null),
+        listMembers: async (uid) => (members[uid] ?? []).map((m) => ({ ...m })),
+        update: (w) => pending.push(...w),
+      };
+      const r = await fn(tx);
+      if (pending.length) log.commits++;
+      for (const w of pending) docs[w.path] = { ...docs[w.path], ...w.data };
+      return r;
+    },
+  };
+}
+
+const code = async (p) => {
+  try { await p; } catch (e) { return e instanceof ServerError ? e.code : "other"; }
+  return "no-error";
+};
+
+describe("표시 이름 검증 (AUTH-1 규칙 5)", () => {
+  it("1~20자 허용, 앞뒤 공백 제거", () => expect(validateDisplayName("  수연 ")).toBe("수연"));
+  it("20자 허용, 21자 거절", () => {
+    expect(checkDisplayName("가".repeat(20)).ok).toBe(true);
+    expect(checkDisplayName("가".repeat(21))).toEqual({ ok: false, problem: "too-long" });
+  });
+  it("이모지는 코드 포인트 1개로 센다", () => expect(checkDisplayName("😀".repeat(20)).ok).toBe(true));
+  it("빈 문자열·공백만 거절", () => {
+    expect(checkDisplayName("")).toEqual({ ok: false, problem: "empty" });
+    expect(checkDisplayName("   ")).toEqual({ ok: false, problem: "empty" });
+  });
+  it("줄바꿈·제어문자·방향 제어 문자 거절", () => {
+    for (const bad of ["a\nb", "a\tb", "a\u0000b", "a b", "a‮b", "a\u0085b"]) {
+      expect(checkDisplayName(bad)).toEqual({ ok: false, problem: "control" });
+    }
+  });
+  it("문자열이 아니면 거절", () => {
+    for (const bad of [null, undefined, 3, {}, ["a"]]) expect(checkDisplayName(bad)).toEqual({ ok: false, problem: "type" });
+  });
+});
+
+describe("planRename", () => {
+  it("users 먼저, 방 ID 순, 중복 제거", () => {
+    const w = planRename("u1", "새", [{ roomId: "b" }, { roomId: "a" }, { roomId: "b" }]);
+    expect(w.map((x) => x.path)).toEqual(["users/u1", "rooms/a/members/u1", "rooms/b/members/u1"]);
+  });
+  it("이미 같은 이름인 멤버 문서는 건너뛴다", () => {
+    const w = planRename("u1", "새", [{ roomId: "a", displayName: "새" }, { roomId: "b", displayName: "옛" }]);
+    expect(w.map((x) => x.path)).toEqual(["users/u1", "rooms/b/members/u1"]);
+  });
+});
+
+describe("renameDisplayName (AUTH-1 수용 기준)", () => {
+  it("방 2개 멤버: users와 두 멤버 문서가 모두 새 이름", async () => {
+    const store = fakeStore({
+      users: { "users/u1": { displayName: "옛" } },
+      members: { u1: [{ roomId: "r1", displayName: "옛" }, { roomId: "r2", displayName: "옛" }] },
+    });
+    const r = await handleRenameDisplayName(store, "u1", { displayName: "수연" });
+    expect(r).toEqual({ displayName: "수연", changed: true, updatedMembers: 2 });
+    expect(store.docs["users/u1"].displayName).toBe("수연");
+    expect(store.docs["rooms/r1/members/u1"].displayName).toBe("수연");
+    expect(store.docs["rooms/r2/members/u1"].displayName).toBe("수연");
+    expect(store.log.commits).toBe(1);
+  });
+  it("방이 없어도 users만 바뀐다", async () => {
+    const store = fakeStore({ users: { "users/u1": { displayName: "옛" } } });
+    const r = await handleRenameDisplayName(store, "u1", { displayName: "새" });
+    expect(r).toEqual({ displayName: "새", changed: true, updatedMembers: 0 });
+  });
+  it("같은 이름이면 쓰지 않는다(멱등)", async () => {
+    const store = fakeStore({ users: { "users/u1": { displayName: "수연" } }, members: { u1: [{ roomId: "r1", displayName: "수연" }] } });
+    const r = await handleRenameDisplayName(store, "u1", { displayName: "수연" });
+    expect(r.changed).toBe(false);
+    expect(store.log.commits).toBe(0);
+  });
+  it("users는 같지만 멤버 문서가 어긋나 있으면 맞춘다", async () => {
+    const store = fakeStore({ users: { "users/u1": { displayName: "수연" } }, members: { u1: [{ roomId: "r1", displayName: "옛" }] } });
+    const r = await handleRenameDisplayName(store, "u1", { displayName: "수연" });
+    expect(r).toEqual({ displayName: "수연", changed: true, updatedMembers: 1 });
+  });
+  it("남의 문서는 건드리지 않는다(호출자 uid만 사용)", async () => {
+    const store = fakeStore({
+      users: { "users/u1": { displayName: "옛" }, "users/u2": { displayName: "다른" } },
+      members: { u1: [{ roomId: "r1" }], u2: [{ roomId: "r1" }] },
+    });
+    await handleRenameDisplayName(store, "u1", { displayName: "새" });
+    expect(store.docs["users/u2"].displayName).toBe("다른");
+    expect(store.docs["rooms/r1/members/u2"]).toBeUndefined();
+  });
+  it("로그인 안 하면 UNAUTHENTICATED", async () => {
+    expect(await code(handleRenameDisplayName(fakeStore(), null, { displayName: "a" }))).toBe("UNAUTHENTICATED");
+    expect(await code(handleRenameDisplayName(fakeStore(), undefined, { displayName: "a" }))).toBe("UNAUTHENTICATED");
+  });
+  it("잘못된 이름·여분 필드·객체 아님은 INVALID_ARGUMENT, 쓰기 없음", async () => {
+    const store = fakeStore({ users: { "users/u1": { displayName: "옛" } } });
+    expect(await code(handleRenameDisplayName(store, "u1", { displayName: "a\nb" }))).toBe("INVALID_ARGUMENT");
+    expect(await code(handleRenameDisplayName(store, "u1", { displayName: "a", plan: "premium" }))).toBe("INVALID_ARGUMENT");
+    expect(await code(handleRenameDisplayName(store, "u1", null))).toBe("INVALID_ARGUMENT");
+    expect(await code(handleRenameDisplayName(store, "u1", []))).toBe("INVALID_ARGUMENT");
+    expect(store.docs["users/u1"].displayName).toBe("옛");
+  });
+  it("users 문서가 없으면 FAILED_PRECONDITION", async () => {
+    expect(await code(handleRenameDisplayName(fakeStore(), "u1", { displayName: "새" }))).toBe("FAILED_PRECONDITION");
+  });
+  it("쓰기 상한을 넘으면 RESOURCE_EXHAUSTED, 아무것도 쓰지 않는다", async () => {
+    const many = Array.from({ length: MAX_RENAME_WRITES }, (_, i) => ({ roomId: `r${i}`, displayName: "옛" }));
+    const store = fakeStore({ users: { "users/u1": { displayName: "옛" } }, members: { u1: many } });
+    expect(await code(handleRenameDisplayName(store, "u1", { displayName: "새" }))).toBe("RESOURCE_EXHAUSTED");
+    expect(store.log.commits).toBe(0);
+  });
+});
