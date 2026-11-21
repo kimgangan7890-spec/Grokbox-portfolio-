@@ -11,11 +11,11 @@ export const INVITE_TTL_DAYS = Object.freeze([1, 7, 30]);
 export const DEFAULT_INVITE_TTL_DAYS = 7;
 
 export class RoomError extends Error {
-  /** code: UNAUTHENTICATED | INVALID_ARGUMENT | FAILED_PRECONDITION | RESOURCE_EXHAUSTED | PERMISSION_DENIED | INVITE_INVALID | ROOM_CLOSED | ROOM_FULL | BANNED | OWNER_MUST_TRANSFER | APP_CHECK_REQUIRED | NETWORK | UNKNOWN */
+  /** code: UNAUTHENTICATED | INVALID_ARGUMENT | FAILED_PRECONDITION | RESOURCE_EXHAUSTED | PERMISSION_DENIED | INVITE_INVALID | ROOM_CLOSED | ROOM_FULL | BANNED | OWNER_MUST_TRANSFER | APP_CHECK_REQUIRED | UNAVAILABLE | NETWORK | UNKNOWN */
   constructor(code, message, details = {}) { super(message); this.name = "RoomError"; this.code = code; this.details = details; }
 }
 
-const SERVER_CODES = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED", "INVITE_INVALID", "ROOM_CLOSED", "ROOM_FULL", "BANNED", "OWNER_MUST_TRANSFER", "APP_CHECK_REQUIRED"]);
+const SERVER_CODES = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED", "INVITE_INVALID", "ROOM_CLOSED", "ROOM_FULL", "BANNED", "OWNER_MUST_TRANSFER", "APP_CHECK_REQUIRED", "UNAVAILABLE"]);
 const FB = { unauthenticated: "UNAUTHENTICATED", "invalid-argument": "INVALID_ARGUMENT", "failed-precondition": "FAILED_PRECONDITION", "resource-exhausted": "RESOURCE_EXHAUSTED", "permission-denied": "PERMISSION_DENIED", unavailable: "NETWORK", "deadline-exceeded": "NETWORK" };
 /** App Check를 강제하는 함수(ROOM-2 규칙 7). 플랫폼이 토큰 없는 호출을 details 없이 거절하므로 이 함수들의 그 거절은 "앱 업데이트" 안내로 본다. */
 const APP_CHECK_FUNCTIONS = new Set(["createInvite", "previewInvite", "joinRoom"]);
@@ -46,6 +46,7 @@ function roomMessage(code, d) {
     case "RESOURCE_EXHAUSTED":
       if (d.reason === "ROOM_LIMIT" && Number.isInteger(d.limit)) return `방은 최대 ${d.limit}개까지 참여할 수 있어요`; // 4.2
       return "잠시 후 다시 시도해 주세요"; // 시도 횟수 제한(4.3, ROOM-2 규칙 5)
+    case "UNAVAILABLE": return "잠시 후 다시 시도해 주세요"; // 서버 트랜잭션 경합이 재시도 뒤에도 풀리지 않음
     case "PERMISSION_DENIED": return "이 작업을 할 수 있는 권한이 없어요.";
     case "INVALID_ARGUMENT": return d.reason === "CONFIRM_NAME_MISMATCH" ? "방 이름이 달라요. 다시 입력해 주세요." : "입력을 확인해 주세요.";
     case "FAILED_PRECONDITION": return "지금은 이 작업을 할 수 없어요. 계정을 확인한 뒤 다시 시도해 주세요.";

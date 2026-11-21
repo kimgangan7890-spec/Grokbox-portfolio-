@@ -4,6 +4,7 @@ import { hasForbiddenChar } from "./displayName";
 import { asPlainObject, needUid, ServerError } from "./errors";
 import { generateInviteCode, formatInviteCode, hashInviteCode, normalizeInviteCode } from "./invite";
 import { DEV_SALT, rateKeys, reserveAttempt, settleAttempt } from "./rateLimit";
+import { runRoomTx } from "./txRetry";
 
 /**
  * PRD_v3 ROOM-1·ROOM-2: createRoom · createInvite · previewInvite · joinRoom.
@@ -96,7 +97,7 @@ export async function handleCreateRoom(deps: RoomDeps, ctx: CallContext, data: u
   const { db } = deps;
   const maxRooms = maxRoomsOf(deps);
 
-  return db.runTransaction(async (t) => {
+  return runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const existing = await t.get(roomRef);
     if (existing.exists) {
@@ -240,7 +241,7 @@ export async function handleJoinRoom(deps: RoomDeps, ctx: CallContext, data: unk
   const now = nowOf(deps);
   const maxRooms = maxRoomsOf(deps);
   return guarded(deps, ctx, data, ["requestId", "code"], (uid, code) =>
-    db.runTransaction(async (t) => {
+    runRoomTx(db, async (t) => {
       const inviteRef = db.doc(`invites/${hashInviteCode(code)}`);
       const invite = await t.get(inviteRef);
       const { roomId } = checkInvite(invite, now);

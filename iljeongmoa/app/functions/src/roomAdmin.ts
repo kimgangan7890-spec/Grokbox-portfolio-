@@ -1,6 +1,7 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { asPlainObject, needUid, ServerError } from "./errors";
 import { parseRoomName, type CallContext, type RoomDeps } from "./rooms";
+import { runRoomTx } from "./txRetry";
 
 /**
  * PRD_v3 ROOM-4·5·6 / 4.16 / 9.6: leaveRoom · removeMember · transferOwnership · closeRoom · revokeInvite.
@@ -81,7 +82,7 @@ export async function handleLeaveRoom(deps: RoomDeps, ctx: CallContext, data: un
   const { db } = deps;
   const now = nowOf(deps);
 
-  const out = await db.runTransaction(async (t) => {
+  const out = await runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, member] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`))]);
     if (!room.exists) return { left: false, closed: false, roomExists: false };
@@ -121,7 +122,7 @@ export async function handleRemoveMember(deps: RoomDeps, ctx: CallContext, data:
   const { db } = deps;
   const now = nowOf(deps);
 
-  const removed = await db.runTransaction(async (t) => {
+  const removed = await runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me, tm, ban] = await Promise.all([
       t.get(roomRef),
@@ -154,7 +155,7 @@ export async function handleTransferOwnership(deps: RoomDeps, ctx: CallContext, 
   const { db } = deps;
   const now = nowOf(deps);
 
-  return db.runTransaction(async (t) => {
+  return runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me, to] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`)), t.get(db.doc(`rooms/${roomId}/members/${toUid}`))]);
     if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 소유권을 넘길 수 있다");
@@ -181,7 +182,7 @@ export async function handleCloseRoom(deps: RoomDeps, ctx: CallContext, data: un
   const { db } = deps;
   const now = nowOf(deps);
 
-  const alreadyClosed = await db.runTransaction(async (t) => {
+  const alreadyClosed = await runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`))]);
     if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 방을 닫을 수 있다");
@@ -206,7 +207,7 @@ export async function handleRevokeInvite(deps: RoomDeps, ctx: CallContext, data:
   const { db } = deps;
   const now = nowOf(deps);
 
-  return db.runTransaction(async (t) => {
+  return runRoomTx(db, async (t) => {
     // 이 방의 초대 중에서만 찾는다: 다른 방의 초대는 없는 초대와 같게 다룬다.
     const [room, me, found] = await Promise.all([
       t.get(db.doc(`rooms/${roomId}`)),
@@ -270,7 +271,7 @@ export async function handleRenameRoom(deps: RoomDeps, ctx: CallContext, data: u
   const { db } = deps;
   const now = nowOf(deps);
 
-  return db.runTransaction(async (t) => {
+  return runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me, members] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`)), t.get(db.collection(`rooms/${roomId}/members`))]);
     if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 방 이름을 바꿀 수 있다");

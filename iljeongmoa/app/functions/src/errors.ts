@@ -14,7 +14,8 @@ export type ServerErrorCode =
   | "ROOM_FULL"
   | "BANNED"
   | "OWNER_MUST_TRANSFER" // 방장은 다른 멤버가 있으면 나갈 수 없다(ROOM-4 규칙 3)
-  | "APP_CHECK_REQUIRED";
+  | "APP_CHECK_REQUIRED"
+  | "UNAVAILABLE"; // 트랜잭션 락 경합이 재시도 뒤에도 풀리지 않음(txRetry.ts). 잠시 후 다시 시도.
 
 export class ServerError extends Error {
   readonly code: ServerErrorCode;
@@ -39,6 +40,7 @@ export const SERVER_ERROR_STATUS = {
   BANNED: "permission-denied",
   OWNER_MUST_TRANSFER: "failed-precondition",
   APP_CHECK_REQUIRED: "failed-precondition",
+  UNAVAILABLE: "unavailable",
 } as const satisfies Record<ServerErrorCode, string>;
 
 export function needUid(uid: string | null | undefined): string {

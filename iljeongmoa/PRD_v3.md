@@ -1124,7 +1124,9 @@
 - 초대 문서에 `expiresAt`, `revoked`, `useCount`, `maxUses`(선택, 기본 없음).
 - `revokeInvite({roomId, inviteId})`: 방장만. 철회 후 즉시 무효.
 - 만료 초대 문서는 TTL로 지운다(`expiresAt` + 7일) [제안].
-- 수용 기준: Given 철회된 초대, Then `joinRoom`은 `INVITE_INVALID`(에뮬레이터).
+- `listInvites({roomId})`: 방장만. 철회되지 않았고 만료 전이며 사용 횟수가 남은 초대를 최근 것 먼저 돌려준다(`inviteId`, `createdAt`, `expiresAt`, `maxUses`, `useCount`). 화면을 나갔다 와도 철회할 수 있게 한다(S-18). 코드 원문·해시는 없다.
+- 방 처리 함수의 트랜잭션이 락 경합(ABORTED)으로 실패하면 서버가 짧게 3번까지 다시 시도하고, 그래도 안 되면 `UNAVAILABLE`을 돌려준다(웹: "잠시 후 다시 시도해 주세요").
+- 수용 기준: Given 철회된 초대, Then `joinRoom`은 `INVITE_INVALID`(에뮬레이터). Given 방장이 `listInvites`, Then 활성 초대만 나오고 방장이 아니면 `PERMISSION_DENIED`.
 
 ### 6.3 공유 (SHARE)
 
@@ -1500,7 +1502,7 @@
 | `users/{uid}/roomIndex/{roomId}` | 내가 속한 방 색인 | 서버 | 본인 | 방 나가기까지 |
 | `users/{uid}/usage/{kind}__{period}` | AI 사용 횟수 [보고: 기존 구조] | 서버 | 본인 | 기간 + 보관(9장) |
 | `users/{uid}/usageRequests/{requestId}` | 멱등·환불 기록 [보고: 기존 구조] | 서버 | 없음 | 24시간 TTL(기존 `RESULT_TTL_MS`) |
-| `rooms/{roomId}` | 방 정보·요약 | 서버(멤버십·요약), 방장(이름·기본값) | 멤버 | 닫힘 후 보관 기간 |
+| `rooms/{roomId}` | 방 정보·요약 | 서버(멤버십·요약·이름 변경 `renameRoom`), 방장(기본값) | 멤버 | 닫힘 후 보관 기간 |
 | `rooms/{roomId}/members/{uid}` | 역할·표시 이름·공유 상태 | 서버(생성·삭제·역할·`displayName`, `sharing` 초기값), 본인(`sharing`만) | 멤버 | 나가기까지 |
 | `rooms/{roomId}/freeBusy/{uid}` | 바쁨 블록 | 본인 | 멤버 | 공유 중지까지 |
 | `rooms/{roomId}/titles/{uid}` | 공개 고른 일정 제목 | 본인 | 멤버 | 공개 해제·공유 중지까지 |
@@ -2197,6 +2199,8 @@ service cloud.firestore {
 | `previewInvite` | rateLimits(실패 수) | 초대 문서 비공개. App Check 강제, uid·IP 시도 제한(ROOM-2) |
 | `joinRoom` | members(`displayName` 복사, **`sharing` 초기값**), roomIndex, rooms.memberCount, invites.useCount, rateLimits | 인원 상한 동시성, 내보냄 확인, 초기값 보장(M1). App Check 강제, uid·IP 시도 제한 |
 | `leaveRoom`, `removeMember` | members·freeBusy·titles·notes 삭제, roomIndex, bans | 남의 문서 삭제 |
+| `renameRoom` | rooms.name, 모든 멤버의 roomIndex.name(한 트랜잭션) | [변경, P0-2] 이름 사본 동기화. 방장만, 클라이언트 직접 쓰기 거절(T-56) |
+| `listInvites` | (읽기 전용) | 방장 전용 활성 초대 목록. 코드 원문·해시 없이 `inviteId`(publicId)만. 초대 문서는 클라이언트가 읽지 못함 |
 | `transferOwnership` | rooms.ownerUid, members.role | 역할 변경 |
 | `closeRoom` | rooms.status, invites, freeBusy·titles·notes 삭제 | 전체 정리 |
 | `renameDisplayName` | users.displayName, 내 모든 members.displayName(한 번에) | [확정] 이름 바꾸기의 유일한 경로. 약속·메모에는 이름 사본이 없어 퍼뜨릴 곳이 이 둘뿐 |

@@ -343,6 +343,15 @@ describe("transferOwnership roomIndex merge", () => {
   });
 });
 
+async function untilAvailable<T>(call: () => Promise<T>, tries = 6): Promise<T> {
+  for (let i = 1; ; i++) {
+    try { return await call(); } catch (e) {
+      if (!(e instanceof ServerError) || e.code !== "UNAVAILABLE" || i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 20 * i));
+    }
+  }
+}
+
 describe("동시성: 나가기·내보내기와 참여가 겹쳐도 memberCount가 실제 멤버 수와 같다", () => {
   const consistent = async (roomId: string) => {
     const actual = (await db.collection(`rooms/${roomId}/members`).get()).size;
@@ -356,9 +365,10 @@ describe("동시성: 나가기·내보내기와 참여가 겹쳐도 memberCount�
   it("나가기 3건 + 참여 3건을 동시에", async () => {
     const { owner, members, roomId, inv } = await mkRoomWith(4);
     const joiners = await Promise.all([mkUser(), mkUser(), mkUser()]);
+    // 락 경합이 재시도 뒤에도 풀리지 않아 UNAVAILABLE이 되면 같은 호출을 다시 한다(나가기·참여는 멱등). 다른 실패는 그대로 실패로 센다.
     const res = await Promise.allSettled([
-      ...members.slice(0, 3).map((u) => handleLeaveRoom(deps(), ctx(u), { roomId })),
-      ...joiners.map((u) => handleJoinRoom(deps(), ctx(u), { requestId: reqId(), code: inv.code })),
+      ...members.slice(0, 3).map((u) => untilAvailable(() => handleLeaveRoom(deps(), ctx(u), { roomId }))),
+      ...joiners.map((u) => { const requestId = reqId(); return untilAvailable(() => handleJoinRoom(deps(), ctx(u), { requestId, code: inv.code })); }),
     ]);
     expect(res.every((r) => r.status === "fulfilled")).toBe(true);
     expect(await consistent(roomId)).toBe(1 + 1 + 3); // 방장 + 남은 1 + 새 3

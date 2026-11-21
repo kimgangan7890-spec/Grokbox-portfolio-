@@ -397,6 +397,8 @@ describe("ROOM-2 규칙 5: 초대 시도 제한", () => {
     const codes = res.map((r) => (r.status === "rejected" ? ((r.reason as ServerError).code ?? "OTHER") : "OK"));
     expect(codes.filter((c) => c === "INVITE_INVALID").length).toBeLessThanOrEqual(10); // 남은 자리 10
     expect(codes.filter((c) => c === "RESOURCE_EXHAUSTED").length).toBeGreaterThanOrEqual(2);
+    // 락 경합 등 INVITE_INVALID·RESOURCE_EXHAUSTED가 아닌 실패는 1건 이하만 허용
+    expect(codes.filter((c) => c !== "INVITE_INVALID" && c !== "RESOURCE_EXHAUSTED").length).toBeLessThanOrEqual(1);
     const d = (await ref.get()).data()!;
     expect(d.count).toBeLessThanOrEqual(30);
     expect(d.inflight).toBe(0);

@@ -24,6 +24,7 @@ describe("방 오류 문구(PRD 4.2·4.3·4.16)", () => {
     [fbErr("resource-exhausted", "RESOURCE_EXHAUSTED", { reason: "RATE_LIMITED", retryAfterSeconds: 30 }), "잠시 후 다시 시도해 주세요"],
     [fbErr("resource-exhausted", "RESOURCE_EXHAUSTED", { reason: "ROOM_LIMIT", limit: 20 }), "방은 최대 20개까지 참여할 수 있어요"],
     [fbErr("invalid-argument", "INVALID_ARGUMENT", { reason: "CONFIRM_NAME_MISMATCH" }), "방 이름이 달라요. 다시 입력해 주세요."],
+    [fbErr("unavailable", "UNAVAILABLE", { reason: "CONTENTION" }), "잠시 후 다시 시도해 주세요"], // 서버 트랜잭션 경합(details.code 우선)
     [fbErr("unavailable"), "연결되면 다시 시도해 주세요"],
     [new TypeError("Failed to fetch"), "연결되면 다시 시도해 주세요"],
     [new Error("???"), "문제가 생겼어요. 잠시 후 다시 시도해 주세요."],
