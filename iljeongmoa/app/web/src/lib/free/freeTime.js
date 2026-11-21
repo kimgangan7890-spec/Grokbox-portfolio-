@@ -17,7 +17,7 @@ import { addDays, day0, pad } from "../time.js";
 export const DEFAULT_STALE_DAYS = 7;                                  // DQ-14 제안
 export const DEFAULT_MIN_LENGTH = 60;
 export const MIN_LENGTH_UNIT = 15;
-export const MIN_LENGTH_RANGE =Object.freeze([15, 480]);             // FREE-3: 15분 단위, 15~480분
+export const MIN_LENGTH_RANGE = Object.freeze([15, 480]);             // FREE-3: 15분 단위, 15~480분
 export const DEFAULT_DAY_WINDOW = Object.freeze({ startMin: 480, endMin: 1380 }); // 08:00~23:00 (DQ-32)
 export const CELL_MINUTES = 30;
 export const QUICK_WINDOWS = Object.freeze({                          // FREE-3 빠른 선택
