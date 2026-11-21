@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { createMockServer } from "./mock.js";
-import { describeRoomError, RoomError, checkRoomName, cleanInviteCode } from "./rooms.js";
+import { describeRoomError, RoomError, checkRoomName, cleanInviteCode, createRoomsClient } from "./rooms.js";
 import { describeRenameError, RenameError } from "./rename.js";
 import { ApiClientError, toApiError } from "../functionsClient.js";
 
@@ -172,5 +172,75 @@ describe("이름 변경 전용 오류 매핑", () => {
     expect(err).not.toBeInstanceOf(ApiClientError);
     expect(err.code).toBe("RESOURCE_EXHAUSTED");
     expect(err.message).toContain("방이 너무 많아");
+  });
+});
+
+describe("listInvites·renameRoom 래퍼(P0-2 후속)", () => {
+  it("listInvites: 활성 초대 목록(코드·해시 없음), 철회하면 사라진다", async () => {
+    const { server, backends } = await setup();
+    const { roomId } = await server.rooms.createRoom({ name: "방" });
+    const inv = await server.rooms.createInvite({ roomId });
+    expect(inv.inviteId).toMatch(/^[0-9a-f]{32}$/);
+    const r = await server.rooms.listInvites(roomId);
+    expect(r.invites).toHaveLength(1);
+    expect(r.invites[0]).toMatchObject({ inviteId: inv.inviteId, useCount: 0, maxUses: null, revoked: false });
+    expect(JSON.stringify(r)).not.toContain(inv.code);
+    expect(backends.log.functions.at(-1)).toEqual(["listInvites", { roomId }]);
+    await server.rooms.revokeInvite(roomId, inv.inviteId);
+    expect((await server.rooms.listInvites(roomId)).invites).toEqual([]);
+  });
+  it("listInvites: 방장이 아니면 PERMISSION_DENIED, 잘못된 roomId는 서버를 부르기 전에 막는다", async () => {
+    const { server, backends } = await setup();
+    const { roomId } = await server.rooms.createRoom({ name: "방" });
+    backends.docs.set("users/u-b", { displayName: "비" }); backends.setUser({ uid: "u-b" });
+    await expect(server.rooms.listInvites(roomId)).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    const n = backends.log.functions.length;
+    await expect(server.rooms.listInvites("../x")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    expect(backends.log.functions.length).toBe(n);
+  });
+  it("renameRoom: 입력 검사 뒤 서버 호출, 멤버의 방 목록 이름도 바뀐다", async () => {
+    const { server, backends } = await setup();
+    const { roomId } = await server.rooms.createRoom({ name: "옛 이름" });
+    const inv = await server.rooms.createInvite({ roomId });
+    backends.docs.set("users/u-b", { displayName: "비" }); backends.setUser({ uid: "u-b" });
+    await server.rooms.joinRoom({ code: inv.code });
+    await expect(server.rooms.renameRoom(roomId, "x")).rejects.toMatchObject({ code: "PERMISSION_DENIED" });
+    backends.setUser(ME);
+    await expect(server.rooms.renameRoom(roomId, "  ")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    expect(await server.rooms.renameRoom(roomId, " 새 이름 ")).toMatchObject({ roomId, name: "새 이름" });
+    for (const u of ["u-me", "u-b"]) expect((await server.firestore.listRoomIndex(u)).map((x) => x.name)).toEqual(["새 이름"]);
+  });
+  it("revokeInvite는 64자 해시 모양을 서버로 보내지 않는다(초대 ID는 32자)", async () => {
+    const { server, backends } = await setup();
+    await expect(server.rooms.revokeInvite("r1", "a".repeat(64))).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    expect(backends.log.functions).toEqual([]);
+  });
+});
+
+describe("401 구분: App Check(앱 업데이트) vs 로그인 만료(다시 로그인)", () => {
+  const platform = () => Object.assign(new Error("Unauthenticated"), { code: "functions/unauthenticated" });
+  const client = (isSignedIn) => createRoomsClient({ call: async () => { throw platform(); }, isSignedIn });
+  it("로그인이 만료됐으면 다시 로그인 안내", async () => {
+    const e = await client(async () => false).previewInvite("ABCDEFGHJK").catch((x) => x);
+    expect(e).toMatchObject({ code: "UNAUTHENTICATED", message: "로그인이 풀렸어요. 다시 로그인해 주세요." });
+  });
+  it("로그인이 유효하면 앱 업데이트 안내", async () => {
+    const e = await client(async () => true).joinRoom({ code: "ABCDEFGHJK" }).catch((x) => x);
+    expect(e).toMatchObject({ code: "APP_CHECK_REQUIRED", message: "앱을 최신 버전으로 업데이트해 주세요" });
+  });
+  it("로그인 확인이 없거나 실패하면 이전처럼 앱 업데이트 안내", async () => {
+    expect((await client(null).createInvite({ roomId: "r1" }).catch((x) => x)).code).toBe("APP_CHECK_REQUIRED");
+    expect((await client(async () => { throw new Error("x"); }).createInvite({ roomId: "r1" }).catch((x) => x)).code).toBe("APP_CHECK_REQUIRED");
+  });
+  it("App Check를 강제하지 않는 함수의 401은 로그인 확인 없이 다시 로그인 안내", async () => {
+    let asked = 0;
+    const e = await client(async () => { asked++; return true; }).leaveRoom("r1").catch((x) => x);
+    expect(e.code).toBe("UNAUTHENTICATED");
+    expect(asked).toBe(0);
+  });
+  it("서버가 details.code로 알린 UNAUTHENTICATED는 그대로", () => {
+    expect(describeRoomError(fbErr("unauthenticated", "UNAUTHENTICATED"), { fn: "joinRoom", signedIn: true }).code).toBe("UNAUTHENTICATED");
+    expect(describeRoomError(platform(), { fn: "joinRoom", signedIn: false }).code).toBe("UNAUTHENTICATED");
+    expect(describeRoomError(platform(), { fn: "joinRoom" }).code).toBe("APP_CHECK_REQUIRED");
   });
 });

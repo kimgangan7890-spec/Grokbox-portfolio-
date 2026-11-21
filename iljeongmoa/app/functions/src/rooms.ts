@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { hasForbiddenChar } from "./displayName";
 import { asPlainObject, needUid, ServerError } from "./errors";
 import { generateInviteCode, formatInviteCode, hashInviteCode, normalizeInviteCode } from "./invite";
-import { assertNotLimited, DEV_SALT, rateKeys, recordFailure } from "./rateLimit";
+import { DEV_SALT, rateKeys, reserveAttempt, settleAttempt } from "./rateLimit";
 
 /**
  * PRD_v3 ROOM-1·ROOM-2: createRoom · createInvite · previewInvite · joinRoom.
@@ -42,7 +42,9 @@ const saltOf = (d: RoomDeps) => d.salt ?? process.env.RATE_LIMIT_SALT ?? DEV_SAL
 const maxMembersOf = (d: RoomDeps) => d.maxMembers ?? MAX_MEMBERS;
 const maxRoomsOf = (d: RoomDeps) => d.maxRoomsPerUser ?? MAX_ROOMS_PER_USER;
 
-const REQUEST_ID = /^[A-Za-z0-9_-]{8,128}$/;
+/** 방장 화면용 초대 ID: 무작위 128비트(hex 32자). 코드 해시(문서 키)와 무관해서 노출돼도 코드를 추측할 수 없다. */
+const newPublicInviteId = (): string => randomBytes(16).toString("hex");
+const REQUEST_ID =/^[A-Za-z0-9_-]{8,128}$/;
 const ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const invalidInvite = () => new ServerError("INVITE_INVALID", "초대가 만료됐거나 올바르지 않다");
 
@@ -68,7 +70,18 @@ export function parseRoomName(raw: unknown): string {
 export const roomIdFor = (uid: string, requestId: string): string =>
   "r_" + createHash("sha256").update(`${uid}:${requestId}`).digest("hex").slice(0, 20);
 
-const initialSharing = (visibility: Visibility) => ({ state: "off", visibility, generation: 0, publishedAt: null });
+/**
+ * 방 수 상한(DQ-5)에 들어가는 "참여 중인" 방 수. PRD 4.2·ROOM-1 규칙 5는 "참여 방 수"라고만 하고 닫힌 방을 세는지 말하지 않는다.
+ * 닫힌 방은 더 이상 참여·사용할 수 없고 roomIndex에는 목록에서 지울 때까지 남으므로 상한에서 뺀다(방 문서가 없는 색인도 뺀다).
+ * 색인 수가 상한 미만이면 방 문서를 읽지 않는다(상한에 닿을 수 없다).
+ */
+async function activeRoomCount(t: FirebaseFirestore.Transaction, db: Firestore, index: FirebaseFirestore.QuerySnapshot, maxRooms: number): Promise<number> {
+  if (index.size < maxRooms) return index.size;
+  const rooms = await Promise.all(index.docs.map((i) => t.get(db.doc(`rooms/${i.id}`))));
+  return rooms.filter((r) => r.exists && r.data()!.status === "active").length;
+}
+
+const initialSharing =(visibility: Visibility) => ({ state: "off", visibility, generation: 0, publishedAt: null });
 
 // ---------------------------------------------------------------- createRoom
 export async function handleCreateRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
@@ -92,7 +105,7 @@ export async function handleCreateRoom(deps: RoomDeps, ctx: CallContext, data: u
     }
     const [user, index] = await Promise.all([t.get(db.doc(`users/${uid}`)), t.get(db.collection(`users/${uid}/roomIndex`))]);
     if (!user.exists) throw new ServerError("FAILED_PRECONDITION", "사용자 문서가 아직 없다(첫 로그인 생성 먼저)");
-    if (index.size >= maxRooms) throw new ServerError("RESOURCE_EXHAUSTED", "참여할 수 있는 방 수 상한이다", { reason: "ROOM_LIMIT", limit: maxRooms });
+    if ((await activeRoomCount(t, db, index, maxRooms)) >= maxRooms) throw new ServerError("RESOURCE_EXHAUSTED", "참여할 수 있는 방 수 상한이다", { reason: "ROOM_LIMIT", limit: maxRooms });
     const maxMembers = maxMembersOf(deps);
 
     t.create(roomRef, {
@@ -144,9 +157,9 @@ export async function handleCreateInvite(deps: RoomDeps, ctx: CallContext, data:
   const expiresAt = new Date(now.getTime() + (ttlDays as number) * 24 * 60 * 60 * 1000);
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = generateInviteCode();
-    const inviteId = hashInviteCode(code);
+    const inviteId = newPublicInviteId();
     try {
-      await db.doc(`invites/${inviteId}`).create({ roomId, createdBy: uid, createdAt: now, expiresAt, revoked: false, useCount: 0, maxUses: null });
+      await db.doc(`invites/${hashInviteCode(code)}`).create({ roomId, publicId: inviteId, createdBy: uid, createdAt: now, expiresAt, revoked: false, useCount: 0, maxUses: null });
     } catch (e) {
       if ((e as { code?: number }).code === 6) continue; // ALREADY_EXISTS: 해시 충돌이면 다시 뽑는다
       throw e;
@@ -180,14 +193,19 @@ async function guarded<T>(deps: RoomDeps, ctx: CallContext, data: unknown, keys:
   if (keys.includes("requestId")) requestIdOf(d);
   const now = nowOf(deps);
   const rk = rateKeys(uid, ctx.ip);
-  await assertNotLimited(deps.db, saltOf(deps), rk, now);
+  const salt = saltOf(deps);
+  const reservation = await reserveAttempt(deps.db, salt, rk, now); // 차단 확인 + 자리 예약(한 트랜잭션)
+  let failed = false;
   try {
     const code = normalizeInviteCode(d.code);
     if (!code) throw invalidInvite(); // 형식이 틀린 코드도 없는 코드와 똑같이 취급(시도로 센다)
     return await body(uid, code, d);
   } catch (e) {
-    if (e instanceof ServerError && e.code === "INVITE_INVALID") await recordFailure(deps.db, saltOf(deps), rk, now).catch(() => undefined);
+    failed = e instanceof ServerError && e.code === "INVITE_INVALID";
     throw e;
+  } finally {
+    // 정산이 실패하면(드묾) 예약이 창이 끝날 때까지 남아 더 보수적으로 막힐 뿐이다.
+    await settleAttempt(deps.db, salt, rk, reservation, failed, nowOf(deps)).catch(() => undefined);
   }
 }
 
@@ -241,7 +259,7 @@ export async function handleJoinRoom(deps: RoomDeps, ctx: CallContext, data: unk
       if (member.exists) return { roomId, alreadyMember: true }; // 멱등: 쓰지 않는다
       if (ban.exists) throw new ServerError("BANNED", "이 방에 다시 참여하려면 방장에게 문의해 달라"); // TODO(DQ-26)
       if (!user.exists) throw new ServerError("FAILED_PRECONDITION", "사용자 문서가 아직 없다(첫 로그인 생성 먼저)");
-      if (index.size >= maxRooms) throw new ServerError("RESOURCE_EXHAUSTED", "참여할 수 있는 방 수 상한이다", { reason: "ROOM_LIMIT", limit: maxRooms });
+      if ((await activeRoomCount(t, db, index, maxRooms)) >= maxRooms) throw new ServerError("RESOURCE_EXHAUSTED", "참여할 수 있는 방 수 상한이다", { reason: "ROOM_LIMIT", limit: maxRooms });
       // 방 문서 값(maxMembers)이 기준이다. 없으면(비정상) 서버 기본값.
       const cap = typeof r.maxMembers === "number" ? r.maxMembers : maxMembersOf(deps);
       if ((r.memberCount as number) >= cap) throw new ServerError("ROOM_FULL", "방 인원이 가득 찼다", { maxMembers: cap });
@@ -253,7 +271,7 @@ export async function handleJoinRoom(deps: RoomDeps, ctx: CallContext, data: unk
         joinedAt: now,
         sharing: initialSharing(r.defaultVisibility as Visibility),
       });
-      t.create(db.doc(`users/${uid}/roomIndex/${roomId}`), { roomId, name: r.name, role: "member", joinedAt: now });
+      t.create(db.doc(`users/${uid}/roomIndex/${roomId}`), { roomId, name: typeof r.name === "string" ? r.name : "", role: "member", joinedAt: now });
       t.update(roomRef, { memberCount: (r.memberCount as number) + 1, updatedAt: now });
       t.update(inviteRef, { useCount: ((invite.data()!.useCount as number) ?? 0) + 1 });
       return { roomId, alreadyMember: false };

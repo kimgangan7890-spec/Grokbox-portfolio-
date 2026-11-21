@@ -9,7 +9,7 @@ export const EMULATOR_PROJECT_ID = "demo-teum";
 /** 함수 리전(app/functions/src/index.ts와 같아야 한다). */
 export const FUNCTIONS_REGION = "asia-northeast3";
 /** 서버에 있는 호출 함수 이름(허용 목록). renameDisplayName은 AUTH-1 규칙 6의 이름 변경 유일 경로. */
-export const CALLABLE_NAMES = Object.freeze(["extractFromText", "extractFromImage", "getUsage", "renameDisplayName", "createRoom", "createInvite", "previewInvite", "joinRoom", "leaveRoom", "removeMember", "transferOwnership", "closeRoom", "revokeInvite"]);
+export const CALLABLE_NAMES = Object.freeze(["extractFromText", "extractFromImage", "getUsage", "renameDisplayName", "createRoom", "createInvite", "previewInvite", "joinRoom", "leaveRoom", "removeMember", "transferOwnership", "closeRoom", "revokeInvite", "listInvites", "renameRoom"]);
 /** users/{uid}.schemaRev (PRD_v3 8.1 예시 값). */
 export const USER_SCHEMA_REV = 3;
 
@@ -33,7 +33,8 @@ export const APP_CHECK = Object.freeze({ webSiteKey: PLACEHOLDER });
 /** 에뮬레이터 주소. 안드로이드 에뮬레이터에서 PC에 붙으려면 VITE_EMULATOR_HOST=10.0.2.2 (실기기는 adb reverse). */
 export const EMULATOR_PORTS = Object.freeze({ auth: 9099, firestore: 8085, functions: 5001 });
 
-const isPlaceholder = (v) => typeof v !== "string" || v === "" || v.includes("TODO(");
+const portOf = (raw, dflt) => { const n = Number(raw); return raw !== undefined && raw !== "" && Number.isInteger(n) && n >= 1 && n <= 65535 ? n : dflt; };
+const isPlaceholder =(v) => typeof v !== "string" || v === "" || v.includes("TODO(");
 
 /**
  * 실행 환경에서 설정을 만든다. env는 import.meta.env 모양({ DEV, VITE_EMULATOR_HOST }).
@@ -46,7 +47,13 @@ export function resolveServerConfig({ env = {}, production = PRODUCTION_FIREBASE
     return Object.freeze({
       mode: "emulator",
       firebaseOptions: Object.freeze({ apiKey: "demo-key", projectId: EMULATOR_PROJECT_ID, appId: "demo-teum-app" }),
-      emulator: Object.freeze({ host, ...EMULATOR_PORTS }),
+      // 포트는 기본값(firebase.json과 같다). 다른 작업 폴더와 겹칠 때만 VITE_EMULATOR_*_PORT로 바꾼다(test:sdk의 TEUM_*_PORT).
+      emulator: Object.freeze({
+        host,
+        auth: portOf(env.VITE_EMULATOR_AUTH_PORT, EMULATOR_PORTS.auth),
+        firestore: portOf(env.VITE_EMULATOR_FIRESTORE_PORT, EMULATOR_PORTS.firestore),
+        functions: portOf(env.VITE_EMULATOR_FUNCTIONS_PORT, EMULATOR_PORTS.functions),
+      }),
       region: FUNCTIONS_REGION,
       // 에뮬레이터는 App Check를 검증하지 않는다.
       appCheck: Object.freeze({ enabled: false, webSiteKey: null }),

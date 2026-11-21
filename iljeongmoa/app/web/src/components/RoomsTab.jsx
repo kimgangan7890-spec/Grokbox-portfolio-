@@ -218,16 +218,18 @@ function Invite({ s, a, copy }) {
         <ErrorLine error={s.error} />
         <button className="primary" disabled={s.busy} onClick={() => a.makeInvite(ttl)}>코드 만들기</button>
         {/* TODO(DQ-25): 초대 링크·폰 공유 시트(lib/meeting/sharing.js 재사용)는 링크 도메인 확정 뒤. 지금은 코드 복사만. */}
-        <p className="note">초대 코드는 만든 직후에만 볼 수 있어요. 이 목록은 화면을 나가면 사라져요.</p>
+        <p className="note">초대 코드는 만든 직후에만 볼 수 있어요. 나갔다 와도 아래 목록에서 초대를 철회할 수 있어요.</p>
       </div>
       <ul className="task-list">
         {s.invites.map((i) => (
           <li key={i.inviteId} className="task-item" data-revoked={i.revoked ? "1" : undefined}>
-            <strong data-testid="invite-code">{i.codeDisplay}</strong>
+            {i.codeDisplay
+              ? <strong data-testid="invite-code">{i.codeDisplay}</strong>
+              : <span className="muted" data-testid="invite-nocode">코드는 만든 직후에만 볼 수 있어요</span>}
             <span className="muted">{fmtDate(i.expiresAt)}까지</span>
             {i.revoked ? <span className="chip">철회됨</span> : (
               <>
-                <button className="small" onClick={() => doCopy(i)}>{copied === i.inviteId ? "복사했어요" : "복사"}</button>
+                {i.code && <button className="small" onClick={() => doCopy(i)}>{copied === i.inviteId ? "복사했어요" : "복사"}</button>}
                 <button className="small danger" disabled={s.busy} onClick={() => a.revokeInvite(i.inviteId)}>초대 철회</button>
               </>
             )}

@@ -5,7 +5,7 @@ import { ApiError, handleExtractFromImage, handleExtractFromText, handleGetUsage
 import { SERVER_ERROR_STATUS, ServerError } from "./errors";
 import { handleRenameDisplayName } from "./rename";
 import { createRenameStore } from "./renameStore";
-import { handleCloseRoom, handleLeaveRoom, handleRemoveMember, handleRevokeInvite, handleTransferOwnership } from "./roomAdmin";
+import { handleCloseRoom, handleLeaveRoom, handleListInvites, handleRemoveMember, handleRenameRoom, handleRevokeInvite, handleTransferOwnership } from "./roomAdmin";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -76,3 +76,7 @@ export const removeMember = onCall(opts, (req) => roomCall(() => handleRemoveMem
 export const transferOwnership = onCall(opts, (req) => roomCall(() => handleTransferOwnership(roomDeps(), ctxOf(req), req.data)));
 export const closeRoom = onCall(opts, (req) => roomCall(() => handleCloseRoom(roomDeps(), ctxOf(req), req.data)));
 export const revokeInvite = onCall(opts, (req) => roomCall(() => handleRevokeInvite(roomDeps(), ctxOf(req), req.data)));
+
+// ---------- 방장 초대 목록·방 이름 변경 (P0-2 후속) ----------
+export const listInvites = onCall(opts, (req) => roomCall(() => handleListInvites(roomDeps(), ctxOf(req), req.data)));
+export const renameRoom = onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));

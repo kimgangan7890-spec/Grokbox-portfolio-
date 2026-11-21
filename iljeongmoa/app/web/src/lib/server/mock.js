@@ -117,8 +117,8 @@ export function installMockRooms(backends, { maxMembers = 30, maxRoomsPerUser = 
     seq += 1;
     const code = "TEUMA" + String(seq).padStart(5, "0").replace(/[01]/g, (c) => (c === "0" ? "2" : "3"));
     const ttlDays = d.ttlDays ?? 7; const expiresAt = now().getTime() + ttlDays * 86400e3;
-    const inviteId = seq.toString(16).padStart(64, "0");
-    invites.set(code, { inviteId, roomId: d.roomId, expiresAt, revoked: false, useCount: 0 });
+    const inviteId = seq.toString(16).padStart(32, "0");
+    invites.set(code, { inviteId, roomId: d.roomId, createdAt: now().getTime(), expiresAt, revoked: false, useCount: 0, maxUses: null });
     return { inviteId, code, codeDisplay: `${code.slice(0, 5)}-${code.slice(5)}`, expiresAt: new Date(expiresAt).toISOString(), ttlDays };
   };
   results.previewInvite = (d) => {
@@ -174,6 +174,23 @@ export function installMockRooms(backends, { maxMembers = 30, maxRoomsPerUser = 
     if (!v) throw fbErr("failed-precondition", "INVITE_INVALID");
     const already = v.revoked; v.revoked = true;
     return { inviteId: v.inviteId, revoked: true, alreadyRevoked: already };
+  };
+  // 방장 전용 활성 초대 목록. 코드는 담지 않는다(서버와 같다).
+  results.listInvites = (d) => {
+    owned(d.roomId, uidOf());
+    const list = [...invites.values()]
+      .filter((v) => v.roomId === d.roomId && !v.revoked && v.expiresAt > now().getTime() && !(v.maxUses != null && v.useCount >= v.maxUses))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((v) => ({ inviteId: v.inviteId, createdAt: new Date(v.createdAt).toISOString(), expiresAt: new Date(v.expiresAt).toISOString(), maxUses: v.maxUses, useCount: v.useCount, revoked: false }));
+    return { roomId: d.roomId, invites: list };
+  };
+  results.renameRoom = (d) => {
+    const r = owned(d.roomId, uidOf()); active(r);
+    const name = String(d.name).trim();
+    if (r.name === name) return { roomId: d.roomId, name, changed: false };
+    r.name = name;
+    for (const uid of memberUids(d.roomId)) { const ix = docs.get(`users/${uid}/roomIndex/${d.roomId}`); if (ix) ix.name = name; }
+    return { roomId: d.roomId, name, changed: true };
   };
   return { invites, memberUids };
 }

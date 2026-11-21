@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { ServerError } from "../src/errors";
 import { handleRenameDisplayName } from "../src/rename";
 import { createRenameStore } from "../src/renameStore";
@@ -113,9 +113,11 @@ describe("ROOM-2 createInvite", () => {
     const inv = await mkInvite(owner, roomId);
     expect(inv.code.length).toBeGreaterThanOrEqual(8);
     expect(inv.code).toMatch(/^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]+$/);
-    expect(inv.inviteId).toBe(hashInviteCode(inv.code));
-    const doc = (await get(`invites/${inv.inviteId}`))!;
-    expect(doc).toMatchObject({ roomId, createdBy: owner, revoked: false, useCount: 0, maxUses: null });
+    // inviteId는 무작위 공개 ID(128비트). 코드 해시와 달라서 목록·응답에 나가도 코드를 추측할 수 없다.
+    expect(inv.inviteId).toMatch(/^[0-9a-f]{32}$/);
+    expect(inv.inviteId).not.toContain(hashInviteCode(inv.code));
+    const doc = (await get(`invites/${hashInviteCode(inv.code)}`))!;
+    expect(doc).toMatchObject({ roomId, publicId: inv.inviteId, createdBy: owner, revoked: false, useCount: 0, maxUses: null });
     expect(JSON.stringify(doc)).not.toContain(inv.code);
     // 컬렉션 전체 어디에도 원문이 없다
     const all = (await db.collection("invites").get()).docs.map((d) => d.id + JSON.stringify(d.data())).join("\n");
@@ -169,7 +171,7 @@ describe("ROOM-2 joinRoom", () => {
     expect(Object.keys(m.sharing).sort()).toEqual(["generation", "publishedAt", "state", "visibility"]);
     expect(await get(`users/${u}/roomIndex/${roomId}`)).toMatchObject({ roomId, role: "member" });
     expect((await get(`rooms/${roomId}`))!.memberCount).toBe(2);
-    expect((await get(`invites/${inv.inviteId}`))!.useCount).toBe(1);
+    expect((await get(`invites/${hashInviteCode(inv.code)}`))!.useCount).toBe(1);
     expect((await db.doc(`rooms/${roomId}/freeBusy/${u}`).get()).exists).toBe(false);
   });
   it("이미 멤버면 멱등: 그대로 방을 돌려주고 인원·사용 횟수가 늘지 않는다", async () => {
@@ -180,16 +182,16 @@ describe("ROOM-2 joinRoom", () => {
     expect(await join(u, inv.code)).toEqual({ roomId, alreadyMember: true });
     expect(await join(owner, inv.code)).toEqual({ roomId, alreadyMember: true });
     expect((await get(`rooms/${roomId}`))!.memberCount).toBe(2);
-    expect((await get(`invites/${inv.inviteId}`))!.useCount).toBe(1);
+    expect((await get(`invites/${hashInviteCode(inv.code)}`))!.useCount).toBe(1);
   });
   it("없는 코드·만료·철회·사용 횟수 소진은 오류 코드·문구가 모두 같고 멤버 문서가 생기지 않는다", async () => {
     const { owner, roomId } = await mkRoom();
     const T0 = new Date("2026-11-22T00:00:00Z");
     const expired = await mkInvite(owner, roomId, 1, { now: () => T0 });
     const revoked = await mkInvite(owner, roomId);
-    await db.doc(`invites/${revoked.inviteId}`).update({ revoked: true }); // ROOM-6: revokeInvite(다음 단계)와 같은 상태
+    await db.doc(`invites/${hashInviteCode(revoked.code)}`).update({ revoked: true }); // ROOM-6: revokeInvite(다음 단계)와 같은 상태
     const used = await mkInvite(owner, roomId);
-    await db.doc(`invites/${used.inviteId}`).update({ maxUses: 1, useCount: 1 });
+    await db.doc(`invites/${hashInviteCode(used.code)}`).update({ maxUses: 1, useCount: 1 });
     // 호출은 사용자를 모두 만든 뒤에 한꺼번에 시작한다(먼저 시작한 promise가 핸들러 없이 reject되는 것을 막는다).
     const [u1, u2, u3, u4, u5] = await Promise.all([mkUser(), mkUser(), mkUser(), mkUser(), mkUser()]);
     const later = deps({ now: () => new Date(T0.getTime() + 2 * 86400000) });
@@ -326,8 +328,107 @@ describe("ROOM-2 규칙 5: 초대 시도 제한", () => {
       expect(x.id).toMatch(/^[0-9a-f]{64}$/);
       expect(x.data().expiresAt.toMillis()).toBe(T0.getTime() + 86400000);
       expect(x.data().count).toBe(2);
-      expect(Object.keys(x.data()).sort()).toEqual(["count", "expiresAt", "kind", "scope", "updatedAt", "windowStart"]);
+      expect(Object.keys(x.data()).sort()).toEqual(["blockedUntil", "count", "expiresAt", "inflight", "kind", "scope", "updatedAt", "windowStart"]);
+      expect(x.data().inflight).toBe(0); // 정산이 끝나면 예약이 남지 않는다
     }
+  });
+  it("동시 요청: 틀린 코드 25건을 한꺼번에 보내도 한도(10)를 넘는 시도는 처리되지 않는다", async () => {
+    const { owner, roomId } = await mkRoom();
+    const { code } = await mkInvite(owner, roomId);
+    const u = await mkUser();
+    const res = await Promise.allSettled(Array.from({ length: 25 }, () => join(u, WRONG)));
+    const codes = res.map((r) => (r.status === "rejected" ? (r.reason as ServerError).code : "OK"));
+    expect(codes.filter((c) => c === "INVITE_INVALID").length).toBeLessThanOrEqual(10); // 본체까지 간 시도는 최대 10건
+    expect(codes.filter((c) => c === "RESOURCE_EXHAUSTED").length).toBeGreaterThanOrEqual(15);
+    expect(codes.every((c) => c === "INVITE_INVALID" || c === "RESOURCE_EXHAUSTED")).toBe(true);
+    const doc = (await get(`rateLimits/${rateDocId(DEV_SALT, "uid", u)}`))!;
+    expect(doc.count).toBeLessThanOrEqual(10);
+    expect(doc.inflight).toBe(0);
+    // 한도가 찬 뒤에는 맞는 코드도 막힌다
+    if (doc.count >= 10) expect((await fail(join(u, code))).code).toBe("RESOURCE_EXHAUSTED");
+  });
+  it("동시 요청: 성공 시도(맞는 코드)는 자리를 돌려주므로 한도에 영향이 없다", async () => {
+    const { owner, roomId } = await mkRoom();
+    const { code } = await mkInvite(owner, roomId);
+    const u = await mkUser();
+    const res = await Promise.allSettled(Array.from({ length: 8 }, () => handlePreviewInvite(deps(), ctx(u), { code })));
+    expect(res.every((r) => r.status === "fulfilled")).toBe(true);
+    const doc = (await get(`rateLimits/${rateDocId(DEV_SALT, "uid", u)}`))!;
+    expect(doc).toMatchObject({ count: 0, inflight: 0 });
+  });
+  it("시간 경계: 차단 10분은 한도에 닿은(10번째 실패) 시점부터 센다 — 첫 실패 시점이 아니다", async () => {
+    const { owner, roomId } = await mkRoom();
+    const { code } = await mkInvite(owner, roomId);
+    const u = await mkUser();
+    const T0 = new Date("2026-11-22T03:00:00Z").getTime();
+    const at = (ms: number) => ({ now: () => new Date(T0 + ms) });
+    for (let i = 0; i < 9; i++) await fail(join(u, WRONG, at(i * 1000))); // 0~8초: 실패 9회
+    const T10 = 9 * 60 * 1000; // 9분에 10번째 실패 → 여기서부터 10분 차단
+    await fail(join(u, WRONG, at(T10)));
+    const doc = (await get(`rateLimits/${rateDocId(DEV_SALT, "uid", u)}`))!;
+    expect(doc.blockedUntil.toMillis()).toBe(T0 + T10 + 10 * 60 * 1000);
+    // 첫 실패 기준이었다면 T0+10분에 풀린다. 지금은 아직 막혀 있다.
+    const e = await fail(join(u, code, at(10 * 60 * 1000 + 1000)));
+    expect(e.code).toBe("RESOURCE_EXHAUSTED");
+    expect(e.details.retryAfterSeconds).toBe(Math.ceil((T10 + 10 * 60 * 1000 - (10 * 60 * 1000 + 1000)) / 1000));
+    // 차단 종료 1ms 전은 막히고, 종료 시각 정확히에는 풀린다
+    expect((await fail(join(u, code, at(T10 + 10 * 60 * 1000 - 1)))).code).toBe("RESOURCE_EXHAUSTED");
+    expect((await join(u, code, at(T10 + 10 * 60 * 1000))).roomId).toBe(roomId);
+  });
+  it("창이 끝나기 전 9회 실패는 차단하지 않고, 창이 끝나면 카운터가 처음부터 다시 시작한다", async () => {
+    const u = await mkUser();
+    const T0 = new Date("2026-11-22T04:00:00Z").getTime();
+    const at = (ms: number) => ({ now: () => new Date(T0 + ms) });
+    for (let i = 0; i < 9; i++) await fail(join(u, WRONG, at(i)));
+    await fail(join(u, WRONG, at(10 * 60 * 1000))); // 창 경계(첫 실패+10분): 새 창의 1회째
+    expect((await get(`rateLimits/${rateDocId(DEV_SALT, "uid", u)}`))!.count).toBe(1);
+  });
+  it("IP 키도 한 트랜잭션에서 같이 예약·정산된다(동시 요청, 한 IP)", async () => {
+    const { owner, roomId } = await mkRoom();
+    await mkInvite(owner, roomId);
+    const ip = randIp();
+    const users = await Promise.all(Array.from({ length: 40 }, () => mkUser()));
+    const res = await Promise.allSettled(users.map((x) => join(x, WRONG, {}, { ip })));
+    const codes = res.map((r) => (r.status === "rejected" ? (r.reason as ServerError).code : "OK"));
+    expect(codes.filter((c) => c === "INVITE_INVALID").length).toBeLessThanOrEqual(30);
+    expect(codes.filter((c) => c === "RESOURCE_EXHAUSTED").length).toBeGreaterThanOrEqual(10);
+    const ipDoc = (await db.collection("rateLimits").where("scope", "==", "ip").where("count", ">", 0).get()).docs.map((d) => d.data());
+    expect(ipDoc.every((x) => x.count <= 30 && x.inflight === 0)).toBe(true);
+  });
+});
+
+describe("방 수 상한(DQ-5): 닫힌 방은 상한에서 뺀다 · 이름 없는 방 문서", () => {
+  it("상한 2: 방 2개면 3번째 생성은 거절, 하나가 닫히면 다시 만들 수 있다", async () => {
+    const lim = { maxRoomsPerUser: 2 };
+    const u = await mkUser();
+    const mk = () => handleCreateRoom(deps(lim), ctx(u), { requestId: reqId(), name: "방" });
+    const a = await mk();
+    await mk();
+    const e = await fail(mk());
+    expect(e.code).toBe("RESOURCE_EXHAUSTED");
+    expect(e.details).toMatchObject({ reason: "ROOM_LIMIT", limit: 2 });
+    await db.doc(`rooms/${a.roomId}`).update({ status: "closed" }); // 닫힌 방(색인은 남아 있다)
+    expect((await db.collection(`users/${u}/roomIndex`).get()).size).toBe(2);
+    expect((await mk()).created).toBe(true);
+    await fail(mk()); // 활성 방 2개로 다시 상한
+  });
+  it("참여도 같은 기준: 닫힌 방이 있으면 상한이어도 참여할 수 있다", async () => {
+    const lim = { maxRoomsPerUser: 1 };
+    const u = await mkUser();
+    const mine = await handleCreateRoom(deps(lim), ctx(u), { requestId: reqId(), name: "내 방" });
+    const { owner, roomId } = await mkRoom();
+    const { code } = await mkInvite(owner, roomId);
+    expect((await fail(join(u, code, lim))).code).toBe("RESOURCE_EXHAUSTED");
+    await db.doc(`rooms/${mine.roomId}`).update({ status: "closed" });
+    expect((await join(u, code, lim)).alreadyMember).toBe(false);
+  });
+  it("방 문서에 name이 없어도 joinRoom이 undefined 쓰기로 실패하지 않는다", async () => {
+    const { owner, roomId } = await mkRoom();
+    const { code } = await mkInvite(owner, roomId);
+    await db.doc(`rooms/${roomId}`).update({ name: FieldValue.delete() });
+    const u = await mkUser();
+    expect((await join(u, code)).roomId).toBe(roomId);
+    expect(await get(`users/${u}/roomIndex/${roomId}`)).toMatchObject({ roomId, role: "member", name: "" });
   });
 });
 

@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { ServerError, SERVER_ERROR_STATUS } from "../src/errors";
-import { handleCloseRoom, handleLeaveRoom, handleRemoveMember, handleRevokeInvite, handleTransferOwnership } from "../src/roomAdmin";
+import { hashInviteCode } from "../src/invite";
+import { handleCloseRoom, handleLeaveRoom, handleListInvites, handleRemoveMember, handleRenameRoom, handleRevokeInvite, handleTransferOwnership } from "../src/roomAdmin";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, type CallContext, type RoomDeps } from "../src/rooms";
 
 /** 에뮬레이터용(FIRESTORE_EMULATOR_HOST). ROOM-4·5·6 수용 기준, 권한 없는 호출, 나가기·참여 동시성. */
@@ -99,7 +100,7 @@ describe("ROOM-4 leaveRoom", () => {
     expect(await handleLeaveRoom(deps(), ctx(owner), { roomId })).toEqual({ roomId, left: true, closed: true });
     expect((await get(`rooms/${roomId}`))!).toMatchObject({ status: "closed", memberCount: 0, sharingCount: 0 });
     expect(await dataOf(roomId, owner)).toEqual({ member: false, index: false, freeBusy: false, titles: false, notes: [false, false] });
-    expect((await get(`invites/${inv.inviteId}`))!.revoked).toBe(true);
+    expect((await get(`invites/${hashInviteCode(inv.code)}`))!.revoked).toBe(true);
   });
   it("이미 나간 사람이 다시 호출해도 멱등(성공, left:false)이고 방 숫자가 또 줄지 않는다", async () => {
     const { members, roomId } = await mkRoomWith(2);
@@ -196,10 +197,10 @@ describe("ROOM-4 closeRoom", () => {
       expect(x).toMatchObject({ member: true, index: true, freeBusy: false, titles: false, notes: [false, false] });
     }
     expect(await exists(`rooms/${roomId}/meetups/m1`)).toBe(true);
-    for (const i of [inv, inv2]) expect((await get(`invites/${i.inviteId}`))!.revoked).toBe(true);
+    for (const i of [inv, inv2]) expect((await get(`invites/${hashInviteCode(i.code)}`))!.revoked).toBe(true);
     // 다른 방의 초대는 건드리지 않는다
     const other = await mkRoomWith(0);
-    expect((await get(`invites/${other.inv.inviteId}`))!.revoked).toBe(false);
+    expect((await get(`invites/${hashInviteCode(other.inv.code)}`))!.revoked).toBe(false);
   });
   it("닫은 뒤 모든 초대 코드로 joinRoom이 거절되고 멤버가 늘지 않는다", async () => {
     const { owner, roomId, inv } = await mkRoomWith(1);
@@ -209,7 +210,7 @@ describe("ROOM-4 closeRoom", () => {
     expect(["INVITE_INVALID", "ROOM_CLOSED"]).toContain(e.code);
     expect(await exists(`rooms/${roomId}/members/${u}`)).toBe(false);
     // 철회 전 상태의 초대(철회 뒷정리가 중간에 멈춘 경우)도 status closed로 막힌다
-    await db.doc(`invites/${inv.inviteId}`).update({ revoked: false });
+    await db.doc(`invites/${hashInviteCode(inv.code)}`).update({ revoked: false });
     expect((await fail(handleJoinRoom(deps(), ctx(u), { requestId: reqId(), code: inv.code }))).code).toBe("ROOM_CLOSED");
     expect((await fail(handleCreateInvite(deps(), ctx(owner), { roomId }))).code).toBe("ROOM_CLOSED");
   });
@@ -254,10 +255,91 @@ describe("ROOM-6 revokeInvite", () => {
     expect((await fail(handleRevokeInvite(deps(), ctx(a.members[0]), { roomId: a.roomId, inviteId: a.inv.inviteId }))).code).toBe("PERMISSION_DENIED");
     expect((await fail(handleRevokeInvite(deps(), ctx(b.owner), { roomId: a.roomId, inviteId: a.inv.inviteId }))).code).toBe("PERMISSION_DENIED");
     expect((await fail(handleRevokeInvite(deps(), ctx(a.owner), { roomId: a.roomId, inviteId: b.inv.inviteId }))).code).toBe("INVITE_INVALID");
-    expect((await fail(handleRevokeInvite(deps(), ctx(a.owner), { roomId: a.roomId, inviteId: "0".repeat(64) }))).code).toBe("INVITE_INVALID");
+    expect((await fail(handleRevokeInvite(deps(), ctx(a.owner), { roomId: a.roomId, inviteId: "0".repeat(32) }))).code).toBe("INVITE_INVALID");
+    expect((await fail(handleRevokeInvite(deps(), ctx(a.owner), { roomId: a.roomId, inviteId: hashInviteCode(a.inv.code) }))).code).toBe("INVALID_ARGUMENT"); // 코드 해시(64자)로는 철회할 수 없다
     expect((await fail(handleRevokeInvite(deps(), ctx(a.owner), { roomId: a.roomId, inviteId: "abc" }))).code).toBe("INVALID_ARGUMENT");
-    expect((await get(`invites/${a.inv.inviteId}`))!.revoked).toBe(false);
-    expect((await get(`invites/${b.inv.inviteId}`))!.revoked).toBe(false);
+    expect((await get(`invites/${hashInviteCode(a.inv.code)}`))!.revoked).toBe(false);
+    expect((await get(`invites/${hashInviteCode(b.inv.code)}`))!.revoked).toBe(false);
+  });
+});
+
+describe("listInvites (방장 전용 활성 초대 목록)", () => {
+  it("방장은 활성 초대의 ID·만든 시각·만료·사용 횟수·철회 여부를 받고, 코드 원문·해시는 없다", async () => {
+    const { owner, roomId, inv } = await mkRoomWith(0);
+    const inv2 = await handleCreateInvite(deps(), ctx(owner), { roomId, ttlDays: 30 });
+    const res = await handleListInvites(deps(), ctx(owner), { roomId });
+    expect(res.roomId).toBe(roomId);
+    expect(res.invites.map((i) => i.inviteId).sort()).toEqual([inv.inviteId, inv2.inviteId].sort());
+    for (const i of res.invites) {
+      expect(Object.keys(i).sort()).toEqual(["createdAt", "expiresAt", "inviteId", "maxUses", "revoked", "useCount"]);
+      expect(i).toMatchObject({ revoked: false, useCount: 0, maxUses: null });
+      expect(new Date(i.createdAt).getTime()).toBeLessThanOrEqual(new Date(i.expiresAt).getTime());
+    }
+    const text = JSON.stringify(res);
+    for (const c of [inv, inv2]) { expect(text).not.toContain(c.code); expect(text).not.toContain(hashInviteCode(c.code)); }
+  });
+  it("철회·만료·사용 횟수 소진된 초대는 목록에 없고, 철회하면 목록에서 사라진다(화면을 나갔다 와도 철회 가능)", async () => {
+    const { owner, roomId, inv } = await mkRoomWith(0);
+    const T0 = new Date("2020-01-01T00:00:00Z");
+    await handleCreateInvite(deps({ now: () => T0 }), ctx(owner), { roomId, ttlDays: 1 }); // 이미 만료된 초대
+    const used = await handleCreateInvite(deps(), ctx(owner), { roomId });
+    await db.doc(`invites/${hashInviteCode(used.code)}`).update({ maxUses: 1, useCount: 1 });
+    const before = await handleListInvites(deps(), ctx(owner), { roomId });
+    expect(before.invites.map((i) => i.inviteId)).toEqual([inv.inviteId]);
+    await handleRevokeInvite(deps(), ctx(owner), { roomId, inviteId: before.invites[0].inviteId });
+    expect((await handleListInvites(deps(), ctx(owner), { roomId })).invites).toEqual([]);
+  });
+  it("사용 횟수는 참여가 늘린 값이다", async () => {
+    const { owner, roomId, inv } = await mkRoomWith(0);
+    await handleJoinRoom(deps(), ctx(await mkUser()), { requestId: reqId(), code: inv.code });
+    expect((await handleListInvites(deps(), ctx(owner), { roomId })).invites[0].useCount).toBe(1);
+  });
+  it("방장이 아니거나 방이 없으면 PERMISSION_DENIED, 로그인이 없으면 UNAUTHENTICATED, 형식 오류는 INVALID_ARGUMENT", async () => {
+    const a = await mkRoomWith(1);
+    const b = await mkRoomWith(0);
+    expect((await fail(handleListInvites(deps(), ctx(a.members[0]), { roomId: a.roomId }))).code).toBe("PERMISSION_DENIED");
+    expect((await fail(handleListInvites(deps(), ctx(b.owner), { roomId: a.roomId }))).code).toBe("PERMISSION_DENIED");
+    expect((await fail(handleListInvites(deps(), ctx(a.owner), { roomId: "r_missing" }))).code).toBe("PERMISSION_DENIED");
+    expect((await fail(handleListInvites(deps(), { uid: null }, { roomId: a.roomId }))).code).toBe("UNAUTHENTICATED");
+    expect((await fail(handleListInvites(deps(), ctx(a.owner), { roomId: "../x" }))).code).toBe("INVALID_ARGUMENT");
+    expect((await fail(handleListInvites(deps(), ctx(a.owner), { roomId: a.roomId, extra: 1 }))).code).toBe("INVALID_ARGUMENT");
+  });
+  it("닫힌 방은 빈 목록", async () => {
+    const { owner, roomId } = await mkRoomWith(0);
+    await handleCloseRoom(deps(), ctx(owner), { roomId, confirmName: "독서모임" });
+    expect((await handleListInvites(deps(), ctx(owner), { roomId })).invites).toEqual([]);
+  });
+});
+
+describe("renameRoom (방 이름 변경 + 멤버 roomIndex 사본 갱신, PRD 7.4)", () => {
+  it("방과 모든 멤버의 roomIndex 이름이 함께 바뀐다", async () => {
+    const { owner, members, roomId } = await mkRoomWith(2);
+    expect(await handleRenameRoom(deps(), ctx(owner), { roomId, name: "  새 이름 " })).toEqual({ roomId, name: "새 이름", changed: true });
+    expect((await get(`rooms/${roomId}`))!.name).toBe("새 이름");
+    for (const u of [owner, ...members]) expect(await get(`users/${u}/roomIndex/${roomId}`)).toMatchObject({ roomId, name: "새 이름" });
+    expect((await get(`users/${members[0]}/roomIndex/${roomId}`))!.role).toBe("member"); // 다른 필드는 그대로
+    expect(await handleRenameRoom(deps(), ctx(owner), { roomId, name: "새 이름" })).toMatchObject({ changed: false }); // 멱등
+  });
+  it("멤버·남·방 없음은 PERMISSION_DENIED, 잘못된 이름은 INVALID_ARGUMENT, 닫힌 방은 ROOM_CLOSED이고 아무것도 바뀌지 않는다", async () => {
+    const a = await mkRoomWith(1);
+    expect((await fail(handleRenameRoom(deps(), ctx(a.members[0]), { roomId: a.roomId, name: "x" }))).code).toBe("PERMISSION_DENIED");
+    expect((await fail(handleRenameRoom(deps(), ctx(await mkUser()), { roomId: a.roomId, name: "x" }))).code).toBe("PERMISSION_DENIED");
+    expect((await fail(handleRenameRoom(deps(), ctx(a.owner), { roomId: "r_missing", name: "x" }))).code).toBe("PERMISSION_DENIED");
+    for (const bad of ["", "   ", "가".repeat(31), "줄\n바꿈", 5]) expect((await fail(handleRenameRoom(deps(), ctx(a.owner), { roomId: a.roomId, name: bad }))).code).toBe("INVALID_ARGUMENT");
+    expect((await get(`rooms/${a.roomId}`))!.name).toBe("독서모임");
+    expect((await get(`users/${a.members[0]}/roomIndex/${a.roomId}`))!.name).toBe("독서모임");
+    await handleCloseRoom(deps(), ctx(a.owner), { roomId: a.roomId, confirmName: "독서모임" });
+    expect((await fail(handleRenameRoom(deps(), ctx(a.owner), { roomId: a.roomId, name: "닫힘 뒤" }))).code).toBe("ROOM_CLOSED");
+  });
+});
+
+describe("transferOwnership roomIndex merge", () => {
+  it("roomIndex 문서가 없어도 소유권 이전이 실패하지 않고 role이 반영된다", async () => {
+    const { owner, members, roomId } = await mkRoomWith(1);
+    await db.doc(`users/${members[0]}/roomIndex/${roomId}`).delete();
+    await handleTransferOwnership(deps(), ctx(owner), { roomId, toUid: members[0] });
+    expect(await get(`users/${members[0]}/roomIndex/${roomId}`)).toMatchObject({ roomId, role: "owner" });
+    expect(await get(`users/${owner}/roomIndex/${roomId}`)).toMatchObject({ roomId, role: "member", name: "독서모임" });
   });
 });
 

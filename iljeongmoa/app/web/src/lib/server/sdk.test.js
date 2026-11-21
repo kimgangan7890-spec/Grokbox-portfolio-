@@ -27,9 +27,12 @@ describe("auth 에뮬레이터 실제 로그인", () => {
   it.skipIf(!AUTH_HOST)("로그인 뒤 getIdToken()이 문자열을 돌려준다", async () => {
     const at = AUTH_HOST.lastIndexOf(":");
     const host = AUTH_HOST.slice(0, at), port = Number(AUTH_HOST.slice(at + 1));
-    const server = await createFirebaseServer({ DEV: true, VITE_EMULATOR_HOST: host });
+    // test:sdk가 포트를 바꿨으면(TEUM_AUTH_PORT) 그 값, 아니면 config의 기본 포트와 같아야 한다.
+    const wantPort = process.env.TEUM_AUTH_PORT ? Number(process.env.TEUM_AUTH_PORT) : EMULATOR_PORTS.auth;
+    expect(port).toBe(wantPort);
+    const server = await createFirebaseServer({ DEV: true, VITE_EMULATOR_HOST: host, ...(port !== EMULATOR_PORTS.auth ? { VITE_EMULATOR_AUTH_PORT: String(port) } : {}) });
     expect(server.config.emulator.host).toBe(host);
-    expect(port).toBe(EMULATOR_PORTS.auth);
+    expect(server.config.emulator.auth).toBe(port);
     const { authBackend } = createFirebaseBackends(server.config); // 같은 앱·auth 인스턴스를 재사용한다.
     const fake = JSON.stringify({ sub: `sdk-test-${Date.now()}`, email: "sdk-test@example.com", email_verified: true });
     await authBackend.signInWithGoogleIdToken(fake);

@@ -112,6 +112,36 @@ describe("S-18 초대 · S-19 참여 확인", () => {
     expect(h2).not.toContain("초대 철회");
   });
 
+  it("화면을 나갔다 와도(새 컨트롤러) 서버 목록에서 초대를 철회할 수 있다(코드는 다시 보이지 않는다)", async () => {
+    const m = await ownerWithRoom();
+    const roomId = m.ctl.getState().detail.roomId;
+    await m.ctl.go("invite");
+    const made = await m.ctl.makeInvite(7);
+    const again = createRoomsController({ server: m.server });
+    again.start(); await tick(); await tick();
+    await again.openRoom(roomId);
+    await again.go("invite");
+    const st = again.getState();
+    expect(st.invites.map((i) => i.inviteId)).toEqual([made.inviteId]);
+    const h = html(again);
+    expect(h).toContain("초대 철회"); expect(h).toContain("invite-nocode");
+    expect(h).not.toContain(made.code); expect(h).not.toContain(made.codeDisplay);
+    await again.revokeInvite(made.inviteId);
+    expect(html(again)).toContain("철회됨");
+    await again.go("invite"); // 다시 열면 서버 목록에서도 빠져 있다
+    expect(again.getState().invites.filter((i) => !i.revoked)).toEqual([]);
+  });
+
+  it("목록을 받는 동안 만든 초대와 합쳐진다(코드는 만든 쪽에만)", async () => {
+    const m = await ownerWithRoom();
+    const p = m.ctl.go("invite");
+    const made = await m.ctl.makeInvite(7);
+    await p;
+    const list = m.ctl.getState().invites;
+    expect(list.filter((i) => i.inviteId === made.inviteId)).toHaveLength(1);
+    expect(list.find((i) => i.inviteId === made.inviteId).code).toBe(made.code);
+  });
+
   it("참여 확인: 코드 입력 → 미리보기(명단 없음) → 참여 → 방 상세, 공유는 꺼짐", async () => {
     const o = await ownerWithRoom();
     await o.ctl.makeInvite(7);

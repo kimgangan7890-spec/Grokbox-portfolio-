@@ -19,14 +19,19 @@ const SERVER_CODES = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "FAILED_PRE
 const FB = { unauthenticated: "UNAUTHENTICATED", "invalid-argument": "INVALID_ARGUMENT", "failed-precondition": "FAILED_PRECONDITION", "resource-exhausted": "RESOURCE_EXHAUSTED", "permission-denied": "PERMISSION_DENIED", unavailable: "NETWORK", "deadline-exceeded": "NETWORK" };
 /** App Check를 강제하는 함수(ROOM-2 규칙 7). 플랫폼이 토큰 없는 호출을 details 없이 거절하므로 이 함수들의 그 거절은 "앱 업데이트" 안내로 본다. */
 const APP_CHECK_FUNCTIONS = new Set(["createInvite", "previewInvite", "joinRoom"]);
+const isPlatform401 = (e) => !SERVER_CODES.has(e?.details?.code) && String(e?.code ?? "").replace(/^functions\//, "") === "unauthenticated";
 
-/** 서버·SDK 오류 → { code, message, details }. fn은 호출한 함수 이름(선택). */
-export function describeRoomError(err, { fn } = {}) {
+/**
+ * 서버·SDK 오류 → { code, message, details }. fn은 호출한 함수 이름(선택).
+ * signedIn: 플랫폼이 details 없이 401을 돌려준 경우에만 쓴다. 같은 401이 App Check 토큰 문제와 로그인 만료 두 가지라서,
+ * 호출자가 로그인 상태를 확인해 알려 준다(false면 "다시 로그인", 그 밖(true·모름)이면 "앱 업데이트").
+ */
+export function describeRoomError(err, { fn, signedIn } = {}) {
   const d = err?.details && typeof err.details === "object" ? err.details : {};
   const fbCode = String(err?.code ?? "").replace(/^functions\//, "");
   let code = SERVER_CODES.has(d.code) ? d.code : FB[fbCode];
   if (!code) code = err?.name === "TypeError" || /network|fetch/i.test(err?.message ?? "") ? "NETWORK" : "UNKNOWN";
-  if (code === "UNAUTHENTICATED" && !SERVER_CODES.has(d.code) && APP_CHECK_FUNCTIONS.has(fn)) code = "APP_CHECK_REQUIRED";
+  if (code === "UNAUTHENTICATED" && !SERVER_CODES.has(d.code) && APP_CHECK_FUNCTIONS.has(fn) && signedIn !== false) code = "APP_CHECK_REQUIRED";
   return { code, message: roomMessage(code, d), details: d };
 }
 
@@ -44,7 +49,7 @@ function roomMessage(code, d) {
     case "PERMISSION_DENIED": return "이 작업을 할 수 있는 권한이 없어요.";
     case "INVALID_ARGUMENT": return d.reason === "CONFIRM_NAME_MISMATCH" ? "방 이름이 달라요. 다시 입력해 주세요." : "입력을 확인해 주세요.";
     case "FAILED_PRECONDITION": return "지금은 이 작업을 할 수 없어요. 계정을 확인한 뒤 다시 시도해 주세요.";
-    case "UNAUTHENTICATED": return "로그인이 필요해요.";
+    case "UNAUTHENTICATED": return "로그인이 풀렸어요. 다시 로그인해 주세요.";
     case "NETWORK": return "연결되면 다시 시도해 주세요"; // 4.2: 서버 작업은 대기열에 넣지 않는다
     default: return "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
   }
@@ -53,7 +58,7 @@ function roomMessage(code, d) {
 const fail = (m, d) => { throw new RoomError("INVALID_ARGUMENT", m, d); };
 const ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
-const INVITE_ID = /^[0-9a-f]{64}$/;
+const INVITE_ID = /^[0-9a-f]{32}$/; // 서버가 주는 무작위 초대 ID(코드 해시가 아니다)
 
 /** 방 이름 규칙(서버 parseRoomName과 같다): 1~30자, 줄바꿈·제어문자 금지. */
 export function checkRoomName(raw) {
@@ -68,12 +73,17 @@ export function checkRoomName(raw) {
 /** 사람이 입력한 초대 코드 모양 정리(공백·하이픈 제거, 대문자). 서버가 다시 검사한다. */
 export const cleanInviteCode = (raw) => String(raw ?? "").normalize("NFC").replace(/[\s-]/g, "").toUpperCase();
 
-export function createRoomsClient({ call, newId = newRequestId } = {}) {
+/**
+ * isSignedIn: (선택) 로그인이 아직 유효한지 확인하는 비동기 함수. App Check 강제 함수가 details 없이 401을 받았을 때만 부른다.
+ */
+export function createRoomsClient({ call, newId = newRequestId, isSignedIn = null } = {}) {
   if (typeof call !== "function") throw new Error("call 함수가 필요하다");
   const invoke = async (name, data) => {
     try { return await call(name, data); } catch (e) {
       if (e instanceof RoomError) throw e;
-      const r = describeRoomError(e, { fn: name });
+      let signedIn;
+      if (isSignedIn && APP_CHECK_FUNCTIONS.has(name) && isPlatform401(e)) { try { signedIn = await isSignedIn(); } catch { signedIn = undefined; } }
+      const r = describeRoomError(e, { fn: name, signedIn });
       throw new RoomError(r.code, r.message, r.details);
     }
   };
@@ -117,6 +127,18 @@ export function createRoomsClient({ call, newId = newRequestId } = {}) {
     async closeRoom(id, confirmName) {
       if (typeof confirmName !== "string" || !confirmName.trim()) fail("방 이름을 다시 입력해 주세요.");
       return invoke("closeRoom", { roomId: roomId(id), confirmName });
+    },
+    /** 방장 전용 활성 초대 목록. 코드 원문은 없다(만든 직후에만 알 수 있다). { roomId, invites:[{inviteId, createdAt, expiresAt, maxUses, useCount, revoked}] } */
+    async listInvites(id) {
+      const r = shape(await invoke("listInvites", { roomId: roomId(id) }), ["invites"]);
+      if (!Array.isArray(r.invites)) throw new RoomError("UNKNOWN", "서버 응답 형식이 올바르지 않아요.");
+      return r;
+    },
+    /** 방장 전용. 방과 모든 멤버의 방 목록 이름 사본이 함께 바뀐다. */
+    async renameRoom(id, name) {
+      const n = checkRoomName(name);
+      if (!n.ok) fail("방 이름은 줄바꿈 없이 1~30자로 입력해 주세요.");
+      return shape(await invoke("renameRoom", { roomId: roomId(id), name: n.value }), ["roomId", "name"]);
     },
     async revokeInvite(id, inviteId) {
       if (typeof inviteId !== "string" || !INVITE_ID.test(inviteId)) fail("초대를 확인해 주세요.");

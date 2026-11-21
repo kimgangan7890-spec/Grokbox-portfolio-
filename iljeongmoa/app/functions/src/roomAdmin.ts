@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { asPlainObject, needUid, ServerError } from "./errors";
-import type { CallContext, RoomDeps } from "./rooms";
+import { parseRoomName, type CallContext, type RoomDeps } from "./rooms";
 
 /**
  * PRD_v3 ROOM-4·5·6 / 4.16 / 9.6: leaveRoom · removeMember · transferOwnership · closeRoom · revokeInvite.
@@ -15,7 +15,7 @@ import type { CallContext, RoomDeps } from "./rooms";
 
 const ROOM_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
-const INVITE_ID = /^[0-9a-f]{64}$/;
+const INVITE_ID = /^[0-9a-f]{32}$/; // 방장 화면용 무작위 ID(rooms.ts newPublicInviteId). 코드 해시(문서 키)와 다르다.
 const nowOf = (d: RoomDeps) => d.now?.() ?? new Date();
 const denied = (msg = "권한이 없다") => new ServerError("PERMISSION_DENIED", msg);
 
@@ -164,8 +164,9 @@ export async function handleTransferOwnership(deps: RoomDeps, ctx: CallContext, 
     t.update(roomRef, { ownerUid: toUid, updatedAt: now });
     t.update(me.ref, { role: "member" });
     t.update(to.ref, { role: "owner" });
-    t.update(db.doc(`users/${uid}/roomIndex/${roomId}`), { role: "member" });
-    t.update(db.doc(`users/${toUid}/roomIndex/${roomId}`), { role: "owner" });
+    // merge: 색인 문서가 없어도 쓰기가 실패하지 않게(roomId를 같이 써서 빈 껍데기 문서가 되지 않게 한다).
+    t.set(db.doc(`users/${uid}/roomIndex/${roomId}`), { roomId, role: "member" }, { merge: true });
+    t.set(db.doc(`users/${toUid}/roomIndex/${roomId}`), { roomId, role: "owner" }, { merge: true });
     return { roomId, ownerUid: toUid };
   });
 }
@@ -206,13 +207,77 @@ export async function handleRevokeInvite(deps: RoomDeps, ctx: CallContext, data:
   const now = nowOf(deps);
 
   return db.runTransaction(async (t) => {
-    const inviteRef = db.doc(`invites/${d.inviteId}`);
-    const [room, me, invite] = await Promise.all([t.get(db.doc(`rooms/${roomId}`)), t.get(db.doc(`rooms/${roomId}/members/${uid}`)), t.get(inviteRef)]);
+    // 이 방의 초대 중에서만 찾는다: 다른 방의 초대는 없는 초대와 같게 다룬다.
+    const [room, me, found] = await Promise.all([
+      t.get(db.doc(`rooms/${roomId}`)),
+      t.get(db.doc(`rooms/${roomId}/members/${uid}`)),
+      t.get(db.collection("invites").where("roomId", "==", roomId).where("publicId", "==", d.inviteId).limit(1)),
+    ]);
     if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 초대를 철회할 수 있다");
-    // 다른 방의 초대는 없는 초대와 같게 다룬다.
-    if (!invite.exists || invite.data()!.roomId !== roomId) throw new ServerError("INVITE_INVALID", "초대를 찾을 수 없다");
-    if (invite.data()!.revoked === true) return { inviteId: invite.id, revoked: true, alreadyRevoked: true };
-    t.update(inviteRef, { revoked: true, revokedAt: now });
-    return { inviteId: invite.id, revoked: true, alreadyRevoked: false };
+    const invite = found.docs[0];
+    if (!invite) throw new ServerError("INVITE_INVALID", "초대를 찾을 수 없다");
+    const inviteId = d.inviteId as string;
+    if (invite.data().revoked === true) return { inviteId, revoked: true, alreadyRevoked: true };
+    t.update(invite.ref, { revoked: true, revokedAt: now });
+    return { inviteId, revoked: true, alreadyRevoked: false };
+  });
+}
+
+// ---------------------------------------------------------------- listInvites
+/**
+ * 방장 전용: 이 방의 활성 초대(철회되지 않았고 만료 전이며 사용 횟수가 남은 것). 화면을 나갔다 와도 철회할 수 있게 한다(S-18).
+ * 응답에는 코드 원문도 코드 해시(문서 키)도 없다. inviteId는 무작위 공개 ID(publicId)다.
+ * 닫힌 방은 모든 초대가 철회돼 있어 빈 목록이다.
+ */
+export async function handleListInvites(deps: RoomDeps, ctx: CallContext, data: unknown) {
+  const uid = needUid(ctx.uid);
+  const d = asPlainObject(data, ["roomId"]);
+  const roomId = roomIdOf(d);
+  const { db } = deps;
+  const now = nowOf(deps);
+
+  const [room, me] = await Promise.all([db.doc(`rooms/${roomId}`).get(), db.doc(`rooms/${roomId}/members/${uid}`).get()]);
+  if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 초대 목록을 볼 수 있다");
+
+  // 복합 색인: invites(roomId, revoked, expiresAt) — PRD 7.11 색인 표.
+  const snap = await db.collection("invites").where("roomId", "==", roomId).where("revoked", "==", false).where("expiresAt", ">", now).orderBy("expiresAt").limit(100).get();
+  const iso = (v: unknown): string => (v as FirebaseFirestore.Timestamp).toDate().toISOString();
+  const invites = snap.docs
+    .map((s) => s.data())
+    .filter((v) => typeof v.publicId === "string" && !(v.maxUses != null && (v.useCount ?? 0) >= v.maxUses))
+    .map((v) => ({
+      inviteId: v.publicId as string,
+      createdAt: iso(v.createdAt),
+      expiresAt: iso(v.expiresAt),
+      maxUses: (v.maxUses ?? null) as number | null,
+      useCount: (v.useCount ?? 0) as number,
+      revoked: false,
+    }))
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0)); // 최근 것 먼저
+  return { roomId, invites };
+}
+
+// ---------------------------------------------------------------- renameRoom
+/**
+ * 방 이름 변경(방장). 방 이름 사본이 있는 모든 멤버의 users/{uid}/roomIndex/{roomId}.name을 같은 트랜잭션에서 갱신한다(PRD 7.4).
+ * 규칙(firestore.rules)은 방장의 직접 이름 변경(T-56)도 허용하지만 그 경로는 색인 사본을 갱신하지 못한다. 클라이언트는 이 함수만 쓴다.
+ */
+export async function handleRenameRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
+  const uid = needUid(ctx.uid);
+  const d = asPlainObject(data, ["roomId", "name"]);
+  const roomId = roomIdOf(d);
+  const name = parseRoomName(d.name);
+  const { db } = deps;
+  const now = nowOf(deps);
+
+  return db.runTransaction(async (t) => {
+    const roomRef = db.doc(`rooms/${roomId}`);
+    const [room, me, members] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`)), t.get(db.collection(`rooms/${roomId}/members`))]);
+    if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 방 이름을 바꿀 수 있다");
+    if (room.data()!.status !== "active") throw new ServerError("ROOM_CLOSED", "닫힌 방이다");
+    if (room.data()!.name === name) return { roomId, name, changed: false }; // 멱등
+    t.update(roomRef, { name, updatedAt: now });
+    for (const m of members.docs) t.set(db.doc(`users/${m.id}/roomIndex/${roomId}`), { roomId, name }, { merge: true });
+    return { roomId, name, changed: true };
   });
 }

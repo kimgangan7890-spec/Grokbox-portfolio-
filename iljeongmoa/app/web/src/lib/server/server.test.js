@@ -126,6 +126,7 @@ describe("함수 호출 어댑터", () => {
     await expect(server.functions.call("deleteEverything", {})).rejects.toMatchObject({ code: "functions/not-found" });
     expect(backends.log.functions).toEqual([]);
     expect(CALLABLE_NAMES).toContain("renameDisplayName");
+    for (const n of ["listInvites", "renameRoom"]) expect(CALLABLE_NAMES).toContain(n);
 
     backends.failNext("callable", Object.assign(new Error("x"), { code: "functions/resource-exhausted", details: { resetsAt: "2026-12-01T00:00:00Z" } }));
     const err = await server.api.getUsage().catch((e) => e);
@@ -188,5 +189,16 @@ describe("App Check 어댑터", () => {
     native.nativeAppCheck.getToken = async () => ({});
     await expect(initWebCalls[0].provider.getToken()).rejects.toThrow();
     expect(await server.appCheck.hasToken()).toBe(false);
+  });
+});
+
+describe("에뮬레이터 포트 환경 변수(test:sdk)", () => {
+  it("기본값은 firebase.json과 같고, VITE_EMULATOR_*_PORT로만 바뀐다(잘못된 값은 기본값)", () => {
+    const base = resolveServerConfig({ env: { DEV: true } }).emulator;
+    expect(base).toMatchObject({ host: "127.0.0.1", auth: 9099, firestore: 8085, functions: 5001 });
+    const o = resolveServerConfig({ env: { DEV: true, VITE_EMULATOR_AUTH_PORT: "19099", VITE_EMULATOR_FIRESTORE_PORT: "18085" } }).emulator;
+    expect(o).toMatchObject({ auth: 19099, firestore: 18085, functions: 5001 });
+    const bad = resolveServerConfig({ env: { DEV: true, VITE_EMULATOR_AUTH_PORT: "abc", VITE_EMULATOR_FIRESTORE_PORT: "0", VITE_EMULATOR_FUNCTIONS_PORT: "70000" } }).emulator;
+    expect(bad).toMatchObject({ auth: 9099, firestore: 8085, functions: 5001 });
   });
 });

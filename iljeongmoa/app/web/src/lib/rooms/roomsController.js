@@ -16,7 +16,7 @@ export function createRoomsController({ server, initialJoinCode = "" }) {
   let state = {
     phase: "loading", user: null, rooms: [], listError: null, screen: "list", busy: false, error: null,
     detail: null,            // { roomId, room, members, me }
-    invites: [],             // 이 화면에서 만든 초대(원문 코드는 만든 직후에만 알 수 있어서 이 목록은 메모리에만 있다)
+    invites: [],             // 방장의 활성 초대. 서버 목록(listInvites)이 기준이고, 이 화면에서 방금 만든 것만 원문 코드(code·codeDisplay)가 붙어 있다(서버는 코드를 다시 주지 않는다)
     join: { code: initialJoinCode, preview: null },
     confirm: null,           // { kind: "leave"|"kick"|"transfer"|"close", uid?, name? }
   };
@@ -99,7 +99,11 @@ export function createRoomsController({ server, initialJoinCode = "" }) {
     },
 
     refresh: loadRooms,
-    go(screen) { set({ screen, error: null, confirm: null }); },
+    /** "invite"로 가면 서버의 활성 초대 목록을 다시 받는다(화면을 나갔다 와도 철회할 수 있게). 그 Promise를 돌려준다. */
+    go(screen) {
+      set({ screen, error: null, confirm: null });
+      return screen === "invite" ? api.loadInvites() : undefined;
+    },
     back() {
       if (state.screen === "invite" || state.screen === "settings") set({ screen: "detail", error: null, confirm: null });
       else set({ screen: "list", error: null, confirm: null, detail: null, join: { code: "", preview: null } });
@@ -124,6 +128,18 @@ export function createRoomsController({ server, initialJoinCode = "" }) {
     },
 
     // ---- S-18 초대
+    async loadInvites() {
+      const roomId = state.detail?.roomId;
+      if (!roomId) return undefined;
+      const r = await run("listInvites", () => server.rooms.listInvites(roomId));
+      if (!r || state.detail?.roomId !== roomId) return r;
+      // 서버 목록 + 이 화면에서 만든 것(코드가 있다). 같은 ID면 로컬 것(코드·철회 표시)을 우선한다. 목록을 받는 동안 만든 것도 남긴다.
+      const local = new Map(state.invites.map((i) => [i.inviteId, i]));
+      const fromServer = r.invites.map((i) => ({ ...i, ...(local.get(i.inviteId) ?? {}) }));
+      const seen = new Set(r.invites.map((i) => i.inviteId));
+      set({ invites: [...state.invites.filter((i) => !seen.has(i.inviteId)), ...fromServer] });
+      return r;
+    },
     async makeInvite(ttlDays = 7) {
       const roomId = state.detail?.roomId;
       const r = await run("createInvite", () => server.rooms.createInvite({ roomId, ttlDays }));

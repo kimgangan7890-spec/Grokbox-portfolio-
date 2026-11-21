@@ -13,6 +13,11 @@ import { createRoomsClient } from "./rooms.js";
 import { createRenameClient } from "./rename.js";
 import { createFunctionsClient } from "../functionsClient.js";
 
+/** 로그인이 아직 유효한가(토큰 갱신 가능). 네트워크 오류는 "모름"이라 true로 둔다: 로그인 만료로 단정하지 않는다. */
+async function stillSignedIn(auth) {
+  try { return !!(await auth.getIdToken(true)); } catch (e) { return !/^auth\/(?!network-request-failed)/.test(String(e?.code ?? "")); }
+}
+
 export function createServer({ config, authBackend, firestoreBackend, functionsBackend, nativeAuth = null, nativeAppCheck = null, initWeb = null }) {
   const auth = createAuthAdapter({ backend: authBackend, native: nativeAuth, configured: config.configured });
   const firestore = createFirestoreAdapter({ backend: firestoreBackend });
@@ -23,7 +28,7 @@ export function createServer({ config, authBackend, firestoreBackend, functionsB
     /** API.md 호출 클라이언트(extractFromText 등)에 서버 연결을 꽂은 것. */
     api: createFunctionsClient({ call: functions.call }),
     /** 방·초대 함수(P0-2). 오류는 RoomError(한국어 문구 포함). */
-    rooms: createRoomsClient({ call: functions.call }),
+    rooms: createRoomsClient({ call: functions.call, isSignedIn: () => stillSignedIn(auth) }),
     /** 표시 이름 변경. 오류는 RenameError(이름 변경 전용 문구). */
     rename: createRenameClient({ call: functions.call }),
     /** 서버를 쓰기 직전에 한 번: App Check 초기화. */
