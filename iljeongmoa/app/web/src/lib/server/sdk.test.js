@@ -1,7 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { createFirebaseServer, createServer } from "./index.js";
 import { createFirebaseBackends } from "./sdk.js";
-import { deleteApp, getApp } from "firebase/app";
+import { deleteApp, getApp, getApps } from "firebase/app";
 import { EMULATOR_PORTS, resolveServerConfig } from "./config.js";
 
 // createFirebaseBackends는 부를 때마다 connect*Emulator를 다시 부른다(같은 앱·인스턴스면 "host 두 번 설정" 경고).
@@ -11,6 +11,11 @@ async function serverWithBackends(env) {
   const backends = createFirebaseBackends(config);
   return { server: createServer({ config, ...backends }), authBackend: backends.authBackend };
 }
+// 테스트마다 "teum" 앱을 닫는다. 앞 테스트(기본 포트 8085로 연결)의 Firestore 인스턴스를 다음 테스트가 다른 포트로 다시 연결하면
+// "Host has been set in both settings() and connectFirestoreEmulator()" 경고가 난다(test:sdk를 TEUM_*_PORT 대체 포트로 돌릴 때만).
+afterEach(async () => {
+  for (const a of getApps()) if (a.name === "teum") await deleteApp(a);
+});
 import { createShareEngine } from "../share/shareEngine.js";
 import { createMemoryStorage } from "../share/outbox.js";
 import { addDays, day0, ymd } from "../time.js";
