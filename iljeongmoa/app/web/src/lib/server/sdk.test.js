@@ -192,4 +192,33 @@ describe("방 상세 리스너 왕복(firestore 에뮬레이터, 실제 규칙)"
     expect(fresh.server.firestore.activeListeners()).toBe(0); // 오류 난 리스너는 치워진다
     await fresh.authBackend.signOut();
   }, 40000);
+
+  it.skipIf(!AUTH_HOST || !FS_HOST)("방 문서 리스너가 실제 에뮬레이터의 이름 변경을 받는다", async () => {
+    const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
+    const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    const stamp = Date.now();
+    const me = await authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `room-a-${stamp}`, email: `room-a-${stamp}@example.com`, email_verified: true }));
+    const roomId = `sdkroom${stamp.toString(36)}`;
+    const base = `http://${FS_HOST}/v1/projects/demo-teum/databases/(default)/documents`;
+    const admin = { "content-type": "application/json", authorization: "Bearer owner" };
+    const str = (v) => ({ stringValue: v });
+    const int = (n) => ({ integerValue: String(n) });
+    const put = async (path, fields) => { expect((await fetch(`${base}/${path}`, { method: "PATCH", headers: admin, body: JSON.stringify({ fields }) })).status).toBe(200); };
+    const roomFields = (name) => ({ name: str(name), ownerUid: str(me.uid), status: str("active"), defaultVisibility: str("busy"), memberCount: int(1), sharingCount: int(0), maxMembers: int(30) });
+    await put(`rooms/${roomId}`, roomFields("처음 이름"));
+    await put(`rooms/${roomId}/members/${me.uid}`, { uid: str(me.uid), role: str("owner"), displayName: str("나") });
+
+    let room = null;
+    const off = server.firestore.watchRoom(roomId, { onDocs: (r) => { room = r; }, onError: (e) => { throw e; } });
+    expect(server.firestore.activeListeners()).toBe(1);
+    const waitFor = async (pred, ms = 10000) => { const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error("구독 값이 오지 않았다"); await new Promise((r) => setTimeout(r, 50)); } };
+    await waitFor(() => room?.name === "처음 이름");
+    await put(`rooms/${roomId}`, roomFields("바뀐 이름"));
+    await waitFor(() => room?.name === "바뀐 이름");
+    expect(room.roomId).toBe(roomId);
+    off();
+    expect(server.firestore.activeListeners()).toBe(0);
+    await authBackend.signOut();
+  }, 30000);
 });

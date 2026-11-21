@@ -98,7 +98,8 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   let blockedRoom = null;
   let offWatch = [];
   const wantedRoom = () => (state.phase === "ready" && state.detail && state.screen !== "list" && state.detail.roomId !== blockedRoom && vis.visible() ? state.detail.roomId : null);
-  function detachWatch() { const offs = offWatch; offWatch = []; watchedRoom = null; offs.forEach((f) => f()); }
+  let watchSeq = 0;
+  function detachWatch() { const offs = offWatch; offWatch = []; watchedRoom = null; watchSeq++; offs.forEach((f) => f()); }
   function syncListeners() {
     const want = wantedRoom();
     if (want === watchedRoom) return;
@@ -107,7 +108,8 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   }
   function attachWatch(roomId) {
     watchedRoom = roomId;
-    const live = () => watchedRoom === roomId && state.detail?.roomId === roomId;
+    const token = ++watchSeq; // 해제된 구독의 늦은 콜백(같은 방을 다시 열었어도)은 이 구독 것이 아니므로 버린다
+    const live = () => watchSeq === token && watchedRoom === roomId && state.detail?.roomId === roomId;
     const onError = (e, { denied } = {}) => {
       if (!live()) return;
       blockedRoom = roomId; // 오류 직후 바로 다시 붙는 반복을 막는다. 앞으로 올 때·방을 다시 열 때 풀린다.
@@ -120,6 +122,12 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const fs = server.firestore;
     offWatch = [
       fs.watchFreeBusy(roomId, { onDocs: (docs) => { if (live()) api.setFreeBusyDocs(docs); }, onError }),
+      fs.watchRoom(roomId, { onDocs: (room) => { // 이름 변경·닫힘이 상세 화면에 바로 반영된다. 문서가 없으면(null) 무시: 멤버십 상실은 권한 거부 오류로 온다
+        if (!live() || !room) return;
+        const d = state.detail;
+        const merged = { ...d.room, ...room };
+        if (JSON.stringify(merged) !== JSON.stringify(d.room)) set({ detail: { ...d, room: merged } });
+      }, onError }),
       fs.watchMembers(roomId, { onDocs: (members) => {
         if (!live() || !members.length) return;
         const d = state.detail;
@@ -518,7 +526,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         return r;
       } else if (c.kind === "leave") {
         r = await run("leaveRoom", () => server.rooms.leaveRoom(roomId));
-        if (r) { engine.forgetRoom(roomId); set({ confirm: null, screen: "list", detail: null, invites: [] }); await loadRooms(); }
+        if (r) { engine.forgetRoom(roomId); set({ confirm: null, screen: "list", detail: null, invites: [], sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader) }); await loadRooms(); }
         else if (state.error?.code === "OWNER_MUST_TRANSFER") set({ confirm: null }); // 메시지는 남기고 방장 넘기기로 안내
       } else if (c.kind === "kick") {
         r = await run("removeMember", () => server.rooms.removeMember(roomId, c.uid));

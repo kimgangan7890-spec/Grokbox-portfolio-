@@ -45,8 +45,8 @@ async function boot() {
 describe("방 상세 리스너 수명(SYNC-2)", () => {
   it("방 목록에서는 0, 방 상세를 열면 freeBusy·members 두 벌, 목록으로 돌아가면 0", async () => {
     const t = await boot();
-    expect(t.count()).toBe(2);
-    expect(t.backends.watchPaths().sort()).toEqual([`rooms/${t.roomId}/freeBusy`, `rooms/${t.roomId}/members`]);
+    expect(t.count()).toBe(3);
+    expect(t.backends.watchPaths().sort()).toEqual([`rooms/${t.roomId}`, `rooms/${t.roomId}/freeBusy`, `rooms/${t.roomId}/members`]);
     t.ctl.back();
     expect(t.ctl.getState().screen).toBe("list");
     expect(t.count()).toBe(0);
@@ -60,26 +60,26 @@ describe("방 상세 리스너 수명(SYNC-2)", () => {
     t.docs.set(`rooms/${t.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
     expect(t.ctl.getState().free.docs).toEqual([]); // 리스너가 없어서 받지 않는다
     t.vis.set(true);
-    expect(t.count()).toBe(2);
+    expect(t.count()).toBe(3);
     expect(t.ctl.getState().free.docs.map((d) => d.uid)).toEqual(["u-0"]);
   });
 
   it("방 상세 안의 다른 화면(설정·초대)에서도 유지되고, 방 상세를 두 번 열어도 한 벌이다", async () => {
     const t = await boot();
     t.ctl.go("settings");
-    expect(t.count()).toBe(2);
+    expect(t.count()).toBe(3);
     t.ctl.back();
     await t.ctl.openRoom(t.roomId);
     await t.ctl.openRoom(t.roomId);
-    expect(t.count()).toBe(2);
+    expect(t.count()).toBe(3);
   });
 
   it("다른 방으로 옮기면 이전 방 리스너는 해제되고 새 방 것만 남는다", async () => {
     const t = await boot();
     const r2 = await t.ctl.createRoom({ name: "산책모임" });
     expect(r2.roomId).not.toBe(t.roomId);
-    expect(t.backends.watchPaths().every((p) => p.startsWith(`rooms/${r2.roomId}/`))).toBe(true);
-    expect(t.count()).toBe(2);
+    expect(t.backends.watchPaths().every((p) => p === `rooms/${r2.roomId}` || p.startsWith(`rooms/${r2.roomId}/`))).toBe(true);
+    expect(t.count()).toBe(3);
   });
 
   it("로그아웃하면 0", async () => {
@@ -141,8 +141,92 @@ describe("리스너 오류", () => {
     expect(s.free.docs).toHaveLength(1);
     expect(t.count()).toBe(0);
     t.vis.set(false); t.vis.set(true);
-    expect(t.count()).toBe(2);
+    expect(t.count()).toBe(3);
     expect(t.ctl.getState().free.connected).toBe(true);
+  });
+});
+
+describe("방 문서 리스너(이름 변경·닫힘)", () => {
+  it("다른 사용자가 이름을 바꾸거나 방을 닫으면 상세 화면 상태가 바로 갱신된다", async () => {
+    const t = await boot();
+    const path = `rooms/${t.roomId}`;
+    await t.put(path, { ...t.docs.get(path), name: "새 독서모임" });
+    expect(t.ctl.getState().detail.room.name).toBe("새 독서모임");
+    await t.put(path, { ...t.docs.get(path), status: "closed", closedAt: NOW0 });
+    expect(t.ctl.getState().detail.room.status).toBe("closed");
+    expect(t.ctl.getState().detail.room.name).toBe("새 독서모임");
+  });
+
+  it("리스너는 방 상세에서 3개, 목록·배경·로그아웃에서 0개", async () => {
+    const t = await boot();
+    const n = () => t.server.firestore.activeListeners();
+    expect(n()).toBe(3);
+    t.vis.set(false); expect(n()).toBe(0);
+    t.vis.set(true); expect(n()).toBe(3);
+    t.ctl.back(); expect(n()).toBe(0);
+    await t.ctl.openRoom(t.roomId); expect(n()).toBe(3);
+    t.backends.setUser(null); expect(n()).toBe(0); expect(t.count()).toBe(0);
+  });
+
+  it("방 문서 구독도 참조 계수다(같은 방 두 번 구독해도 SDK 리스너 한 벌)", () => {
+    const m = createMockServer({ user: ME });
+    const a = m.server.firestore.watchRoom("room1", { onDocs: () => {} });
+    const b = m.server.firestore.watchRoom("room1", { onDocs: () => {} });
+    expect(m.backends.watchCount()).toBe(1);
+    a(); expect(m.backends.watchCount()).toBe(1);
+    b(); expect(m.backends.watchCount()).toBe(0);
+    expect(m.server.firestore.activeListeners()).toBe(0);
+  });
+});
+
+describe("캐시 잔상 방지", () => {
+  it("(a) 내보내짐 감지 직후, 해제된 구독의 늦은 콜백이 와도 이전 방 문서가 화면 상태에 다시 나타나지 않는다", async () => {
+    const t = await boot();
+    const fsA = t.server.firestore;
+    const caught = {};
+    for (const k of ["watchFreeBusy", "watchMembers", "watchRoom"]) { const orig = fsA[k].bind(fsA); fsA[k] = (id, h) => { caught[k] = h; return orig(id, h); }; }
+    t.vis.set(false); t.vis.set(true); // 지금 구독의 핸들러를 붙잡는다
+    t.backends.emitWatchError(`rooms/${t.roomId}/freeBusy`, { code: "permission-denied" });
+    await tick();
+    expect(t.ctl.getState().detail).toBeNull();
+    caught.watchFreeBusy.onDocs([fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]])]);
+    caught.watchMembers.onDocs([{ uid: ME.uid, role: "owner", displayName: "나", sharing: on }]);
+    caught.watchRoom.onDocs({ roomId: t.roomId, name: "옛 방" });
+    const s = t.ctl.getState();
+    expect(s.detail).toBeNull();
+    expect(s.free.docs).toEqual([]);
+    expect(s.free.roomId).toBeNull();
+  });
+
+  it("(b) 방 나가기·로그아웃 후 state.free는 초기값이고 방 상세 상태가 비어 있다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
+    expect(t.ctl.getState().free.docs).toHaveLength(1);
+    t.ctl.ask({ kind: "leave" });
+    await t.ctl.confirmAction();
+    let s = t.ctl.getState();
+    expect(s.detail).toBeNull();
+    expect(s.free.roomId).toBeNull(); expect(s.free.docs).toEqual([]); expect(s.free.docsAtMs).toBeNull();
+    expect(t.server.firestore.activeListeners()).toBe(0);
+
+    const t2 = await boot();
+    await t2.put(`rooms/${t2.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
+    t2.backends.setUser(null);
+    s = t2.ctl.getState();
+    expect(s.detail).toBeNull();
+    expect(s.free.roomId).toBeNull(); expect(s.free.docs).toEqual([]); expect(s.free.docsAtMs).toBeNull();
+  });
+
+  it("(c) 오프라인(캐시) 스냅샷도 걸러 내지 않고 방 상세에 정상 표시한다", async () => {
+    const t = await boot();
+    // SDK의 fromCache 스냅샷은 같은 콜백으로 그대로 들어온다(어댑터·컨트롤러는 metadata를 보지 않는다).
+    const cb = t.backends.firestoreBackend;
+    const orig = cb.onSnapshotCollection;
+    cb.onSnapshotCollection = (path, onRows, onErr) => orig(path, (rows) => onRows(rows, { fromCache: true }), onErr);
+    t.vis.set(false); t.vis.set(true);
+    await t.put(`rooms/${t.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
+    expect(t.ctl.getState().free.docs.map((d) => d.uid)).toEqual(["u-0"]);
+    expect(t.ctl.getState().detail).not.toBeNull();
   });
 });
 

@@ -33,15 +33,16 @@ export function createFirestoreAdapter({ backend }) {
 
   /** path → { off, handlers:Set, last }. 컬렉션 하나에 SDK 리스너는 최대 한 개. */
   const shared = new Map();
-  function watchShared(path, map, handler) {
-    if (typeof backend.onSnapshotCollection !== "function") throw new Error("backend.onSnapshotCollection이 필요하다");
-    const key = `${path}`;
+  function watchShared(path, map, handler, kind = "collection") {
+    const method = kind === "doc" ? "onSnapshot" : "onSnapshotCollection";
+    if (typeof backend[method] !== "function") throw new Error(`backend.${method}이 필요하다`);
+    const key = `${kind}:${path}`;
     let entry = shared.get(key);
     if (!entry) {
       entry = { off: null, handlers: new Set(), last: null, map };
       shared.set(key, entry);
       const e = entry;
-      e.off = backend.onSnapshotCollection(path, (rows) => {
+      e.off = backend[method](path, (rows) => {
         e.last = { value: map(rows) };
         for (const h of [...e.handlers]) h.onDocs?.(e.last.value);
       }, (err) => {
@@ -153,6 +154,10 @@ export function createFirestoreAdapter({ backend }) {
     /** members 컬렉션 구독. 방장 먼저, 그다음 이름순(listMembers와 같다). */
     watchMembers(roomId, { onDocs, onError } = {}) {
       return watchShared(`${roomPath(roomId)}/members`, (rows) => sortMembers(rows.map((r) => ({ uid: r.id, ...r.data }))), { onDocs, onError });
+    },
+    /** 방 문서 구독(이름 변경·닫힘 반영). onDocs(방 문서 {roomId, ...필드} 또는 문서가 없으면 null) · onError(e, {denied}). 참조 계수는 위와 같다. */
+    watchRoom(roomId, { onDocs, onError } = {}) {
+      return watchShared(roomPath(roomId), (s) => (s.exists ? { roomId, ...s.data } : null), { onDocs, onError }, "doc");
     },
     /** 지금 붙어 있는 SDK 리스너 수(계측: SYNC-2 수용 기준 "배경 전환 시 리스너 0"). */
     activeListeners: () => shared.size,

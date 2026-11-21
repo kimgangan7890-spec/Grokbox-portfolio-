@@ -67,10 +67,13 @@ export function createMockBackends({ user = null } = {}) {
       cb(listColl(path));
       return () => { collWatchers.delete(entry); };
     },
-    onSnapshot(path, cb) {
+    onSnapshot(path, cb, onError) {
       const list = watchers.get(path) ?? []; list.push(cb); watchers.set(path, list);
+      // onError를 넘긴 구독(방 문서 리스너)만 계측·오류 주입 대상에 넣는다(watchUser 등은 기존대로).
+      const entry = onError ? { cb, onError, path } : null;
+      if (entry) collWatchers.add(entry);
       cb({ exists: docs.has(path), data: docs.get(path) ?? null });
-      return () => watchers.set(path, (watchers.get(path) ?? []).filter((x) => x !== cb));
+      return () => { watchers.set(path, (watchers.get(path) ?? []).filter((x) => x !== cb)); if (entry) collWatchers.delete(entry); };
     },
   };
 
