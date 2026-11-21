@@ -157,6 +157,7 @@ describe("이름 변경 전용 오류 매핑", () => {
     [fbErr("unauthenticated", "UNAUTHENTICATED"), "UNAUTHENTICATED", "로그인이 필요해요."],
     [fbErr("invalid-argument", "INVALID_ARGUMENT"), "INVALID_ARGUMENT", "이름은 줄바꿈 없이 1~20자로 입력해 주세요."],
     [fbErr("unavailable"), "NETWORK", "연결되면 다시 시도해 주세요"],
+    [fbErr("unavailable", "UNAVAILABLE", { reason: "CONTENTION" }), "UNAVAILABLE", "잠시 후 다시 시도해 주세요."],
     [new Error("?"), "UNKNOWN", "문제가 생겼어요. 잠시 후 다시 시도해 주세요."],
   ])("%#", (err, code, message) => { expect(describeRenameError(err)).toMatchObject({ code, message }); });
 

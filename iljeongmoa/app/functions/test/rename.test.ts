@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkDisplayName, validateDisplayName } from "../src/displayName";
 import { ServerError } from "../src/errors";
 import { handleRenameDisplayName, MAX_RENAME_WRITES, planRename } from "../src/rename";
+import { createRenameStore } from "../src/renameStore";
 import type { MemberRef, RenameStore, RenameTx, RenameWrite } from "../src/rename";
 
 type Doc = Record<string, any>;
@@ -64,6 +65,42 @@ describe("ServerError details 모양", () => {
     try { validateDisplayName(""); throw new Error("no-throw"); } catch (e) {
       expect((e as ServerError).details).toEqual({ code: "INVALID_ARGUMENT", problem: "empty" });
     }
+  });
+});
+
+describe("createRenameStore 경합 재시도 (txRetry)", () => {
+  const aborted = () => Object.assign(new Error("aborted"), { code: 10 });
+  const fakeDb = (failures: number, err: () => Error = aborted) => {
+    const calls = { n: 0 };
+    const db = {
+      runTransaction: async (fn: (t: unknown) => Promise<unknown>) => {
+        calls.n++;
+        if (calls.n <= failures) throw err();
+        return fn({ get: async () => ({ exists: true, data: () => ({}), docs: [] }), getAll: async () => [], update: () => {} });
+      },
+      doc: (p: string) => ({ path: p }),
+      collection: (p: string) => ({ path: p }),
+    };
+    return { db: db as never, calls };
+  };
+
+  it("ABORTED는 재시도해 성공한다", async () => {
+    const { db, calls } = fakeDb(2);
+    expect(await createRenameStore(db).transact(async () => "ok")).toBe("ok");
+    expect(calls.n).toBe(3);
+  });
+  it("ABORTED가 계속되면 첫 시도 + 3회 재시도 뒤 UNAVAILABLE", async () => {
+    const { db, calls } = fakeDb(99);
+    const e = await createRenameStore(db).transact(async () => "ok").catch((x) => x);
+    expect(e).toBeInstanceOf(ServerError);
+    expect(e.code).toBe("UNAVAILABLE");
+    expect(e.details).toMatchObject({ code: "UNAVAILABLE" });
+    expect(calls.n).toBe(4);
+  });
+  it("ABORTED가 아닌 오류는 재시도 없이 그대로 던진다", async () => {
+    const { db, calls } = fakeDb(99, () => Object.assign(new Error("boom"), { code: 13 }));
+    await expect(createRenameStore(db).transact(async () => "ok")).rejects.toThrow("boom");
+    expect(calls.n).toBe(1);
   });
 });
 

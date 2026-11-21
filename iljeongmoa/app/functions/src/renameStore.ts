@@ -1,11 +1,13 @@
 import type { Firestore } from "firebase-admin/firestore";
 import type { MemberRef, RenameStore } from "./rename";
+import { runRoomTx } from "./txRetry";
 
 /** Firestore Admin 트랜잭션을 rename.ts의 store 모양으로 맞춘다. index.ts(함수 등록)와 테스트가 함께 쓴다. */
 export function createRenameStore(db: Firestore): RenameStore {
   return {
+    // 경합(ABORTED)은 3회 재시도 뒤 UNAVAILABLE. 방 함수들과 같은 정책(txRetry.ts).
     transact: (fn) =>
-      db.runTransaction(async (t) =>
+      runRoomTx(db, async (t) =>
         fn({
           async getUser(uid) {
             const snap = await t.get(db.doc(`users/${uid}`));

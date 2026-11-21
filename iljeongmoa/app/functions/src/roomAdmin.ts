@@ -260,7 +260,7 @@ export async function handleListInvites(deps: RoomDeps, ctx: CallContext, data: 
 // ---------------------------------------------------------------- renameRoom
 /**
  * 방 이름 변경(방장). 방 이름 사본이 있는 모든 멤버의 users/{uid}/roomIndex/{roomId}.name을 같은 트랜잭션에서 갱신한다(PRD 7.4).
- * 규칙(firestore.rules)은 방장의 직접 이름 변경(T-56)도 허용하지만 그 경로는 색인 사본을 갱신하지 못한다. 클라이언트는 이 함수만 쓴다.
+ * 규칙(firestore.rules)은 방장의 직접 이름 변경을 거절한다(T-56). 방 이름은 이 함수로만 바꾼다(색인 사본 갱신 때문).
  */
 export async function handleRenameRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
   const uid = needUid(ctx.uid);

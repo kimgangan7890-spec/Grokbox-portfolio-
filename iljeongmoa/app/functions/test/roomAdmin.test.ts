@@ -383,10 +383,11 @@ describe("동시성: 나가기·내보내기와 참여가 겹쳐도 memberCount�
     const members: string[] = [];
     for (let i = 0; i < cap - 1; i++) { const u = await mkUser(); await handleJoinRoom(deps(), ctx(u), { requestId: reqId(), code: inv.code }); members.push(u); }
     const joiners = await Promise.all([mkUser(), mkUser(), mkUser(), mkUser()]);
+    // 락 경합이 재시도 뒤에도 UNAVAILABLE로 남으면 같은 호출을 다시 한다(requestId는 고정해 멱등). ROOM_FULL 등 다른 실패는 그대로 센다.
     const res = await Promise.allSettled([
-      handleLeaveRoom(deps(), ctx(members[0]), { roomId }),
-      handleRemoveMember(deps(), ctx(owner), { roomId, uid: members[1] }),
-      ...joiners.map((u) => handleJoinRoom(deps(), ctx(u), { requestId: reqId(), code: inv.code })),
+      untilAvailable(() => handleLeaveRoom(deps(), ctx(members[0]), { roomId })),
+      untilAvailable(() => handleRemoveMember(deps(), ctx(owner), { roomId, uid: members[1] })),
+      ...joiners.map((u) => { const requestId = reqId(); return untilAvailable(() => handleJoinRoom(deps(), ctx(u), { requestId, code: inv.code })); }),
     ]);
     for (const r of res) if (r.status === "rejected") expect((r.reason as ServerError).code).toBe("ROOM_FULL");
     expect(res[0].status).toBe("fulfilled");
