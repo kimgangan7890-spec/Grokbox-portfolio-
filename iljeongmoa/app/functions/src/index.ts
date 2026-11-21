@@ -6,6 +6,8 @@ import { SERVER_ERROR_STATUS, ServerError } from "./errors";
 import { handleRenameDisplayName } from "./rename";
 import { createRenameStore } from "./renameStore";
 import { handleCloseRoom, handleLeaveRoom, handleListInvites, handleRemoveMember, handleRenameRoom, handleRevokeInvite, handleTransferOwnership } from "./roomAdmin";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { handleMemberWritten } from "./sharingCount";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -79,4 +81,10 @@ export const revokeInvite = onCall(opts, (req) => roomCall(() => handleRevokeInv
 
 // ---------- 방장 초대 목록·방 이름 변경 (P0-2 후속) ----------
 export const listInvites = onCall(opts, (req) => roomCall(() => handleListInvites(roomDeps(), ctxOf(req), req.data)));
+// ---------- 공유 요약 트리거 (P0-3 3/4) ----------
+// 공유 중 여부(sharing.state)가 바뀐 멤버 쓰기만 방 문서를 다시 센다. 다시 세기는 멱등이라 retry를 켜도 안전하다.
+export const onMemberWritten = onDocumentWritten({ document: "rooms/{roomId}/members/{uid}", region: opts.region, retry: true }, (event) =>
+  handleMemberWritten(getFirestore(), event.params.roomId, event.data?.before.data(), event.data?.after.data()).then(() => undefined),
+);
+
 export const renameRoom = onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));

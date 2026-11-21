@@ -5,6 +5,8 @@
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, getDocs } from 'firebase/firestore';
 import fs from 'node:fs';
+import { projectShare, toFreeBusyDoc, toTitlesDoc } from '../../app/web/src/lib/share/projection.js';
+import { addDays, day0, ymd } from '../../app/web/src/lib/time.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -257,6 +259,92 @@ try {
   });
   await t('T-82d titles 문서 없음 → 공유 중(세대 3) titles만 단독 create', 'DENY', () =>
     setDoc(doc(db('m2'), 'rooms/r1/titles/m2'), ttl('m2', 3, [{ s: 1, e: 3, title: 'y' }])));
+
+  // ===== SHARE-4 [P0-3 필수] 4.5 수용 기준 1: 에뮬레이터에 실제로 공유한 뒤 서버 문서 전체 문자열 검색 =====
+  // 번호(T-xx)가 없는 추가 검사다. 투영·직렬화는 웹과 같은 순수 함수(projection.js)를 쓰고, 쓰기는 클라이언트 SDK 배치로 규칙을 통과시킨다.
+  const SECRETS = ['고객사 A 미팅', '병원 진료 결과 상담', '이직 면접', '치과 정기검진', '비밀 데이트', '세무사 상담', '아이 학부모 면담', '재즈 공연', '가족 모임', '필라테스'];
+  const PLACES = ['강남역 3번 출구 카페', '서울대병원 본관'];
+  const MEMOS = ['연봉 협상 자료 지참', '보험 서류 챙기기'];
+  const mkEvents = (shared = []) => SECRETS.map((title, i) => ({
+    id: `e${i}`, title, source: 'manual', date: ymd(addDays(day0(new Date()), 1 + i)), start: '14:00', end: '15:00',
+    place: PLACES[i % 2], memo: MEMOS[i % 2],
+    ...(shared.includes(i) ? { share: { titleByRoom: { r1: true } } } : {}),
+  }));
+  /** 에뮬레이터 전체 문서 JSON(규칙 우회 REST, Bearer owner). 컬렉션·하위 컬렉션을 끝까지 따라간다. */
+  async function dumpAllDocs() {
+    const base = 'http://127.0.0.1:8085/v1/projects/demo-teum/databases/(default)/documents';
+    const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
+    const out = [];
+    async function walk(parent) { // parent: '' 또는 'rooms/r1'
+      const ids = (await (await fetch(`${base}${parent ? '/' + parent : ''}:listCollectionIds`, { method: 'POST', headers: H, body: '{}' })).json()).collectionIds || [];
+      for (const id of ids) {
+        let token = '';
+        do {
+          const r = await (await fetch(`${base}/${parent ? parent + '/' : ''}${id}?pageSize=300&showMissing=true${token ? '&pageToken=' + token : ''}`, { headers: H })).json();
+          for (const d of r.documents || []) {
+            const rel = d.name.split('/documents/')[1];
+            if (d.fields) out.push({ path: rel, json: JSON.stringify(d.fields) });
+            await walk(rel);
+          }
+          token = r.nextPageToken || '';
+        } while (token);
+      }
+    }
+    await walk('');
+    return out;
+  }
+  const grep = (docs, needle) => docs.filter((d) => d.json.includes(needle) || d.path.includes(needle)).map((d) => d.path);
+  async function shareReal(uid, events, vis, gen) {
+    const proj = projectShare({ events, roomId: 'r1', visibility: vis, now: new Date() });
+    const d = db(uid);
+    const b = writeBatch(d);
+    b.update(doc(d, `rooms/r1/members/${uid}`), sharingOn(gen, vis));
+    b.set(doc(d, `rooms/r1/freeBusy/${uid}`), toFreeBusyDoc(proj, { uid, generation: gen, publishedAt: serverTimestamp() }));
+    const tdoc = toTitlesDoc(proj, { uid, generation: gen, publishedAt: serverTimestamp() });
+    if (tdoc) b.set(doc(d, `rooms/r1/titles/${uid}`), tdoc);
+    else b.delete(doc(d, `rooms/r1/titles/${uid}`));
+    await b.commit();
+    return proj;
+  }
+  const must = (cond, msg) => { if (!cond) throw new Error(msg); };
+  const readAdmin = async (p) => { let snap; await admin(async (d) => { snap = await getDoc(doc(d, p)); }); return snap; }; // withSecurityRulesDisabled는 콜백 반환값을 돌려주지 않는다
+
+  await t('S4-1 방 기본 바쁨만 + 비공개 일정 10개(제목·장소·메모) 공유 → 서버 전체 문서에 비공개 문자열 0건', 'ALLOW', async () => {
+    await shareReal('m1', mkEvents(), 'busy', 1);
+    const docs = await dumpAllDocs();
+    const fbDoc = docs.find((x) => x.path === 'rooms/r1/freeBusy/m1');
+    must(fbDoc, 'freeBusy가 서버에 없다');
+    must(!docs.some((x) => x.path === 'rooms/r1/titles/m1'), '제목 공개가 없는데 titles가 생겼다');
+    const blocks = JSON.parse(fbDoc.json).blocks.stringValue;
+    must(/^[0-9,-]+$/.test(blocks) && blocks.split(',').length === 10, `blocks 형식 이상: ${blocks}`);
+    for (const needle of [...SECRETS, ...PLACES, ...MEMOS, '고객사 A']) {
+      const hit = grep(docs, needle);
+      must(hit.length === 0, `"${needle}" 발견: ${hit.join(', ')}`);
+    }
+  });
+  await t('S4-2 일정 10개 중 2개만 제목 공개 → titles.items 2개, 나머지 8개 제목과 장소·메모는 서버 어디에도 없다', 'ALLOW', async () => {
+    const proj = await shareReal('m1', mkEvents([0, 7]), 'busy', 1);
+    const docs = await dumpAllDocs();
+    const titles = docs.find((x) => x.path === 'rooms/r1/titles/m1');
+    must(titles, 'titles가 없다');
+    must(proj.titleItems.length === 2 && JSON.parse(titles.json).items.arrayValue.values.length === 2, 'titles.items 길이가 공개 회차 수(2)와 다르다');
+    for (const i of [1, 2, 3, 4, 5, 6, 8, 9]) must(grep(docs, SECRETS[i]).length === 0, `비공개 제목 "${SECRETS[i]}" 발견`);
+    for (const needle of [...PLACES, ...MEMOS]) must(grep(docs, needle).length === 0, `장소·메모 "${needle}" 발견`);
+    must(grep(docs, SECRETS[0]).join() === 'rooms/r1/titles/m1' && grep(docs, SECRETS[7]).join() === 'rooms/r1/titles/m1', '공개한 제목은 titles에만 있어야 한다');
+  });
+  await t('S4-3 공유 시작 시 멤버 sharing·freeBusy·titles 세대가 같고, 중지 배치 뒤 freeBusy·titles가 없으며 비공개 문자열이 남지 않는다(SHARE-1·3)', 'ALLOW', async () => {
+    await shareReal('m1', mkEvents([0]), 'busy', 1);
+    const [m, f, ti] = await Promise.all([readAdmin('rooms/r1/members/m1'), readAdmin('rooms/r1/freeBusy/m1'), readAdmin('rooms/r1/titles/m1')]);
+    must(m.data().sharing.generation === 1 && f.data().generation === 1 && ti.data().generation === 1, '세 문서 세대가 같지 않다');
+    must(m.data().sharing.state === 'on' && m.data().sharing.publishedAt, 'sharing on·publishedAt');
+    await stopBatch('m1', 2, { delFb: true, delTitles: true });
+    const [f2, ti2, m2] = await Promise.all([readAdmin('rooms/r1/freeBusy/m1'), readAdmin('rooms/r1/titles/m1'), readAdmin('rooms/r1/members/m1')]);
+    must(!f2.exists() && !ti2.exists(), '중지 뒤 freeBusy·titles가 남았다');
+    must(m2.data().sharing.state === 'off' && m2.data().sharing.generation === 2 && m2.data().sharing.publishedAt === null, '중지 뒤 sharing 값');
+    const docs = await dumpAllDocs();
+    for (const needle of [...SECRETS, ...PLACES, ...MEMOS]) must(grep(docs, needle).length === 0, `중지 뒤에도 "${needle}" 발견`);
+    await shareReal('m1', mkEvents(), 'busy', 3); // 재시작: 세대는 이어서 오른다
+  });
 } finally {
   await env.cleanup();
 }

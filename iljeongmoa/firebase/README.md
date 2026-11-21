@@ -2,6 +2,7 @@
 
 - `firestore.rules`: PRD_v3.md 8.2 규칙.
 - `tests/rules.test.mjs`: PRD 8.5 규칙 테스트 T-01~T-82(+ T-82c·T-82d). 번호는 PRD와 같다.
+- 같은 파일 끝의 `S4-1`~`S4-3`은 PRD SHARE-4 [P0-3 필수] 에뮬레이터 검사다(번호 T-xx 아님, 결과 집계에는 포함). 웹의 투영 함수(`app/web/src/lib/share/projection.js`)로 실제 공유 배치를 규칙 통과시켜 쓰고, 에뮬레이터 REST로 전체 문서를 읽어 비공개 제목·장소·메모 문자열이 0건인지 본다.
 - 프로젝트 ID는 `demo-teum`, 연결은 에뮬레이터(127.0.0.1:8085)뿐이다. TODO(DQ-35): 실제 프로젝트는 아직 없다.
 
 ## 실행

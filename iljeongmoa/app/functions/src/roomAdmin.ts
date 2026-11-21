@@ -8,7 +8,8 @@ import { runRoomTx } from "./txRetry";
  * Firebase 함수 런타임에 의존하지 않는다(Admin Firestore만). 서버는 규칙을 우회하므로 역할 검사를 직접 한다(8.3).
  *
  * 원칙
- *  - 멤버 문서·roomIndex·memberCount·sharingCount·freeBusy·titles는 한 트랜잭션(참여와 겹쳐도 memberCount 일관).
+ *  - 멤버 문서·roomIndex·memberCount·freeBusy·titles는 한 트랜잭션(참여와 겹쳐도 memberCount 일관).
+ *    sharingCount는 줄이지 않는다(sharingCount.ts 트리거가 공유 중 멤버를 다시 센다). 방을 닫을 때만 0으로 쓴다(트리거도 닫힌 방은 0).
  *  - 약속 하위 notes 삭제(개수 제한 없음)는 트랜잭션 뒤에 한다. 멤버 문서가 이미 없으므로 규칙이 새 메모 쓰기를 막는다.
  *    뒷정리는 멱등이라, 중간에 실패해도 같은 호출을 다시 하면 이어서 지운다.
  *  - 방 없음·멤버 아님·방장 아님은 구별하지 않고 PERMISSION_DENIED(방 존재 여부를 드러내지 않는다).
@@ -54,20 +55,18 @@ type Tx = FirebaseFirestore.Transaction;
 
 /**
  * 트랜잭션 안에서 대상 멤버를 지운다(읽기 단계). 쓰기는 반환된 apply()가 한다.
- * leaveRoom·removeMember 공통: 멤버 문서, roomIndex, freeBusy, titles 삭제, memberCount·sharingCount 감소.
+ * leaveRoom·removeMember 공통: 멤버 문서, roomIndex, freeBusy, titles 삭제, memberCount 감소. sharingCount는 트리거가 맞춘다.
  */
 function planRemoval(db: Firestore, roomId: string, uid: string, room: FirebaseFirestore.DocumentSnapshot, member: FirebaseFirestore.DocumentSnapshot, now: Date) {
   const r = room.data()!;
-  const wasSharing = member.data()?.sharing?.state === "on";
   return (t: Tx, extraRoom: Record<string, unknown> = {}) => {
     t.delete(member.ref);
     t.delete(db.doc(`users/${uid}/roomIndex/${roomId}`));
     t.delete(db.doc(`rooms/${roomId}/freeBusy/${uid}`));
     t.delete(db.doc(`rooms/${roomId}/titles/${uid}`));
-    // TODO: sharingCount는 PRD 7장이 "서버 트리거 유지 [제안]"이라 한다. onMemberWritten이 멤버 삭제도 세면 여기서 빼는 것과 겹치므로 그때 한쪽만 남긴다.
+    // sharingCount는 여기서 줄이지 않는다: 멤버 문서 삭제를 보고 트리거(sharingCount.ts onMemberWritten)가 다시 세어 맞춘다(이중 감소 방지).
     t.update(room.ref, {
       memberCount: Math.max(0, (r.memberCount as number) - 1),
-      sharingCount: Math.max(0, ((r.sharingCount as number) ?? 0) - (wasSharing ? 1 : 0)),
       updatedAt: now,
       ...extraRoom,
     });

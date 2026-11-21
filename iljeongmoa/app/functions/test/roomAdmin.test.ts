@@ -69,7 +69,8 @@ describe("ROOM-4 leaveRoom", () => {
     expect(await handleLeaveRoom(deps(), ctx(members[0]), { roomId })).toEqual({ roomId, left: true, closed: false });
     expect(await dataOf(roomId, members[0])).toEqual({ member: false, index: false, freeBusy: false, titles: false, notes: [false, false] });
     const room = (await get(`rooms/${roomId}`))!;
-    expect(room).toMatchObject({ memberCount: 2, sharingCount: 2, status: "active" });
+    // sharingCount는 함수가 아니라 트리거가 줄인다(sharingCount.test.ts). 함수는 건드리지 않아 아직 3이다(이중 감소 방지).
+    expect(room).toMatchObject({ memberCount: 2, sharingCount: 3, status: "active" });
     expect(await exists(`rooms/${roomId}/meetups/mine`)).toBe(true);
     // 다른 사람의 데이터는 그대로
     expect(await dataOf(roomId, members[1])).toEqual({ member: true, index: true, freeBusy: true, titles: true, notes: [true, true] });
@@ -133,7 +134,7 @@ describe("ROOM-4 removeMember", () => {
     expect(await handleRemoveMember(deps(), ctx(owner), { roomId, uid: members[0] })).toEqual({ roomId, uid: members[0], removed: true });
     expect(await dataOf(roomId, members[0])).toEqual({ member: false, index: false, freeBusy: false, titles: false, notes: [false, false] });
     expect(await get(`rooms/${roomId}/bans/${members[0]}`)).toMatchObject({ uid: members[0], bannedBy: owner });
-    expect((await get(`rooms/${roomId}`))!).toMatchObject({ memberCount: 2, sharingCount: 2 });
+    expect((await get(`rooms/${roomId}`))!).toMatchObject({ memberCount: 2, sharingCount: 3 }); // 트리거 몫(sharingCount.test.ts)
     expect((await fail(handleJoinRoom(deps(), ctx(members[0]), { requestId: reqId(), code: inv.code }))).code).toBe("BANNED");
     expect((await get(`rooms/${roomId}`))!.memberCount).toBe(2);
   });
