@@ -190,14 +190,16 @@ describe("ROOM-2 joinRoom", () => {
     await db.doc(`invites/${revoked.inviteId}`).update({ revoked: true }); // ROOM-6: revokeInvite(다음 단계)와 같은 상태
     const used = await mkInvite(owner, roomId);
     await db.doc(`invites/${used.inviteId}`).update({ maxUses: 1, useCount: 1 });
-    const cases = [
-      join(await mkUser(), WRONG),
-      join(await mkUser(), "짧"),
-      handleJoinRoom(deps({ now: () => new Date(T0.getTime() + 2 * 86400000) }), ctx(await mkUser()), { requestId: reqId(), code: expired.code }),
-      join(await mkUser(), revoked.code),
-      join(await mkUser(), used.code),
-    ];
-    const errs = await Promise.all(cases.map(fail));
+    // 호출은 사용자를 모두 만든 뒤에 한꺼번에 시작한다(먼저 시작한 promise가 핸들러 없이 reject되는 것을 막는다).
+    const [u1, u2, u3, u4, u5] = await Promise.all([mkUser(), mkUser(), mkUser(), mkUser(), mkUser()]);
+    const later = deps({ now: () => new Date(T0.getTime() + 2 * 86400000) });
+    const errs = await Promise.all([
+      fail(join(u1, WRONG)),
+      fail(join(u2, "짧")),
+      fail(handleJoinRoom(later, ctx(u3), { requestId: reqId(), code: expired.code })),
+      fail(join(u4, revoked.code)),
+      fail(join(u5, used.code)),
+    ]);
     for (const e of errs) {
       expect(e.code).toBe("INVITE_INVALID");
       expect(e.message).toBe(errs[0].message);

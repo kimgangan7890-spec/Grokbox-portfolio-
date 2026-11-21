@@ -13,6 +13,7 @@ export type ServerErrorCode =
   | "ROOM_CLOSED"
   | "ROOM_FULL"
   | "BANNED"
+  | "OWNER_MUST_TRANSFER" // 방장은 다른 멤버가 있으면 나갈 수 없다(ROOM-4 규칙 3)
   | "APP_CHECK_REQUIRED";
 
 export class ServerError extends Error {
@@ -36,6 +37,7 @@ export const SERVER_ERROR_STATUS = {
   ROOM_CLOSED: "failed-precondition",
   ROOM_FULL: "failed-precondition",
   BANNED: "permission-denied",
+  OWNER_MUST_TRANSFER: "failed-precondition",
   APP_CHECK_REQUIRED: "failed-precondition",
 } as const satisfies Record<ServerErrorCode, string>;
 

@@ -5,6 +5,7 @@ import { ApiError, handleExtractFromImage, handleExtractFromText, handleGetUsage
 import { SERVER_ERROR_STATUS, ServerError } from "./errors";
 import { handleRenameDisplayName } from "./rename";
 import { createRenameStore } from "./renameStore";
+import { handleCloseRoom, handleLeaveRoom, handleRemoveMember, handleRevokeInvite, handleTransferOwnership } from "./roomAdmin";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -67,3 +68,11 @@ export const createRoom = onCall(opts, (req) => roomCall(() => handleCreateRoom(
 export const createInvite = onCall(appCheckOpts, (req) => roomCall(() => handleCreateInvite(roomDeps(), ctxOf(req), req.data)));
 export const previewInvite = onCall(appCheckOpts, (req) => roomCall(() => handlePreviewInvite(roomDeps(), ctxOf(req), req.data)));
 export const joinRoom = onCall(appCheckOpts, (req) => roomCall(() => handleJoinRoom(roomDeps(), ctxOf(req), req.data)));
+
+// ---------- 나가기·내보내기·소유권 이전·방 닫기·초대 철회 (P0-2 2/4, ROOM-4·5·6) ----------
+// App Check 강제는 ROOM-2 규칙 7의 세 함수(createInvite·previewInvite·joinRoom)만이라 여기서는 공통 opts를 쓴다. 역할 검사는 함수 안에서 한다.
+export const leaveRoom = onCall(opts, (req) => roomCall(() => handleLeaveRoom(roomDeps(), ctxOf(req), req.data)));
+export const removeMember = onCall(opts, (req) => roomCall(() => handleRemoveMember(roomDeps(), ctxOf(req), req.data)));
+export const transferOwnership = onCall(opts, (req) => roomCall(() => handleTransferOwnership(roomDeps(), ctxOf(req), req.data)));
+export const closeRoom = onCall(opts, (req) => roomCall(() => handleCloseRoom(roomDeps(), ctxOf(req), req.data)));
+export const revokeInvite = onCall(opts, (req) => roomCall(() => handleRevokeInvite(roomDeps(), ctxOf(req), req.data)));
