@@ -54,6 +54,9 @@ export function createFirebaseBackends(config) {
     },
     serverTimestamp,
     onSnapshot: (path, cb) => onSnapshot(doc(db, path), (s) => cb(snap(s))),
+    /** 컬렉션 구독(방 상세 freeBusy·members, SYNC-2). cb([{id, data}]) · onError(오류, 이후 이벤트 없음). 해제 함수를 돌려준다. */
+    onSnapshotCollection: (path, cb, onError) =>
+      onSnapshot(collection(db, path), (s) => cb(s.docs.map((d) => ({ id: d.id, data: d.data() }))), (e) => onError?.(e)),
   };
 
   const functionsBackend = { callable: async (name, data) => (await httpsCallable(fns, name)(data)).data };

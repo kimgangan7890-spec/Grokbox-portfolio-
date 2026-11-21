@@ -16,7 +16,13 @@ export function createMockBackends({ user = null } = {}) {
   const fail = { signIn: null, callable: null, batch: null, batchAfter: null }; // 다음 한 번만 던질 오류
 
   const notify = () => listeners.forEach((cb) => cb(current));
-  const emitDoc = (path) => (watchers.get(path) ?? []).forEach((cb) => cb({ exists: docs.has(path), data: docs.get(path) ?? null }));
+  const collWatchers = new Set(); // 컬렉션 리스너(SYNC-2 계측: collWatchers.size)
+  const listColl = (path) => { const depth = path.split("/").length + 1; return [...docs.entries()].filter(([k]) => k.startsWith(`${path}/`) && k.split("/").length === depth).map(([k, data]) => ({ id: k.split("/").pop(), data })); };
+  const emitDoc = (path) => {
+    (watchers.get(path) ?? []).forEach((cb) => cb({ exists: docs.has(path), data: docs.get(path) ?? null }));
+    const parent = path.split("/").slice(0, -1).join("/");
+    for (const w of [...collWatchers]) if (w.path === parent) w.cb(listColl(parent));
+  };
   const take = (k) => { const e = fail[k]; fail[k] = null; if (e) throw e; };
 
   const authBackend = {
@@ -54,6 +60,13 @@ export function createMockBackends({ user = null } = {}) {
       const depth = path.split("/").length + 1;
       return [...docs.entries()].filter(([k]) => k.startsWith(`${path}/`) && k.split("/").length === depth).map(([k, data]) => ({ id: k.split("/").pop(), data }));
     },
+    /** 컬렉션 구독. 붙으면 바로 현재 목록을 준다. 해제하면 더는 부르지 않는다. */
+    onSnapshotCollection(path, cb, onError) {
+      const entry = { cb, onError, path };
+      collWatchers.add(entry);
+      cb(listColl(path));
+      return () => { collWatchers.delete(entry); };
+    },
     onSnapshot(path, cb) {
       const list = watchers.get(path) ?? []; list.push(cb); watchers.set(path, list);
       cb({ exists: docs.has(path), data: docs.get(path) ?? null });
@@ -79,6 +92,11 @@ export function createMockBackends({ user = null } = {}) {
     setUser: (u) => { current = u; notify(); },
     /** 테스트가 서버 쪽 상태를 만지는 손잡이 */
     docs, results,
+    /** 지금 붙어 있는 컬렉션 리스너 수와 경로 */
+    watchCount: () => collWatchers.size,
+    watchPaths: () => [...collWatchers].map((w) => w.path),
+    /** 그 경로 컬렉션 리스너에 오류를 낸다(예: {code:"permission-denied"}). 오류가 난 리스너는 끝난다(SDK와 같다). */
+    emitWatchError: (path, error) => { for (const w of [...collWatchers]) if (w.path === path) { collWatchers.delete(w); w.onError?.(error); } },
     failNext: (kind, error) => { fail[kind] = error; },
   };
 }

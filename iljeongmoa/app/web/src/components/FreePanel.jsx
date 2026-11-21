@@ -5,7 +5,7 @@ import { dayLabel, durationLabel, LEGEND } from "../lib/free/freeView.js";
  * 방 상세의 "함께 비는 시간"(PRD 4.9, FREE-1~4, 13.3). 상태·계산은 roomsController(freeView())가 갖고, 이 컴포넌트는 그리기만 한다.
  * 격자와 목록은 같은 계산 결과에서 나온다. 칸은 색·패턴·글자(빔/바/?/짧) 세 가지로 구별하고, 화면 읽기에는 목록이 격자보다 먼저 읽힌다(FREE-4).
  * TODO(P0-5): 칸·목록 행을 누르면 4.10 약속 확정 시트가 열린다. 지금은 고른 시간만 보여 준다.
- * TODO(P0-4 4/4): freeBusy 리스너가 a.setFreeBusyDocs(...)·a.setFreeConnection(...)을 부른다.
+ * 데이터: roomsController가 방 상세가 보일 때만 freeBusy·members 리스너를 붙여 setFreeBusyDocs로 넣는다(SYNC-2, 11.2). 이 컴포넌트는 구독하지 않는다.
  */
 
 const LENGTHS = [30, 60, 90, 120];

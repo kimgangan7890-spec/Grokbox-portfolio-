@@ -4,7 +4,7 @@
  *
  * state.phase: "loading" | "signedOut" | "needName" | "ready"
  * state.screen: "list"(S-10) | "create"(S-11) | "detail"(S-12) | "invite"(S-18) | "join"(S-19) | "settings"(S-20·S-21)
- * 방 목록은 한 번 읽는다(리스너 없음, 4.4). 방 상세도 지금은 한 번 읽고 동작 뒤 다시 읽는다. TODO(P0-3): 방 상세 리스너(SYNC-2).
+ * 방 목록은 한 번 읽는다(리스너 없음, 4.4). 방 상세는 한 번 읽은 뒤 freeBusy·members 리스너(SYNC-2, 11.2)를 붙인다. 화면이 보일 때만, 떠나거나 배경이면 해제.
  */
 import { describeRoomError, RoomError } from "../server/rooms.js";
 import { UserDocError } from "../server/firestore.js";
@@ -46,7 +46,20 @@ function freshFree(roomId = null, saved = null, screenReader = false) {
  * getEvents: 내 로컬 일정 목록. applyTitleShare(eventId, roomId, value): 일정의 방별 제목 공개 덮어쓰기를 로컬 저장소에 반영(true·false·null).
  * state.screen에 "sharePreview"(S-13)가 추가된다. state.sharePreview = { roomId, mode: "start"|"widen"|"toggle", visibility, preview, titleAck, toggle? }.
  */
-export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false }) {
+/** 앱 화면이 보이는지(배경·화면 꺼짐이면 hidden). 테스트는 같은 모양의 가짜를 넣는다. */
+export function documentVisibility(doc = globalThis.document) {
+  return {
+    visible: () => !doc || doc.visibilityState !== "hidden",
+    subscribe(cb) {
+      if (!doc?.addEventListener) return () => {};
+      doc.addEventListener("visibilitychange", cb);
+      return () => doc.removeEventListener("visibilitychange", cb);
+    },
+  };
+}
+
+export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null }) {
+  const vis = visibility ?? documentVisibility();
   const engine = share ?? createShareEngine({ server, getEvents });
   const fstore = freeStorage ?? defaultFreeStorage();
   const loadFreeSaved = (roomId) => { try { return JSON.parse(fstore.getItem(FREE_KEY_PREFIX + roomId) ?? "null"); } catch { return null; } };
@@ -66,8 +79,48 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   let offAuth = null;
   let loadSeq = 0;           // 사용자가 바뀐 뒤 늦게 도착한 응답을 버린다
   let offShare = null;
+  let offVis = null;
 
-  const set = (patch) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
+  const set = (patch) => { state = { ...state, ...patch }; syncListeners(); subs.forEach((f) => f()); };
+
+  // ---- 방 상세 리스너(SYNC-2, 11.2). 방 상세가 열려 있고 앱 화면이 보일 때만 freeBusy·members를 구독한다.
+  // 목록·로그아웃·배경·화면 꺼짐이면 해제한다. 같은 방은 한 벌(어댑터가 참조 계수). 상태가 바뀔 때마다 "붙어야 하는 방"을 다시 계산한다.
+  let watchedRoom = null;
+  let blockedRoom = null;
+  let offWatch = [];
+  const wantedRoom = () => (state.phase === "ready" && state.detail && state.screen !== "list" && state.detail.roomId !== blockedRoom && vis.visible() ? state.detail.roomId : null);
+  function detachWatch() { const offs = offWatch; offWatch = []; watchedRoom = null; offs.forEach((f) => f()); }
+  function syncListeners() {
+    const want = wantedRoom();
+    if (want === watchedRoom) return;
+    detachWatch();
+    if (want) attachWatch(want);
+  }
+  function attachWatch(roomId) {
+    watchedRoom = roomId;
+    const live = () => watchedRoom === roomId && state.detail?.roomId === roomId;
+    const onError = (e, { denied } = {}) => {
+      if (!live()) return;
+      blockedRoom = roomId; // 오류 직후 바로 다시 붙는 반복을 막는다. 앞으로 올 때·방을 다시 열 때 풀린다.
+      detachWatch(); // 오류 난 쪽은 어댑터가 이미 치웠고, 남은 쪽도 함께 해제
+      if (denied) { // "멤버 아님"으로 해석: 방 정보를 지우고 목록으로 돌아간다(11.2)
+        set({ detail: null, screen: "list", confirm: null, sharePreview: null, shareNote: null, invites: [], free: freshFree(null, null, screenReader), error: { code: "PERMISSION_DENIED", message: "이 방에 더 이상 접근할 수 없어요." } });
+        void loadRooms();
+      } else setFree({ connected: false }); // 끊김: 마지막 값은 그대로 보이고 안내만 붙는다(4.9). 앞으로 올 때 다시 붙는다.
+    };
+    const fs = server.firestore;
+    offWatch = [
+      fs.watchFreeBusy(roomId, { onDocs: (docs) => { if (live()) api.setFreeBusyDocs(docs); }, onError }),
+      fs.watchMembers(roomId, { onDocs: (members) => {
+        if (!live() || !members.length) return;
+        const d = state.detail;
+        const me = members.find((m) => m.uid === uid()) ?? null;
+        if (!me) return; // 내가 없는 목록은 낡은 값이다(내보내졌으면 곧 권한 거부 오류가 온다)
+        engine.reconcile(roomId, me.sharing);
+        if (JSON.stringify(members) !== JSON.stringify(d.members)) set({ detail: { ...d, members, me } });
+      }, onError }),
+    ];
+  }
   const shareError = (code) => ({ code, message: engine.describe(code) });
   const errMsg = (e, fn) => (e instanceof RoomError ? e.message : describeRoomError(e, { fn }).message);
   const fail = (e, fn) => { set({ busy: false, error: { code: e instanceof RoomError ? e.code : describeRoomError(e, { fn }).code, message: errMsg(e, fn) } }); };
@@ -168,13 +221,14 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       if (started) return () => api.stop();
       started = true;
       offShare = engine.subscribe(() => set({ share: engine.getSnapshot() }));
+      offVis = vis.subscribe(() => { if (vis.visible()) blockedRoom = null; syncListeners(); });
       offAuth = server.auth.onChange((user) => {
         if (!user) { loadSeq++; engine.setUser(null); set({ user: null, phase: "signedOut", rooms: [], detail: null, invites: [], screen: "list", confirm: null, error: null, sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader) }); return; }
         void startSession(user);
       });
       return () => api.stop();
     },
-    stop() { offAuth?.(); offAuth = null; offShare?.(); offShare = null; started = false; subs.clear(); },
+    stop() { detachWatch(); offAuth?.(); offAuth = null; offShare?.(); offShare = null; offVis?.(); offVis = null; started = false; subs.clear(); },
 
     async signIn() {
       set({ busy: true, error: null });
@@ -206,6 +260,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     },
 
     async openRoom(roomId) {
+      blockedRoom = null;
       set({ screen: "detail", detail: null, error: null, confirm: null, sharePreview: null, shareNote: null, invites: state.detail?.roomId === roomId ? state.invites : [], free: freshFree(roomId, loadFreeSaved(roomId), screenReader) });
       await run("openRoom", () => loadDetail(roomId));
     },

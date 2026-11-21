@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createFirebaseServer, createServer } from "./index.js";
 import { createFirebaseBackends } from "./sdk.js";
+import { deleteApp, getApp } from "firebase/app";
 import { EMULATOR_PORTS, resolveServerConfig } from "./config.js";
 
 // createFirebaseBackends는 부를 때마다 connect*Emulator를 다시 부른다(같은 앱·인스턴스면 "host 두 번 설정" 경고).
@@ -13,6 +14,8 @@ async function serverWithBackends(env) {
 import { createShareEngine } from "../share/shareEngine.js";
 import { createMemoryStorage } from "../share/outbox.js";
 import { addDays, day0, ymd } from "../time.js";
+import { coverageOf, serializeBlocks } from "../share/projection.js";
+import { computeFreeTime, normalizeFilters, periodRange } from "../free/freeTime.js";
 
 // 진짜 SDK 배선이 깨지지 않았는지만 본다(에뮬레이터 모드는 연결 주소만 설정하고 네트워크를 쓰지 않는다).
 describe("SDK 배선(네트워크 없음)", () => {
@@ -117,4 +120,76 @@ describe("공유 시작·중지 왕복(firestore 에뮬레이터, 실제 규칙)
     expect(engine.badge(roomId).key).toBe("off");
     await authBackend.signOut();
   }, 30000);
+});
+
+// SYNC-2(PRD 11.2, P0-4 4/4): 멤버가 공유한 freeBusy를 방 상세 리스너로 받아 FREE-1 계산 함수(2/4)가 기대 결과를 내는지, 멤버가 아니면 읽기가 거절되는지(실제 규칙).
+// 내 공유는 SDK 배치(엔진), 상대(B)의 문서는 관리자 우회 헤더로 심는다(서버 함수만 만드는 문서 포함).
+describe("방 상세 리스너 왕복(firestore 에뮬레이터, 실제 규칙)", () => {
+  it.skipIf(!AUTH_HOST || !FS_HOST)("공유한 freeBusy가 구독으로 들어와 빈 시간 계산이 기대 결과를 내고, 멤버가 아닌 사용자는 읽기가 거절된다", async () => {
+    const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
+    const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    const stamp = Date.now();
+    const me = await authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `watch-a-${stamp}`, email: `watch-a-${stamp}@example.com`, email_verified: true }));
+    const roomId = `sdkwatch${stamp.toString(36)}`;
+    const bUid = `watch-b-${stamp}`;
+
+    const base = `http://${FS_HOST}/v1/projects/demo-teum/databases/(default)/documents`;
+    const admin = { "content-type": "application/json", authorization: "Bearer owner" };
+    const str = (v) => ({ stringValue: v });
+    const int = (n) => ({ integerValue: String(n) });
+    const put = async (path, fields) => { expect((await fetch(`${base}/${path}`, { method: "PATCH", headers: admin, body: JSON.stringify({ fields }) })).status).toBe(200); };
+    const sharingOf = (state, gen) => ({ mapValue: { fields: { state: str(state), visibility: str("busy"), generation: int(gen), publishedAt: { nullValue: null } } } });
+    await put(`rooms/${roomId}`, { name: str("구독 테스트 방"), ownerUid: str(me.uid), status: str("active"), defaultVisibility: str("busy"), memberCount: int(2), sharingCount: int(1), maxMembers: int(30) });
+    await put(`rooms/${roomId}/members/${me.uid}`, { uid: str(me.uid), role: str("owner"), displayName: str("나"), sharing: sharingOf("off", 0) });
+    await put(`rooms/${roomId}/members/${bUid}`, { uid: str(bUid), role: str("member"), displayName: str("민지"), sharing: sharingOf("on", 1) });
+
+    // 내일 하루: 나 14:00~15:00(엔진으로 공유), 민지 10:00~12:00(심은 문서)
+    const tomorrow = addDays(day0(), 1);
+    const at = (h) => Math.floor(new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), h).getTime() / 60000);
+    const cov = coverageOf(new Date(), 4);
+    await put(`rooms/${roomId}/freeBusy/${bUid}`, {
+      uid: str(bUid), generation: int(1), coverageFrom: int(cov.coverageFrom), coverageTo: int(cov.coverageTo),
+      blocks: str(serializeBlocks([[at(10), at(12)]])), coarsened: { booleanValue: false }, publishedAt: { timestampValue: new Date().toISOString() }, hash: str("abcdef12"),
+    });
+    const events = [{ id: "e1", title: "비공개 일정", source: "manual", date: ymd(tomorrow), start: "14:00", end: "15:00" }];
+    const engine = createShareEngine({ server, getEvents: () => events, storage: createMemoryStorage() });
+    engine.setUser({ uid: me.uid });
+
+    // 리스너를 먼저 붙인 채 내가 공유를 시작한다 → 내 문서도 구독으로 들어온다.
+    let docs = []; let memberRows = [];
+    const waitFor = async (pred, ms = 10000) => { const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error("구독 값이 오지 않았다"); await new Promise((r) => setTimeout(r, 50)); } };
+    const offFb = server.firestore.watchFreeBusy(roomId, { onDocs: (d) => { docs = d; }, onError: (e) => { throw e; } });
+    const offMem = server.firestore.watchMembers(roomId, { onDocs: (d) => { memberRows = d; } });
+    expect(server.firestore.activeListeners()).toBe(2);
+    const preview = engine.preview({ roomId, visibility: "busy", otherMemberCount: 1 });
+    expect((await engine.start({ roomId, token: preview.token })).status).toBe("done");
+    await waitFor(() => docs.length === 2 && memberRows.find((m) => m.uid === me.uid)?.sharing?.state === "on");
+
+    const members = memberRows.map((m) => ({ uid: m.uid, displayName: m.displayName, sharing: m.sharing, freeBusy: docs.find((d) => d.uid === m.uid) ?? null }));
+    const iso = ymd(tomorrow);
+    const result = computeFreeTime({ members, range: periodRange({ kind: "custom", fromDate: iso, toDate: iso }), filters: normalizeFilters({ minLength: 60 }), nowMs: Date.now(), withCells: false });
+    expect(result.ok).toBe(true);
+    expect(result.summary.targetCount).toBe(2);
+    // 기본 시간대 08:00~23:00 안에서 두 사람이 모두 비는 시간
+    expect(result.slots.filter((s) => s.dayKey === iso).map((s) => [s.start, s.end])).toEqual([[at(8), at(10)], [at(12), at(14)], [at(15), at(23)]]);
+
+    offFb(); offMem();
+    expect(server.firestore.activeListeners()).toBe(0); // 해제하면 SDK 리스너도 0
+
+    // 멤버가 아닌 사용자는 읽을 수 없다(규칙: 방 멤버만). 오류 콜백이 permission-denied로 온다.
+    // 같은 앱·Firestore 인스턴스를 쓰면 앞서 받은 문서가 메모리 캐시에서 먼저(fromCache) 전달되어 서버 거절 전에 onDocs가 불린다.
+    // 그래서 앱을 닫고(deleteApp → Firestore 종료) 새 앱·새 인스턴스(빈 캐시)로 다시 만들어, 서버 응답만으로 판정한다.
+    await authBackend.signOut();
+    await deleteApp(getApp("teum"));
+    const fresh = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    await fresh.authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `watch-c-${stamp}`, email: `watch-c-${stamp}@example.com`, email_verified: true }));
+    const denied = await new Promise((resolve) => {
+      const off = fresh.server.firestore.watchFreeBusy(roomId, { onDocs: () => resolve("got-docs"), onError: (e, info) => resolve(info.denied ? "denied" : String(e?.code)) });
+      setTimeout(() => { off(); resolve("timeout"); }, 8000);
+    });
+    expect(denied).toBe("denied"); // 타임아웃·문서 수신은 통과가 아니다
+    expect(fresh.server.firestore.activeListeners()).toBe(0); // 오류 난 리스너는 치워진다
+    await fresh.authBackend.signOut();
+  }, 40000);
 });

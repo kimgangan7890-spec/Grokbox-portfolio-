@@ -25,8 +25,40 @@ export const roomPath = (roomId) => {
   return `rooms/${roomId}`;
 };
 
+const sortMembers = (list) => list.sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.displayName).localeCompare(String(b.displayName), "ko"));
+const isDenied = (e) => /permission-denied/.test(String(e?.code ?? ""));
+
 export function createFirestoreAdapter({ backend }) {
   if (!backend) throw new Error("backend가 필요하다");
+
+  /** path → { off, handlers:Set, last }. 컬렉션 하나에 SDK 리스너는 최대 한 개. */
+  const shared = new Map();
+  function watchShared(path, map, handler) {
+    if (typeof backend.onSnapshotCollection !== "function") throw new Error("backend.onSnapshotCollection이 필요하다");
+    const key = `${path}`;
+    let entry = shared.get(key);
+    if (!entry) {
+      entry = { off: null, handlers: new Set(), last: null, map };
+      shared.set(key, entry);
+      const e = entry;
+      e.off = backend.onSnapshotCollection(path, (rows) => {
+        e.last = { value: map(rows) };
+        for (const h of [...e.handlers]) h.onDocs?.(e.last.value);
+      }, (err) => {
+        // 오류가 난 리스너는 SDK가 이미 끝냈다. 다음 구독 때 새로 붙도록 치운다.
+        if (shared.get(key) === e) shared.delete(key);
+        const hs = [...e.handlers]; e.handlers.clear();
+        for (const h of hs) h.onError?.(err, { denied: isDenied(err) });
+      });
+    }
+    entry.handlers.add(handler);
+    if (entry.last) handler.onDocs?.(entry.last.value); // 이미 받은 값이 있으면 바로 준다
+    const e2 = entry;
+    return () => {
+      if (!e2.handlers.delete(handler)) return;
+      if (e2.handlers.size === 0 && shared.get(key) === e2) { shared.delete(key); e2.off?.(); }
+    };
+  }
 
   return {
     async getUser(uid) {
@@ -112,6 +144,18 @@ export function createFirestoreAdapter({ backend }) {
       ]);
       return { generation };
     },
+
+    // ---- 방 상세 리스너(SYNC-2, 11.2). 같은 방·같은 컬렉션은 호출이 여러 번이어도 SDK 리스너 한 벌(참조 계수).
+    /** freeBusy 컬렉션 구독. onDocs([{uid, ...문서}]) · onError(e, {denied}). 해제 함수를 돌려준다(마지막 해제에서 SDK 리스너도 해제). */
+    watchFreeBusy(roomId, { onDocs, onError } = {}) {
+      return watchShared(`${roomPath(roomId)}/freeBusy`, (rows) => rows.map((r) => ({ ...r.data, uid: r.id })), { onDocs, onError });
+    },
+    /** members 컬렉션 구독. 방장 먼저, 그다음 이름순(listMembers와 같다). */
+    watchMembers(roomId, { onDocs, onError } = {}) {
+      return watchShared(`${roomPath(roomId)}/members`, (rows) => sortMembers(rows.map((r) => ({ uid: r.id, ...r.data }))), { onDocs, onError });
+    },
+    /** 지금 붙어 있는 SDK 리스너 수(계측: SYNC-2 수용 기준 "배경 전환 시 리스너 0"). */
+    activeListeners: () => shared.size,
 
     /** users/{uid} 실시간 구독. cb(데이터 또는 null). 해제 함수를 돌려준다. */
     watchUser(uid, cb) {
