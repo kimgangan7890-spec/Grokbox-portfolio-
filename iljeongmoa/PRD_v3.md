@@ -1134,7 +1134,7 @@
 4. `sharing = {state: "on", visibility, generation, publishedAt}` — 이 네 키만 쓴다(8.2 `validSharing`과 같음). 정보 범위(`coverageFrom`, `coverageTo`)는 `sharing`에 넣지 않고 **`freeBusy` 문서에만** 둔다(7.7, M2).
 5. `generation`은 단조 증가 정수(이전 값 + 1). 규칙이 증가만 허용한다(8장). 멤버 문서의 `sharing`은 생성 때 초기값(`generation: 0`)이 있으므로 첫 공유 시작은 `generation: 1`이다(ROOM-1·ROOM-2, M1).
 6. `state: "on"`인 멤버 문서 쓰기는 같은 배치에 같은 세대의 `freeBusy`가 있어야 허용된다(8.2).
-7. `titles`를 갱신할 때도 `freeBusy`처럼 멤버 `sharing.generation`을 +1 하는 배치에 같은 세대로 넣어야 한다. `titles`만 같은 세대로 단독 갱신하는 쓰기는 거절된다(T-82).
+7. `titles`를 갱신할 때도 `freeBusy`처럼 멤버 `sharing.generation`을 +1 하는 배치에 같은 세대로 넣어야 한다. `titles`만 같은 세대로 단독 갱신하는 쓰기는 거절된다(T-82). `titles`의 세대가 멤버 세대보다 뒤처져 있거나 `titles` 문서가 없는 경우에도 같은 배치에서 멤버 세대가 오르지 않으면 단독 쓰기는 거절된다(규칙이 `sharingAfter.generation > sharingBefore.generation`을 요구, T-82c·T-82d).
 
 **수용 기준**
 - Given 미리보기를 거치지 않은 직접 호출, Then 클라이언트 코드 경로가 없다(단위: 시작 함수가 미리보기 확인 토큰을 요구).
@@ -1901,6 +1901,10 @@ service cloud.firestore {
     function sharingAfter(roomId, uid) {
       return getAfter(memberPath(roomId, uid)).data.sharing;
     }
+    // 배치 전(요청 이전) 상태. get()은 같은 배치의 쓰기를 반영하지 않는다.
+    function sharingBefore(roomId, uid) {
+      return get(memberPath(roomId, uid)).data.sharing;
+    }
 
     function onlyKeys(allowed) {
       return request.resource.data.keys().hasOnly(allowed);
@@ -2042,6 +2046,10 @@ service cloud.firestore {
           && hasKeys(['uid', 'generation', 'items', 'publishedAt'])
           && request.resource.data.uid == uid
           && request.resource.data.generation == sharingAfter(roomId, uid).generation
+          // 같은 배치에서 멤버 세대가 올라야 한다(SHARE-1 규칙 7). 멤버 세대 +1은 같은 세대 freeBusy를 요구하므로 freeBusy 세대도 같이 오른다.
+          // 이 줄이 없으면 titles 세대가 뒤처졌거나 titles가 없을 때 titles만 단독으로 쓸 수 있다(T-82c·T-82d).
+          && sharingAfter(roomId, uid).generation > sharingBefore(roomId, uid).generation
+          && getAfter(freeBusyPath(roomId, uid)).data.generation == request.resource.data.generation
           && request.resource.data.items is list
           && request.resource.data.items.size() >= 1
           && request.resource.data.items.size() <= 200
@@ -2167,7 +2175,7 @@ service cloud.firestore {
 
 - 위 초안은 [제안]이며 에뮬레이터 규칙 테스트(8.5)로 검증하기 전에는 배포하지 않는다.
 - [보고] v3.0 초안은 GPT 검토에서 에뮬레이터(cloud-firestore-emulator v1.22.0)로 실제 로드·실행됐고, `match` 안 함수 정의, `getAfter` 배치 판정, `timestamp + duration` 비교가 동작함이 확인됐다(검토서 "확인한 사실" 4). 이 v3.1 초안은 **다시 실행하지 않았다.** v3.1에서 새로 쓴 기능 `let` 바인딩, `existsAfter`, `string.matches`(정규식), `map.get(key, 기본값)`, 기간 단위 `'d'`는 Firestore 규칙 언어 문서에 있는 기능이지만 에뮬레이터로 다시 확인해야 한다 (확인 필요). 특히 `blocks` 정규식이 8,999자 문자열에서 동작·시간 제한 안에 드는지 T-72·T-73으로 확인한다.
-- v3.1 변경 요약: `sharing` 초기값 필수 검사·`off`/`on` 배치 일관성(M1·M2), `freeBusy.blocks` 숫자 문자열 형식·`hash` 16진수 검사, `freeBusy` 갱신 때 세대 증가 강제(S2·H2), 이름 사본 키 제거(M3), 약속 `expiresAt` 고정·`basis`·`targetUids`·`cancelledAt` 검사(M4), `users.displayName` 직접 변경 금지(S1·H12), 약속 50개 느슨한 상한(S6), 상호 공유 여부는 `canReadShared` 한 곳으로 모음(M6·DQ-34), `rateLimits` 서버 전용. 재검증 메모 반영(이 초안도 에뮬레이터로 다시 실행하지 않았다): `freeBusy` 삭제는 같은 배치에서 `sharing.state`가 `off`가 될 때만 허용(`sharingAfter` 사용 추가), `titles` 갱신도 세대 증가 요구.
+- v3.1 변경 요약: `sharing` 초기값 필수 검사·`off`/`on` 배치 일관성(M1·M2), `freeBusy.blocks` 숫자 문자열 형식·`hash` 16진수 검사, `freeBusy` 갱신 때 세대 증가 강제(S2·H2), 이름 사본 키 제거(M3), 약속 `expiresAt` 고정·`basis`·`targetUids`·`cancelledAt` 검사(M4), `users.displayName` 직접 변경 금지(S1·H12), 약속 50개 느슨한 상한(S6), 상호 공유 여부는 `canReadShared` 한 곳으로 모음(M6·DQ-34), `rateLimits` 서버 전용. 재검증 메모 반영(이 초안도 에뮬레이터로 다시 실행하지 않았다): `freeBusy` 삭제는 같은 배치에서 `sharing.state`가 `off`가 될 때만 허용(`sharingAfter` 사용 추가), `titles` 갱신도 세대 증가 요구. P0-1 반영(GPT 제안 1): `titles` 쓰기는 같은 배치에서 멤버 세대가 오를 때만 허용(`sharingBefore` 추가, T-82c·T-82d).
 - 규칙 1회 평가당 `get/exists/getAfter/existsAfter` 호출 수 상한이 있다 [보고] (단일 문서 요청 10회, 배치·트랜잭션 20회로 알려져 있음, 확인 필요). 공유 시작·갱신 배치(3문서)의 문서별 호출: 멤버 `get(room)` + `existsAfter/getAfter(freeBusy)` + `existsAfter(titles)`, `freeBusy` `exists(member)` + `get(room)` + `getAfter(member)`, `titles` 같은 3개. 같은 문서 호출이 합쳐지지 않는다고 봐도 배치 합계 약 10회로 상한 안이다. 배치 테스트(T-14·T-61)로 확인한다.
 - 읽기 규칙의 `isMember`는 문서 읽기마다 `exists` 1회를 부르며, 이 호출은 Firestore 읽기 과금 대상이다 [보고] (확인 필요: 같은 요청 안 캐시 여부). 14장 비용에 반영했다.
 - [확정] 표시 이름 변경은 `renameDisplayName` 서버 함수 한 경로다. 클라이언트는 `users.displayName`(위 `users` update의 `changedOnly(['locale', 'schemaRev'])`)과 `members.displayName`(`changedOnly(['sharing'])`) 모두 직접 바꾸지 못한다(검토서 H12 차단).
@@ -2239,7 +2247,7 @@ service cloud.firestore {
 | T-19 | 멤버 | (T-74로 대체: `blocks` 501구간) | 거절 |
 | T-20 | 멤버 | freeBusy `coverageTo - coverageFrom` 상한 초과 | 거절 |
 | T-21 | 멤버 | freeBusy `publishedAt`을 과거 시각으로 | 거절 |
-| T-22 | 멤버 | 자기 freeBusy 삭제 | 허용 |
+| T-22 | 멤버 | 자기 freeBusy 삭제(공유 꺼진 상태의 남은 문서, 또는 공유 중지 배치. 공유 중 단독 삭제는 T-81) | 허용 |
 | T-23 | 멤버 | titles `items` 0개로 쓰기 | 거절(빈 문서 금지, 삭제해야 함) |
 | T-24 | 멤버 | titles `items` 201개 | 거절 |
 | T-25 | 멤버 | 닫힌 방에 freeBusy 쓰기 | 거절 |
@@ -2299,7 +2307,9 @@ service cloud.firestore {
 | T-79 | 로그인 | `rateLimits/*` 읽기·쓰기 | 거절 |
 | T-80 | `createRoom` 직후 방장 | 방 문서의 `maxMembers`·`upcomingMeetupCount` 초기값 확인 후 약속 생성 | 허용(초기값이 없는 방 문서는 평가 오류로 거절됨) |
 | T-81 | 공유 중 멤버(`sharing.state == on`) | `freeBusy/{나}` 단독 삭제 / 같은 배치에서 `sharing.state = off` + 삭제 | 단독 삭제 거절 / 중지 배치 허용 |
-| T-82 | 공유 중 멤버(세대 3) | `titles/{나}`만 세대 3으로 단독 갱신 / 멤버 세대 4 + freeBusy 세대 4 + titles 세대 4 배치 | 단독 갱신 거절 / 배치 허용 |
+| T-82 | 공유 중 멤버(세대 3) | (a) `titles/{나}`만 세대 3으로 단독 갱신 / (b) 멤버 세대 4 + freeBusy 세대 4 + titles 세대 4 배치 | (a) 거절 / (b) 허용 |
+| T-82c | 공유 중 멤버(세대 3), `titles` 세대 2로 뒤처짐 | `titles/{나}`만 세대 3으로 단독 갱신(GPT 제안 1) | 거절(같은 배치에서 멤버 세대가 오르지 않음) |
+| T-82d | 공유 중 멤버(세대 3), `titles` 문서 없음 | `titles/{나}`만 세대 3으로 단독 생성(GPT 제안 1) | 거절 |
 
 - 바뀐 기대값: T-19(`blocks` 501개)는 T-74로 대체한다. T-23의 `items` 0개 거절은 4.6 수용 기준(문서 삭제)과 같다.
 - 규칙으로 막지 못해 **클라이언트 계약 테스트로 둘 것**(P0-3 완료 조건): `titles.items[*].title` 40자 초과(검토서 H13), `blocks` 구간의 `s < e`·오름차순·범위 안, 투영 결과 직렬화의 숫자 외 값 0개(SHARE-4 [P0-3 필수]).

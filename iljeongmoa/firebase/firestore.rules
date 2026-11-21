@@ -1,0 +1,317 @@
+rules_version = '2';
+// 틈 PRD_v3 8.2 규칙. 기준: 1a43e4f(GPT 에뮬레이터 검증본) + P0-1 수정 1건(titles 세대, GPT 제안 1, T-82c·T-82d).
+// 배포 전 반드시 firebase/tests/rules.test.mjs(T-01~T-82)를 에뮬레이터로 통과시킨다(19.1).
+// TODO(DQ-35): 실제 프로젝트가 정해지기 전까지 demo-teum 에뮬레이터에서만 쓴다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 공통 함수 ----------
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+    function memberPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/members/$(uid);
+    }
+    function meetupPath(roomId, meetupId) {
+      return /databases/$(database)/documents/rooms/$(roomId)/meetups/$(meetupId);
+    }
+    function freeBusyPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/freeBusy/$(uid);
+    }
+    function titlesPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/titles/$(uid);
+    }
+
+    function isMember(roomId) {
+      return signedIn() && exists(memberPath(roomId, request.auth.uid));
+    }
+    function roomData(roomId) { return get(roomPath(roomId)).data; }
+    function roomActive(roomId) { return roomData(roomId).status == 'active'; }
+    function isOwner(roomId) {
+      return isMember(roomId) && roomData(roomId).ownerUid == request.auth.uid;
+    }
+
+    // 남의 바쁨·공개 제목 읽기. DQ-34 결정 전 기본값 (가): 멤버면 누구나 읽는다.
+    // DQ-34가 (나) 상호 공유로 정해지면 return 줄을 아래 주석의 식으로 바꾼다.
+    //   isMember(roomId)
+    //     && get(memberPath(roomId, request.auth.uid)).data.sharing.state == 'on'
+    function canReadShared(roomId) {
+      return isMember(roomId);
+    }
+
+    // 같은 배치에서 멤버 문서를 함께 바꾸는 경우, 바뀐 뒤 상태로 판정한다.
+    function sharingAfter(roomId, uid) {
+      return getAfter(memberPath(roomId, uid)).data.sharing;
+    }
+    // 배치 전(요청 이전) 상태. get()은 같은 배치의 쓰기를 반영하지 않는다.
+    function sharingBefore(roomId, uid) {
+      return get(memberPath(roomId, uid)).data.sharing;
+    }
+
+    function onlyKeys(allowed) {
+      return request.resource.data.keys().hasOnly(allowed);
+    }
+    function hasKeys(required) {
+      return request.resource.data.keys().hasAll(required);
+    }
+    function changedOnly(allowed) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowed);
+    }
+    function str(v, minLen, maxLen) {
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+    function optLocale(d) {
+      return !('locale' in d) || str(d.locale, 2, 20);
+    }
+
+    // ---------- 사용자 ----------
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && onlyKeys(['displayName', 'createdAt', 'locale', 'schemaRev'])
+        && hasKeys(['displayName', 'createdAt', 'schemaRev'])
+        && str(request.resource.data.displayName, 1, 20)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.schemaRev is int
+        && optLocale(request.resource.data);
+      // displayName 변경은 서버 함수 renameDisplayName 한 경로만(AUTH-1 규칙 6).
+      allow update: if isSelf(uid)
+        && changedOnly(['locale', 'schemaRev'])
+        && optLocale(request.resource.data)
+        && (!('schemaRev' in request.resource.data) || request.resource.data.schemaRev is int);
+      allow delete: if false; // 계정 삭제는 서버 함수 deleteAccount
+
+      match /usage/{doc} {          // [보고] 기존 규칙 유지
+        allow read: if isSelf(uid);
+        allow write: if false;
+      }
+      match /usageRequests/{doc} {  // [보고] 기존 규칙 유지
+        allow read, write: if false;
+      }
+      match /roomIndex/{roomId} {
+        allow read: if isSelf(uid);
+        allow write: if false;      // createRoom·joinRoom·leaveRoom 서버 함수만
+      }
+      // [변경] 기존 events·pending·todos 클라이언트 쓰기 경로는 v3에서 닫는다(SYNC-5·DQ-18 결정 전).
+    }
+
+    // ---------- 방 ----------
+    match /rooms/{roomId} {
+      allow read: if isMember(roomId);
+      allow create, delete: if false; // createRoom·closeRoom 서버 함수
+      allow update: if isOwner(roomId)
+        && roomActive(roomId)
+        && changedOnly(['name', 'defaultVisibility', 'updatedAt'])
+        && str(request.resource.data.name, 1, 30)
+        && request.resource.data.defaultVisibility in ['busy', 'title']
+        && request.resource.data.updatedAt == request.time;
+
+      // ----- 멤버 -----
+      match /members/{uid} {
+        allow read: if isMember(roomId);
+        // 생성(sharing 초기값 포함)·삭제·역할·displayName은 서버 함수만:
+        // createRoom·joinRoom·leaveRoom·removeMember·transferOwnership·renameDisplayName
+        allow create, delete: if false;
+        allow update: if isSelf(uid)
+          && roomActive(roomId)
+          && changedOnly(['sharing'])
+          && ('sharing' in resource.data)   // 초기값이 없는 문서는 거절(M1)
+          && validSharing(roomId, uid, request.resource.data.sharing, resource.data.sharing);
+      }
+
+      // sharing 허용 키는 4개뿐(M2). on이면 같은 배치에 같은 세대 freeBusy가 있어야 하고,
+      // off이면 배치 뒤 freeBusy·titles가 없어야 한다(SHARE-1·SHARE-3).
+      function validSharing(roomId, uid, next, prev) {
+        return next is map
+          && next.keys().hasOnly(['state', 'visibility', 'generation', 'publishedAt'])
+          && next.keys().hasAll(['state', 'visibility', 'generation', 'publishedAt'])
+          && next.visibility in ['busy', 'title']
+          && next.generation is int
+          && next.generation == prev.generation + 1
+          && ((next.state == 'on'
+                && next.publishedAt == request.time
+                && existsAfter(freeBusyPath(roomId, uid))
+                && getAfter(freeBusyPath(roomId, uid)).data.generation == next.generation)
+              || (next.state == 'off'
+                && next.publishedAt == null
+                && !existsAfter(freeBusyPath(roomId, uid))
+                && !existsAfter(titlesPath(roomId, uid))));
+      }
+
+      // ----- 바쁨 블록: 숫자 문자열만, 본인만 -----
+      function validFreeBusy(roomId, uid) {
+        let d = request.resource.data;
+        let sh = sharingAfter(roomId, uid);
+        return isMember(roomId)
+          && roomActive(roomId)
+          && sh.state == 'on'
+          && onlyKeys(['uid', 'generation', 'coverageFrom', 'coverageTo',
+                       'blocks', 'coarsened', 'publishedAt', 'hash'])
+          && hasKeys(['uid', 'generation', 'coverageFrom', 'coverageTo',
+                      'blocks', 'publishedAt'])
+          && d.uid == uid
+          && d.generation == sh.generation
+          && d.coverageFrom is int
+          && d.coverageTo is int
+          && d.coverageFrom < d.coverageTo
+          // 정보 범위 상한: 9주(분). 실제 값은 DQ-6 결정 뒤 조정
+          && d.coverageTo - d.coverageFrom <= 90720
+          // blocks: "8자리-8자리" 구간을 쉼표로 이은 문자열. 최대 500구간 = 500 * 18 - 1자(M5)
+          && d.blocks is string
+          && d.blocks.size() <= 8999
+          && d.blocks.matches('^([0-9]{8}-[0-9]{8}(,[0-9]{8}-[0-9]{8})*)?$')
+          && (!('coarsened' in d) || d.coarsened is bool)
+          && (!('hash' in d) || (d.hash is string && d.hash.matches('^[0-9a-f]{8,64}$')))
+          && d.publishedAt == request.time;
+      }
+
+      match /freeBusy/{uid} {
+        allow read: if canReadShared(roomId);
+        allow create: if isSelf(uid) && validFreeBusy(roomId, uid);
+        // 갱신마다 세대가 올라야 한다 = 멤버 sharing 세대 +1과 같은 배치에서만 쓸 수 있다.
+        allow update: if isSelf(uid) && validFreeBusy(roomId, uid)
+          && request.resource.data.generation > resource.data.generation;
+        // 공유 중(on)에는 삭제 불가. 공유 중지 배치(같은 배치에서 멤버 sharing이 off로 바뀜)에서만 허용(SHARE-3).
+        allow delete: if isSelf(uid) && isMember(roomId)
+          && sharingAfter(roomId, uid).state == 'off';
+      }
+
+      // ----- 공개 고른 제목: 본인만 -----
+      // 방 공개 범위가 busy여도 일정별 공개(SHARE-2) 때문에 쓰기를 허용한다(의도된 동작).
+      match /titles/{uid} {
+        allow read: if canReadShared(roomId);
+        allow create, update: if isSelf(uid)
+          && isMember(roomId)
+          && roomActive(roomId)
+          && sharingAfter(roomId, uid).state == 'on'
+          && onlyKeys(['uid', 'generation', 'items', 'publishedAt'])
+          && hasKeys(['uid', 'generation', 'items', 'publishedAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.generation == sharingAfter(roomId, uid).generation
+          // [P0-1] 같은 배치에서 멤버 세대가 올라야 한다(SHARE-1 규칙 7, GPT 제안 1).
+          // 멤버 세대 +1(validSharing)은 같은 세대 freeBusy를 요구하므로, 결국 freeBusy 세대도 같은 배치에서 오른다.
+          // 이 줄이 없으면 titles 세대가 뒤처졌거나 titles가 없을 때 titles만 단독으로 쓸 수 있었다(T-82c·T-82d).
+          && sharingAfter(roomId, uid).generation > sharingBefore(roomId, uid).generation
+          && getAfter(freeBusyPath(roomId, uid)).data.generation == request.resource.data.generation
+          && request.resource.data.items is list
+          && request.resource.data.items.size() >= 1
+          && request.resource.data.items.size() <= 200
+          // items 원소 모양·title 40자는 규칙으로 검사할 수 없다(8.1). 계약 테스트로 보장.
+          && request.resource.data.publishedAt == request.time
+          // 갱신(update)마다 세대가 올라야 한다 = freeBusy와 같이 멤버 sharing 세대 +1 배치에서만(S2).
+          && (request.method == 'create'
+              || request.resource.data.generation > resource.data.generation);
+        allow delete: if isSelf(uid) && isMember(roomId);
+      }
+
+      // ----- 확정 약속 -----
+      match /meetups/{meetupId} {
+        allow read: if isMember(roomId);
+
+        // 보관 기간: DQ-10 제안 90일. DQ-10 확정값으로 이 숫자만 바꾼다(M4).
+        function retention() { return duration.value(90, 'd'); }
+
+        function validMeetupFields(d) {
+          return str(d.title, 1, 40)
+            && d.startAt is timestamp
+            && d.endAt is timestamp
+            && d.endAt > d.startAt
+            && d.endAt <= d.startAt + duration.value(24, 'h')
+            && (!('placeName' in d) || str(d.placeName, 0, 40))
+            && (!('description' in d) || str(d.description, 0, 100))
+            // TTL 조기 삭제·보관 기간 초과를 막기 위해 식으로 고정(검토서 H7·H10)
+            && d.expiresAt == d.endAt + retention()
+            && ((d.status == 'confirmed' && d.cancelledAt == null)
+                || (d.status == 'cancelled' && d.cancelledAt == request.time));
+        }
+
+        function validBasis(b, maxMembers) {
+          return b is map
+            && b.keys().hasOnly(['sharedCount', 'memberCount'])
+            && b.keys().hasAll(['sharedCount', 'memberCount'])
+            && b.sharedCount is int
+            && b.memberCount is int
+            && b.sharedCount >= 0
+            && b.sharedCount <= b.memberCount
+            && b.memberCount <= maxMembers;
+        }
+
+        // 작성자 이름 사본(createdByName)은 두지 않는다. 화면은 members/{createdBy}로 그린다(M3).
+        allow create: if isMember(roomId)
+          && roomActive(roomId)
+          // 다가오는 약속 50개 느슨한 상한(트리거가 센 값, MEETUP-1 규칙 5)
+          && roomData(roomId).get('upcomingMeetupCount', 0) < 50
+          && onlyKeys(['title', 'startAt', 'endAt', 'placeName', 'description',
+                       'status', 'version', 'basis', 'targetUids',
+                       'createdBy', 'createdAt',
+                       'updatedAt', 'updatedBy', 'cancelledAt', 'expiresAt'])
+          && hasKeys(['title', 'startAt', 'endAt', 'status', 'version', 'basis',
+                      'targetUids', 'createdBy', 'createdAt', 'updatedAt',
+                      'updatedBy', 'cancelledAt', 'expiresAt'])
+          && request.resource.data.status == 'confirmed'
+          && validMeetupFields(request.resource.data)
+          && request.resource.data.version == 1
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && validBasis(request.resource.data.basis, roomData(roomId).maxMembers)
+          && request.resource.data.targetUids is list
+          && request.resource.data.targetUids.size() <= roomData(roomId).maxMembers;
+
+        allow update: if isMember(roomId)
+          && roomActive(roomId)
+          && (resource.data.createdBy == request.auth.uid || isOwner(roomId))
+          && resource.data.status == 'confirmed'
+          && changedOnly(['title', 'startAt', 'endAt', 'placeName', 'description',
+                          'status', 'version', 'updatedAt', 'updatedBy',
+                          'cancelledAt', 'expiresAt'])
+          && request.resource.data.version == resource.data.version + 1
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.status in ['confirmed', 'cancelled']
+          // confirmed이면 cancelledAt == null, cancelled이면 지금 시각(validMeetupFields)
+          && validMeetupFields(request.resource.data);
+
+        allow delete: if false; // 보관 기간 뒤 예약 함수·TTL만
+
+        // ----- 도착 메모 -----
+        match /notes/{uid} {
+          allow read: if isMember(roomId);
+          allow create, update: if isSelf(uid)
+            && isMember(roomId)
+            && roomActive(roomId)
+            && get(meetupPath(roomId, meetupId)).data.status == 'confirmed'
+            // 작성자 이름 사본(displayName)은 두지 않는다(M3).
+            && onlyKeys(['uid', 'text', 'etaText', 'updatedAt', 'expiresAt'])
+            && request.resource.data.uid == uid
+            && str(request.resource.data.text, 1, 60)
+            && (!('etaText' in request.resource.data)
+                || (request.resource.data.etaText is string
+                    && request.resource.data.etaText.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.expiresAt
+               == get(meetupPath(roomId, meetupId)).data.endAt + duration.value(12, 'h');
+          allow delete: if (isSelf(uid) && isMember(roomId)) || isOwner(roomId);
+        }
+      }
+
+      // ----- 내보낸 기록: 서버 전용 -----
+      match /bans/{uid} {
+        allow read, write: if false;
+      }
+    }
+
+    // ---------- 서버 전용 컬렉션 ----------
+    match /invites/{inviteHash}      { allow read, write: if false; }
+    match /accountDeletions/{uid}    { allow read, write: if false; }
+    match /opsCounters/{day}         { allow read, write: if false; }
+    match /rateLimits/{keyHash}      { allow read, write: if false; }
+
+    // ---------- 그 밖은 모두 거절 ----------
+    match /{document=**} { allow read, write: if false; }
+  }
+}
