@@ -86,6 +86,7 @@
 - 근거: `docs/review_PRD_v3_63354b7_gpt.md`(커밋 `422c75c`). 검토서의 에뮬레이터 결과(H1~H13)는 [보고]이며, 이번 수정 뒤의 규칙은 다시 실행하지 않았다(8.2 주석).
 - 필수 수정 M1~M7: 멤버 `sharing` 초기값(M1), 본문 필드와 규칙 허용 키 통일(M2), 이름 사본 제거로 사칭 차단(M3), 약속 `expiresAt`·`basis`·`targetUids`·`cancelledAt` 고정(M4), 비공개 제목 보장 범위를 정확히 서술하고 `blocks`를 숫자 문자열로 바꿔 규칙에서 모양 검사(M5), 상호 공유 여부 DQ-34(M6), Blaze 요금제·예산 DQ-35(M7).
 - [확정] 총괄 결정 반영: 음성 입력 P0(`SpeechRecognizer`, DQ-11 닫힘), 확정 약속은 배경화면·위젯에 표시(DQ-15 닫힘), 비용 최악값 보정, 초대 코드 시도 제한·App Check 적용, 17장 누락 6항목 추가, 이름 바꾸기는 서버 함수 한 경로.
+- GPT 재검증(`docs/review_PRD_v3_ab7d691_gpt_recheck.md`) 메모 반영: `createRoom`이 방 문서의 `maxMembers`·`upcomingMeetupCount` 초기값을 씀(ROOM-1·7.5·8.3·T-80), 공유 중 `freeBusy` 삭제는 중지 배치에서만 허용(SHARE-3·8.2·T-81), `titles` 갱신도 세대 +1 필수(SHARE-1·8.2·T-82).
 - 그 밖의 권장(S2·S4·S6·S7·S9) 반영. 새 DQ: DQ-34, DQ-35, DQ-36. DQ-27은 DQ-8로 합쳤다.
 
 ## 1. 목적·문제 정의·제품 요약
@@ -476,7 +477,7 @@
 1. 공유 중인 방이 하나라도 있으면, 일정 저장·수정·삭제 후 공유 갱신을 예약한다. 연속 수정은 30초 묶어서 한 번 올린다 [제안].
 2. 앱이 앞으로 올 때, 마지막 공유가 6시간 이상 지났으면 새로 계산해 올린다. 공유 기간의 끝(앞으로 N주)이 하루씩 밀리기 때문이다.
 3. 갱신은 공유 중인 모든 방에 대해 같은 바쁨 계산 결과를 쓰되, 제목 문서는 방별 공개 설정으로 따로 만든다.
-4. 갱신 한 번은 방마다 4.5와 같은 배치(멤버 `sharing` 세대 +1·`publishedAt` + `freeBusy` + 필요 시 `titles`)다. `freeBusy`만 따로 다시 쓰는 것은 규칙이 거절한다(8.2, T-62).
+4. 갱신 한 번은 방마다 4.5와 같은 배치(멤버 `sharing` 세대 +1·`publishedAt` + `freeBusy` + 필요 시 `titles`)다. `freeBusy`나 `titles`만 따로 다시 쓰는 것은 규칙이 거절한다(8.2, T-62·T-82).
 5. 내용이 이전 세대와 같으면 쓰지 않는다(쓰기 비용 절감). 비교는 블록 목록의 해시로 한다. 단, 정보 범위 끝이 밀리는 6시간 갱신(2단계)은 내용이 같아도 쓴다.
 
 **실패·예외**
@@ -495,7 +496,7 @@
 2. 확인 문구: "이 방에서 내 바쁜 시간과 공개 제목이 지워져요. 방에는 계속 남아 있어요."
 3. 확인하면 `freeBusy/{uid}`, `titles/{uid}` 삭제와 멤버 문서 `sharing = {state: "off", visibility: 그대로, generation: 이전 + 1, publishedAt: null}` 변경을 한 배치로 보낸다. 규칙은 두 문서가 남아 있는 채로 `off`가 되는 쓰기를 거절한다(8.2).
 4. 성공 후 방 격자에서 내 줄은 "미공유"로 바뀌고, 상대 화면도 다음 갱신 때 같다.
-5. 오프라인이면 "중지 대기 중"을 보인다. 이 상태에서는 해당 방 공유 갱신을 더 만들지 않는다. 연결되면 삭제를 먼저 보낸다.
+5. 오프라인이면 "중지 대기 중"을 보인다. 이 상태에서는 해당 방 공유 갱신을 더 만들지 않는다. 연결되면 중지 배치(삭제 + `off`)를 먼저 보낸다. 삭제만 따로 보내지 않는다(T-81).
 6. 설정의 "모든 방 공유 중지"는 같은 동작을 공유 중인 모든 방에 실행한다.
 
 **흐름 수용 기준**
@@ -1052,7 +1053,7 @@
 1. 서버 함수 `createRoom({requestId, name, defaultVisibility})`.
 2. `name` 1~30자(기존 `meeting/contract.js`의 `checkTitle` 검사 방식 재사용, 상한만 조정).
 3. `defaultVisibility` ∈ {`busy`, `title`}. 없으면 `busy`.
-4. 생성 시 만드는 문서: `rooms/{roomId}`, `rooms/{roomId}/members/{uid}`(role `owner`, `displayName`은 `users/{uid}`에서 복사, `sharing = {state: "off", visibility: defaultVisibility, generation: 0, publishedAt: null}`), `users/{uid}/roomIndex/{roomId}`. `sharing`이 없는 멤버 문서는 만들지 않는다(없으면 공유 시작이 규칙에서 거절된다, M1).
+4. 생성 시 만드는 문서: `rooms/{roomId}`(`memberCount: 1`, `maxMembers`: DQ-5 상한값(제안 30), `upcomingMeetupCount: 0`, `sharingCount: 0` 초기값을 반드시 쓴다 — 약속 생성 규칙이 `maxMembers`·`upcomingMeetupCount`를 읽으므로 없으면 평가 오류로 약속 생성이 거절된다), `rooms/{roomId}/members/{uid}`(role `owner`, `displayName`은 `users/{uid}`에서 복사, `sharing = {state: "off", visibility: defaultVisibility, generation: 0, publishedAt: null}`), `users/{uid}/roomIndex/{roomId}`. `sharing`이 없는 멤버 문서는 만들지 않는다(없으면 공유 시작이 규칙에서 거절된다, M1).
 5. 사용자당 참여 방 수 상한(DQ-5, 제안 20개).
 6. `requestId`는 기존 `functionsClient.js`의 `newRequestId` 형식을 따른다. 같은 `requestId`는 같은 방을 돌려준다.
 
@@ -1061,6 +1062,7 @@
 - Given 참여 방 수가 상한, Then `RESOURCE_EXHAUSTED` 성격의 오류와 상한 숫자를 돌려준다(에뮬레이터).
 - Given 클라이언트가 `rooms/{id}`를 직접 만들려 한다, Then 규칙이 거절한다(규칙 테스트).
 - Given `createRoom` 성공, Then 방장 멤버 문서의 `sharing`이 초기값 그대로 있고, 이어서 보낸 공유 시작 배치가 허용된다(에뮬레이터, T-61).
+- Given `createRoom` 성공, Then 방 문서에 `maxMembers`(정수)·`upcomingMeetupCount: 0`이 있고, 방장이 곧바로 약속을 만들 수 있다(에뮬레이터, T-80).
 
 #### ROOM-2 초대·참여 — P0
 
@@ -1132,6 +1134,7 @@
 4. `sharing = {state: "on", visibility, generation, publishedAt}` — 이 네 키만 쓴다(8.2 `validSharing`과 같음). 정보 범위(`coverageFrom`, `coverageTo`)는 `sharing`에 넣지 않고 **`freeBusy` 문서에만** 둔다(7.7, M2).
 5. `generation`은 단조 증가 정수(이전 값 + 1). 규칙이 증가만 허용한다(8장). 멤버 문서의 `sharing`은 생성 때 초기값(`generation: 0`)이 있으므로 첫 공유 시작은 `generation: 1`이다(ROOM-1·ROOM-2, M1).
 6. `state: "on"`인 멤버 문서 쓰기는 같은 배치에 같은 세대의 `freeBusy`가 있어야 허용된다(8.2).
+7. `titles`를 갱신할 때도 `freeBusy`처럼 멤버 `sharing.generation`을 +1 하는 배치에 같은 세대로 넣어야 한다. `titles`만 같은 세대로 단독 갱신하는 쓰기는 거절된다(T-82).
 
 **수용 기준**
 - Given 미리보기를 거치지 않은 직접 호출, Then 클라이언트 코드 경로가 없다(단위: 시작 함수가 미리보기 확인 토큰을 요구).
@@ -1154,7 +1157,7 @@
 #### SHARE-3 공유 중지·데이터 삭제 — P0
 
 **규칙**
-1. 중지 배치: `freeBusy/{uid}` delete, `titles/{uid}` delete, `sharing.state = "off"`, `generation` + 1, `publishedAt = null`. 규칙은 배치 뒤에 두 문서가 남아 있으면 `off` 쓰기를 거절한다.
+1. 중지 배치: `freeBusy/{uid}` delete, `titles/{uid}` delete, `sharing.state = "off"`, `generation` + 1, `publishedAt = null`. 규칙은 배치 뒤에 두 문서가 남아 있으면 `off` 쓰기를 거절한다. 반대로 `freeBusy` 삭제는 공유 중(`sharing` 켜짐)에는 단독으로 허용되지 않고, 같은 배치에서 `sharing.state`가 `off`가 될 때만 허용된다(T-81). 그래서 "공유 중인데 바쁨 문서가 없는" 상태는 만들어지지 않는다.
 2. 오프라인 중지는 대기열 최우선 순위(SYNC-3).
 3. 중지 후 서버에 남는 것: 멤버 문서(이름·역할·`sharing.state: off`), 내가 만든 약속, 내 도착 메모(메모는 약속 단위 데이터이므로 남는다 [제안]; 지우려면 메모 삭제 또는 방 나가기).
 4. "모든 방 공유 중지"(S-24).
@@ -1548,9 +1551,9 @@
 | `timezone` | string | 기본 `Asia/Seoul` |
 | `memberCount` | int | 서버 유지 |
 | `sharingCount` | int | 서버 트리거 유지 [제안] |
-| `maxMembers` | int | DQ-5 |
+| `maxMembers` | int | DQ-5. `createRoom`이 생성 때 초기값을 쓴다(ROOM-1 규칙 4) |
 | `nextMeetup` | map\|null | `{meetupId, title, startAt}` 요약, 서버 트리거 |
-| `upcomingMeetupCount` | int | 다가오는 확정 약속 수(MEETUP-1 규칙 5의 50개 상한 검사용), 서버 트리거 `onMeetupWritten` |
+| `upcomingMeetupCount` | int | 다가오는 확정 약속 수(MEETUP-1 규칙 5의 50개 상한 검사용). `createRoom`이 0으로 만들고 서버 트리거 `onMeetupWritten`이 갱신 |
 | `createdAt`, `updatedAt`, `closedAt` | timestamp | |
 
 ```json
@@ -2022,7 +2025,9 @@ service cloud.firestore {
         // 갱신마다 세대가 올라야 한다 = 멤버 sharing 세대 +1과 같은 배치에서만 쓸 수 있다.
         allow update: if isSelf(uid) && validFreeBusy(roomId, uid)
           && request.resource.data.generation > resource.data.generation;
-        allow delete: if isSelf(uid) && isMember(roomId);
+        // 공유 중(on)에는 삭제 불가. 공유 중지 배치(같은 배치에서 멤버 sharing이 off로 바뀜)에서만 허용(SHARE-3).
+        allow delete: if isSelf(uid) && isMember(roomId)
+          && sharingAfter(roomId, uid).state == 'off';
       }
 
       // ----- 공개 고른 제목: 본인만 -----
@@ -2041,7 +2046,10 @@ service cloud.firestore {
           && request.resource.data.items.size() >= 1
           && request.resource.data.items.size() <= 200
           // items 원소 모양·title 40자는 규칙으로 검사할 수 없다(8.1). 계약 테스트로 보장.
-          && request.resource.data.publishedAt == request.time;
+          && request.resource.data.publishedAt == request.time
+          // 갱신(update)마다 세대가 올라야 한다 = freeBusy와 같이 멤버 sharing 세대 +1 배치에서만(S2).
+          && (request.method == 'create'
+              || request.resource.data.generation > resource.data.generation);
         allow delete: if isSelf(uid) && isMember(roomId);
       }
 
@@ -2159,7 +2167,7 @@ service cloud.firestore {
 
 - 위 초안은 [제안]이며 에뮬레이터 규칙 테스트(8.5)로 검증하기 전에는 배포하지 않는다.
 - [보고] v3.0 초안은 GPT 검토에서 에뮬레이터(cloud-firestore-emulator v1.22.0)로 실제 로드·실행됐고, `match` 안 함수 정의, `getAfter` 배치 판정, `timestamp + duration` 비교가 동작함이 확인됐다(검토서 "확인한 사실" 4). 이 v3.1 초안은 **다시 실행하지 않았다.** v3.1에서 새로 쓴 기능 `let` 바인딩, `existsAfter`, `string.matches`(정규식), `map.get(key, 기본값)`, 기간 단위 `'d'`는 Firestore 규칙 언어 문서에 있는 기능이지만 에뮬레이터로 다시 확인해야 한다 (확인 필요). 특히 `blocks` 정규식이 8,999자 문자열에서 동작·시간 제한 안에 드는지 T-72·T-73으로 확인한다.
-- v3.1 변경 요약: `sharing` 초기값 필수 검사·`off`/`on` 배치 일관성(M1·M2), `freeBusy.blocks` 숫자 문자열 형식·`hash` 16진수 검사, `freeBusy` 갱신 때 세대 증가 강제(S2·H2), 이름 사본 키 제거(M3), 약속 `expiresAt` 고정·`basis`·`targetUids`·`cancelledAt` 검사(M4), `users.displayName` 직접 변경 금지(S1·H12), 약속 50개 느슨한 상한(S6), 상호 공유 여부는 `canReadShared` 한 곳으로 모음(M6·DQ-34), `rateLimits` 서버 전용.
+- v3.1 변경 요약: `sharing` 초기값 필수 검사·`off`/`on` 배치 일관성(M1·M2), `freeBusy.blocks` 숫자 문자열 형식·`hash` 16진수 검사, `freeBusy` 갱신 때 세대 증가 강제(S2·H2), 이름 사본 키 제거(M3), 약속 `expiresAt` 고정·`basis`·`targetUids`·`cancelledAt` 검사(M4), `users.displayName` 직접 변경 금지(S1·H12), 약속 50개 느슨한 상한(S6), 상호 공유 여부는 `canReadShared` 한 곳으로 모음(M6·DQ-34), `rateLimits` 서버 전용. 재검증 메모 반영(이 초안도 에뮬레이터로 다시 실행하지 않았다): `freeBusy` 삭제는 같은 배치에서 `sharing.state`가 `off`가 될 때만 허용(`sharingAfter` 사용 추가), `titles` 갱신도 세대 증가 요구.
 - 규칙 1회 평가당 `get/exists/getAfter/existsAfter` 호출 수 상한이 있다 [보고] (단일 문서 요청 10회, 배치·트랜잭션 20회로 알려져 있음, 확인 필요). 공유 시작·갱신 배치(3문서)의 문서별 호출: 멤버 `get(room)` + `existsAfter/getAfter(freeBusy)` + `existsAfter(titles)`, `freeBusy` `exists(member)` + `get(room)` + `getAfter(member)`, `titles` 같은 3개. 같은 문서 호출이 합쳐지지 않는다고 봐도 배치 합계 약 10회로 상한 안이다. 배치 테스트(T-14·T-61)로 확인한다.
 - 읽기 규칙의 `isMember`는 문서 읽기마다 `exists` 1회를 부르며, 이 호출은 Firestore 읽기 과금 대상이다 [보고] (확인 필요: 같은 요청 안 캐시 여부). 14장 비용에 반영했다.
 - [확정] 표시 이름 변경은 `renameDisplayName` 서버 함수 한 경로다. 클라이언트는 `users.displayName`(위 `users` update의 `changedOnly(['locale', 'schemaRev'])`)과 `members.displayName`(`changedOnly(['sharing'])`) 모두 직접 바꾸지 못한다(검토서 H12 차단).
@@ -2171,7 +2179,7 @@ service cloud.firestore {
 
 | 함수 [제안] | 쓰는 문서 | 클라이언트 규칙이 막는 이유 |
 |---|---|---|
-| `createRoom` | rooms, members(owner, `displayName` 복사, **`sharing` 초기값** `{off, defaultVisibility, 0, null}`), roomIndex | 방장 지정·상한 검사, 초기값 보장(M1) |
+| `createRoom` | rooms(**`maxMembers`·`memberCount`·`upcomingMeetupCount` 초기값**), members(owner, `displayName` 복사, **`sharing` 초기값** `{off, defaultVisibility, 0, null}`), roomIndex | 방장 지정·상한 검사, 초기값 보장(M1) |
 | `createInvite`, `revokeInvite` | invites | 원문 코드 비노출, 해시 저장. App Check 강제 |
 | `previewInvite` | rateLimits(실패 수) | 초대 문서 비공개. App Check 강제, uid·IP 시도 제한(ROOM-2) |
 | `joinRoom` | members(`displayName` 복사, **`sharing` 초기값**), roomIndex, rooms.memberCount, invites.useCount, rateLimits | 인원 상한 동시성, 내보냄 확인, 초기값 보장(M1). App Check 강제, uid·IP 시도 제한 |
@@ -2289,6 +2297,9 @@ service cloud.firestore {
 | T-77 | 공유 중 멤버 | `sharing.state = off`로 바꾸되 freeBusy를 지우지 않음 | 거절 |
 | T-78 | 미공유 멤버(`sharing.state == off`) | 남의 `freeBusy` 읽기 | DQ-34 결정을 따른다: (가)면 허용, (나)면 거절(검토서 H5). 결정 전 기본 (가) |
 | T-79 | 로그인 | `rateLimits/*` 읽기·쓰기 | 거절 |
+| T-80 | `createRoom` 직후 방장 | 방 문서의 `maxMembers`·`upcomingMeetupCount` 초기값 확인 후 약속 생성 | 허용(초기값이 없는 방 문서는 평가 오류로 거절됨) |
+| T-81 | 공유 중 멤버(`sharing.state == on`) | `freeBusy/{나}` 단독 삭제 / 같은 배치에서 `sharing.state = off` + 삭제 | 단독 삭제 거절 / 중지 배치 허용 |
+| T-82 | 공유 중 멤버(세대 3) | `titles/{나}`만 세대 3으로 단독 갱신 / 멤버 세대 4 + freeBusy 세대 4 + titles 세대 4 배치 | 단독 갱신 거절 / 배치 허용 |
 
 - 바뀐 기대값: T-19(`blocks` 501개)는 T-74로 대체한다. T-23의 `items` 0개 거절은 4.6 수용 기준(문서 삭제)과 같다.
 - 규칙으로 막지 못해 **클라이언트 계약 테스트로 둘 것**(P0-3 완료 조건): `titles.items[*].title` 40자 초과(검토서 H13), `blocks` 구간의 `s < e`·오름차순·범위 안, 투영 결과 직렬화의 숫자 외 값 0개(SHARE-4 [P0-3 필수]).
@@ -3312,7 +3323,7 @@ export function dayPeriod(now: Date): Period {
 | 단계 | 작업 | 의존 | 완료 조건 |
 |---|---|---|---|
 | **P0-0 정리** | L-1 진입점 분리, `depart.js` 시간 유틸 분리, 스냅샷 v3·렌더러 v2/v3 읽기, 알람 취소 코드, 출발 위젯 지원 종료 화면, `ilmoa.v3` 변환 | — | 13.6 정적 검사 통과, 12.7·7.13 수용 기준 통과, 기존 축1 테스트 통과 |
-| **P0-1 서버 기반** | Blaze 요금제 전환·결제 계정·예산 알림 설정(DQ-35), Firebase 연결(SDK·Auth 플러그인·App Check 제공자), `users` 생성, `renameDisplayName`, 규칙 8.2 + 테스트 8.5, `config`·`period` 일 창 | DQ-35 (P0-0과 병렬) | 규칙 테스트 T-01~T-79 통과(T-78은 DQ-34 기본값 기준), AUTH-1 수용 기준, App Check 토큰이 실기기에서 발급됨 |
+| **P0-1 서버 기반** | Blaze 요금제 전환·결제 계정·예산 알림 설정(DQ-35), Firebase 연결(SDK·Auth 플러그인·App Check 제공자), `users` 생성, `renameDisplayName`, 규칙 8.2 + 테스트 8.5, `config`·`period` 일 창 | DQ-35 (P0-0과 병렬) | 규칙 테스트 T-01~T-82 통과(T-78은 DQ-34 기본값 기준), AUTH-1 수용 기준, App Check 토큰이 실기기에서 발급됨 |
 | **P0-2 방** | `createRoom`·`createInvite`·`previewInvite`·`joinRoom`(멤버 `sharing` 초기값 포함)·`leaveRoom`·`removeMember`·`transferOwnership`·`closeRoom`, 초대 시도 제한(`rateLimits`)·App Check 강제, 방 목록·상세 화면 뼈대 | P0-1 | ROOM-1~6 수용 기준, 동시 참여 테스트, 시도 제한·App Check 테스트, 참여 직후 공유 시작 허용(T-61) |
 | **P0-3 공유** | SHARE-4 투영·직렬화 함수(`blocks` 숫자 문자열), 공유 미리보기, 시작·중지·갱신·토글, 대기열(SYNC-1·3·4) | P0-2, P0-0(store), DQ-34 | SHARE-1~5, 4.5~4.8 수용 기준. **필수: ① 투영 결과 직렬화에 숫자 외 값 0개 단위 테스트(SHARE-4) ② `blocks`에 숫자·`-`·`,` 외 글자가 저장되지 않는지 규칙 테스트(T-72~T-75) ③ 4.5 문자열 검색 에뮬레이터 테스트 ④ `titles` 제목 40자·항목 모양 계약 단위 테스트** |
 | **P0-4 빈 시간** | FREE-1 계산 함수(`blocks` 해석 포함), 격자·목록·필터, 리스너 정책 | P0-3 | FREE-1~4, SYNC-2 수용 기준, 성능 13.1 |
