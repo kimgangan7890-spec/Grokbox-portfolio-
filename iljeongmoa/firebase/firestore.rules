@@ -104,8 +104,8 @@ service cloud.firestore {
       allow create, delete: if false; // createRoom·closeRoom 서버 함수
       allow update: if isOwner(roomId)
         && roomActive(roomId)
-        && changedOnly(['name', 'defaultVisibility', 'updatedAt'])
-        && str(request.resource.data.name, 1, 30)
+        // 방 이름(name)은 클라이언트 쓰기 불가: renameRoom 함수만(roomIndex 이름 사본과 함께 갱신).
+        && changedOnly(['defaultVisibility', 'updatedAt'])
         && request.resource.data.defaultVisibility in ['busy', 'title']
         && request.resource.data.updatedAt == request.time;
 

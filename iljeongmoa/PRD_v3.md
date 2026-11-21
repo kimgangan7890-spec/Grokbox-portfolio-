@@ -1691,6 +1691,7 @@
 ```json
 {
   "roomId": "r_8fK2",
+  "publicId": "무작위 128비트(예: 32자리 16진수)",
   "createdBy": "uid_junho",
   "createdAt": "2026-11-20T09:05:00Z",
   "expiresAt": "2026-11-27T09:05:00Z",
@@ -1701,6 +1702,7 @@
 ```
 
 - 키는 초대 코드의 SHA-256 해시(기존 `mockServer.js`의 `sha256` 방식). 원문 코드는 저장하지 않는다.
+- `publicId`: 무작위 128비트, 외부(클라이언트·목록·취소 요청)에 보이는 초대 ID. 코드 해시(문서 ID)는 외부에 내보내지 않고 이 값을 대신 쓴다.
 - `roomId`로 활성 초대를 찾는 쿼리는 서버만 한다.
 
 ### 7.11 AI 사용량 (`aiUsage`)
@@ -1959,8 +1961,8 @@ service cloud.firestore {
       allow create, delete: if false; // createRoom·closeRoom 서버 함수
       allow update: if isOwner(roomId)
         && roomActive(roomId)
-        && changedOnly(['name', 'defaultVisibility', 'updatedAt'])
-        && str(request.resource.data.name, 1, 30)
+        // [변경, P0-2] 방 이름(name)은 클라이언트 쓰기 불가: renameRoom 함수만(roomIndex 이름 사본과 같은 트랜잭션).
+        && changedOnly(['defaultVisibility', 'updatedAt'])
         && request.resource.data.defaultVisibility in ['busy', 'title']
         && request.resource.data.updatedAt == request.time;
 

@@ -175,7 +175,7 @@ try {
   await t('T-53b (대조) plan 없는 users/{나} 생성', 'ALLOW', () => setDoc(doc(db('x'), 'users/x'), { displayName: '엑스', createdAt: serverTimestamp(), schemaRev: 3 }));
   await t('T-54 본인 users/{나}/events/* 쓰기', 'DENY', () => setDoc(doc(db('m1'), 'users/m1/events/e1'), { title: 'x' }));
   await t('T-55 본인 users/{나}/roomIndex/* 쓰기', 'DENY', () => setDoc(doc(db('m1'), 'users/m1/roomIndex/r1'), { name: 'x' }));
-  await t('T-56 방장 방 이름 변경', 'ALLOW', () => updateDoc(doc(db('owner'), 'rooms/r1'), { name: '새이름', updatedAt: serverTimestamp() }));
+  await t('T-56 방장 방 이름 직접 변경(renameRoom 함수만)', 'DENY', () => updateDoc(doc(db('owner'), 'rooms/r1'), { name: '새이름', updatedAt: serverTimestamp() }));
   await t('T-57 멤버 방 이름 변경', 'DENY', () => updateDoc(doc(db('m1'), 'rooms/r1'), { name: '새이름', updatedAt: serverTimestamp() }));
   await t('T-58 방장 방 ownerUid 직접 변경', 'DENY', () => updateDoc(doc(db('owner'), 'rooms/r1'), { ownerUid: 'm1', updatedAt: serverTimestamp() }));
   await t('T-59 내보내진 사람(멤버 문서 삭제 후) 방 읽기', 'DENY', async () => {
