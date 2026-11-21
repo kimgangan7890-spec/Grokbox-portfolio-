@@ -272,7 +272,7 @@ try {
   }));
   /** 에뮬레이터 전체 문서 JSON(규칙 우회 REST, Bearer owner). 컬렉션·하위 컬렉션을 끝까지 따라간다. */
   async function dumpAllDocs() {
-    const base = 'http://127.0.0.1:8085/v1/projects/demo-teum/databases/(default)/documents';
+    const base = `http://${process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8085'}/v1/projects/demo-teum/databases/(default)/documents`;
     const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
     const out = [];
     async function walk(parent) { // parent: '' 또는 'rooms/r1'

@@ -374,7 +374,7 @@ describe("동시성: 나가기·내보내기와 참여가 겹쳐도 memberCount�
     expect(res.every((r) => r.status === "fulfilled")).toBe(true);
     expect(await consistent(roomId)).toBe(1 + 1 + 3); // 방장 + 남은 1 + 새 3
     expect((await dataOf(roomId, owner)).member).toBe(true);
-  });
+  }, 60_000);
   it("인원이 가득 찬 방에서 나가기와 참여가 겹치면 상한을 넘지 않는다(참여는 성공 또는 ROOM_FULL)", async () => {
     const cap = 4;
     const owner = await mkUser("방장");

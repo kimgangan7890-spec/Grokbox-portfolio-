@@ -179,6 +179,28 @@ describe("sharingCount 트리거 핸들러(에뮬레이터)", () => {
     expect((await dataOf(`rooms/${roomId}`))).toMatchObject({ status: "closed", memberCount: 0, sharingCount: 0 });
   });
 
+  it("공유 중 나갔다가 다시 참여해 공유를 시작하면 sharingCount가 실제 공유 중 멤버 수와 같다", async () => {
+    const { owner, members, roomId } = await mkRoom(2);
+    const inv = await handleCreateInvite(deps(), ctx(owner), { roomId });
+    await setSharing(roomId, owner, "on");
+    await setSharing(roomId, members[0], "on");
+    await expectInSync(roomId, 2);
+    const before = await dataOf(memberPath(roomId, members[0]));
+    await handleLeaveRoom(deps(), ctx(members[0]), { roomId });
+    await fireDeleted(roomId, before);
+    await expectInSync(roomId, 1);
+    // 다시 참여: off로 새로 만들어지므로 수는 그대로, 이전 공유 상태는 이어지지 않는다
+    await handleJoinRoom(deps(), ctx(members[0]), { requestId: reqId(), code: inv.code });
+    const rejoined = await dataOf(memberPath(roomId, members[0]));
+    expect(rejoined!.sharing.state).toBe("off");
+    expect((await handleMemberWritten(db, roomId, undefined, rejoined)).skipped).toBe(true);
+    await expectInSync(roomId, 1);
+    await setSharing(roomId, members[0], "on");
+    await expectInSync(roomId, 2);
+    await setSharing(roomId, members[1], "on");
+    await expectInSync(roomId, 3);
+  });
+
   it("없는 방의 이벤트는 방 문서를 만들지 않는다", async () => {
     const roomId = `ghost-${uniq()}`;
     expect(await handleMemberWritten(db, roomId, { sharing: { state: "on" } }, undefined)).toMatchObject({ written: false, sharingCount: null });
