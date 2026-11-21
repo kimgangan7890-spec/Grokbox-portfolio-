@@ -1091,10 +1091,13 @@
 2. `nextMeetup` 요약은 약속 생성·변경·취소 때 서버 트리거(Firestore `onDocumentWritten`)가 갱신한다 [제안]. 트리거 없이 클라이언트 계산으로 갈 경우 방 목록에서 방마다 약속 쿼리 1회가 추가된다(14장 비용 비교).
 3. 방 상세는 리스너 5종을 붙인다: 방 문서, `members`, `freeBusy`, `titles`, `meetups`(다가오는 것만 `endAt >= now` 쿼리). 메모는 약속 상세를 열 때만.
 4. 상세를 떠나면 모두 해제(SYNC-2).
+5. [변경, P0-2] 방 이름 변경은 방장만 `renameRoom({roomId, name})` 서버 함수로 한다. 방 문서 `name`과 모든 멤버의 `roomIndex` 이름 사본을 한 트랜잭션에서 바꾼다. 클라이언트는 방 문서 `name`을 직접 쓰지 못한다(8.2, T-56).
 
 **수용 기준**
 - Given 방 5개, When 방 목록을 연다, Then 읽기 수는 `roomIndex` 5 + 방 5 = 10 이하다(에뮬레이터 계측).
 - Given 방 상세를 열고 닫는다, Then 활성 리스너 0(단위·계측).
+- Given 방장이 `renameRoom` 호출, Then 방 `name`과 모든 멤버의 `roomIndex` 이름이 같은 값으로 바뀐다(에뮬레이터). 방장이 아닌 멤버면 `PERMISSION_DENIED`.
+- Given 방장이 클라이언트에서 방 문서 `name`을 직접 수정, Then 규칙이 거절한다(규칙 테스트 T-56).
 
 #### ROOM-4 나가기·내보내기·방 닫기 — P0
 
@@ -2283,7 +2286,7 @@ service cloud.firestore {
 | T-53 | 본인 | `users/{나}` 생성에 `plan` 포함 | 거절 |
 | T-54 | 본인 | `users/{나}/events/*` 쓰기 | 거절(v3 변경) |
 | T-55 | 본인 | `users/{나}/roomIndex/*` 쓰기 | 거절 |
-| T-56 | 방장 | 방 이름 변경 | 허용 |
+| T-56 | 방장 | 방 이름 직접 변경(클라이언트 쓰기) | 거절 [변경, P0-2: `renameRoom` 함수만] |
 | T-57 | 멤버 | 방 이름 변경 | 거절 |
 | T-58 | 방장 | 방 `ownerUid` 직접 변경 | 거절 |
 | T-59 | 내보내진 사람(멤버 문서 삭제 후) | 방 읽기 | 거절 |
