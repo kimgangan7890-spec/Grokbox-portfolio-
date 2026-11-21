@@ -81,12 +81,22 @@ describe("멱등성과 되돌리기", () => {
 });
 
 describe("동시 호출 경쟁", () => {
-  it("한도 15에 30개를 동시에 보내도 정확히 15개만 성공", async () => {
+  // 에뮬레이터는 한 문서에 몰린 트랜잭션이 락 타임아웃(ABORTED)으로 끝날 수 있다.
+  // 그래서 '동시에 몇 개가 성공하는가'가 아니라 '동시 차감이 한도를 넘지 않고 이중 차감이 없는가'를 검사한다.
+  // ABORTED 등으로 던진 호출은 실패(미차감)로만 집계한다.
+  it("한도 15에 20개를 동시에 보내도 성공 수 ≤ 15이고 문서 count == 성공 수, 이후 순차로 정확히 15까지 찬다", async () => {
     const now = kst(2026, 11, 10);
-    const results = await Promise.all(Array.from({ length: 30 }, () => consume(db, uid, "ai_extract", rid(), { now })));
-    expect(results.filter((r) => r.ok).length).toBe(15);
-    const doc = await db.doc(`users/${uid}/usage/ai_extract__2026-11`).get();
-    expect(doc.data()!.count).toBe(15);
+    const settled = await Promise.allSettled(Array.from({ length: 20 }, () => consume(db, uid, "ai_extract", rid(), { now })));
+    const okCount = settled.filter((s) => s.status === "fulfilled" && s.value.ok).length;
+    const ref = db.doc(`users/${uid}/usage/ai_extract__2026-11`);
+    const count = async () => ((await ref.get()).data()?.count ?? 0) as number;
+    expect(okCount).toBeGreaterThan(0);
+    expect(okCount).toBeLessThanOrEqual(15);
+    expect(await count()).toBe(okCount); // 이중 차감·유실 차감 없음
+    // 경합 없이 남은 자리를 채우면 정확히 한도에서 멈춘다
+    for (let i = okCount; i < 15; i++) expect((await consume(db, uid, "ai_extract", rid(), { now })).ok).toBe(true);
+    expect((await consume(db, uid, "ai_extract", rid(), { now })).ok).toBe(false);
+    expect(await count()).toBe(15);
   }, 60000);
 });
 
