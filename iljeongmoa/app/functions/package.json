@@ -7,7 +7,7 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "test": "firebase emulators:exec --only firestore --project demo-ilmoa --config ../firebase.json \"vitest run\"",
     "test:unit": "vitest run test/period.test.ts"
   },

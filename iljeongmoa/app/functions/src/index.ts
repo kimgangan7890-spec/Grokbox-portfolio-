@@ -62,7 +62,7 @@ function toHttpsError(e: unknown): unknown {
 }
 
 // TODO(DQ-35): 리전·배포는 Blaze 전환 뒤 확정.
-export const renameDisplayName = onCall({ region: "asia-northeast3" }, async (req) => {
+export const renameDisplayName = onCall(opts, async (req) => {
   try {
     return await handleRenameDisplayName(createRenameStore(getFirestore()), req.auth?.uid, req.data);
   } catch (e) {

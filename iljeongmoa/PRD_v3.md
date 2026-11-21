@@ -3303,6 +3303,7 @@ export function dayPeriod(now: Date): Period {
 | L-5 | `legacy.kept` 정리 | DQ-31 |
 
 - L-4 삭제 목록에 포함하는 레거시 테스트 7개 [보고: P0-0에서 `app/web/vite.config.js`의 `LEGACY_EXCLUDED_TESTS`로 실행 대상에서 뺐고 파일은 남겨 둠]: `src/components/departureBanner.test.js`, `src/components/departureStatusBanner.test.js`, `src/lib/departureStatus.test.js`, `src/lib/departureBridge.test.js`, `src/lib/departureWidget.test.js`, `src/lib/departureFixtures/parity.test.js`, `src/lib/meeting/liveLinking.test.js`. L-4 삭제 커밋에서 짝 파일과 함께 지우고 `LEGACY_EXCLUDED_TESTS` 목록(TODO(DQ-31))도 같이 지운다.
+- L-4 삭제 목록에 포함하는 예전 에뮬레이터 설정·규칙 [보고: 파일 존재 확인]: `app/firebase.json`(demo-ilmoa, 8080), `app/firestore.rules`(v2 규칙), 그 규칙 테스트 `app/functions/test/rules.test.ts`. 새 설정은 `firebase/`이다. 파일은 아직 지우지 않았다.
 - `feat/axis3-p1`(`a80c574`)은 [확정] 보류. 병합·리베이스·삭제하지 않는다. v3 브랜치와 충돌 해결도 하지 않는다.
 
 ### 18.4 기존 테스트 처리

@@ -55,6 +55,18 @@ describe("표시 이름 검증 (AUTH-1 규칙 5)", () => {
   });
 });
 
+describe("ServerError details 모양", () => {
+  it("details에 항상 code를 넣고 세부 값을 유지한다", () => {
+    expect(new ServerError("INVALID_ARGUMENT", "x", { problem: "empty" }).details).toEqual({ code: "INVALID_ARGUMENT", problem: "empty" });
+    expect(new ServerError("UNAUTHENTICATED", "x").details).toEqual({ code: "UNAUTHENTICATED" });
+  });
+  it("잘못된 이름은 problem을 담아 던진다", () => {
+    try { validateDisplayName(""); throw new Error("no-throw"); } catch (e) {
+      expect((e as ServerError).details).toEqual({ code: "INVALID_ARGUMENT", problem: "empty" });
+    }
+  });
+});
+
 describe("planRename", () => {
   it("users 먼저, 방 ID 순, 중복 제거", () => {
     const w = planRename("u1", "새", [{ roomId: "b" }, { roomId: "a" }, { roomId: "b" }]);

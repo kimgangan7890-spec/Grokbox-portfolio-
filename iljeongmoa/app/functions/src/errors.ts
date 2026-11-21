@@ -10,7 +10,8 @@ export class ServerError extends Error {
   constructor(code: ServerErrorCode, message: string, details: Record<string, unknown> = {}) {
     super(message);
     this.code = code;
-    this.details = details;
+    // 기존 함수(ApiError)와 같은 모양: details에는 항상 code가 들어간다.
+    this.details = { ...details, code };
   }
 }
 
