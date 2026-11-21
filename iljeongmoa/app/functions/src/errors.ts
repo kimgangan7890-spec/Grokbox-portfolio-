@@ -2,7 +2,18 @@
  * v3 서버 함수 공통 오류. Firebase에 의존하지 않는다(순수 로직 테스트용).
  * 래퍼(index.ts)가 SERVER_ERROR_STATUS로 HttpsError 코드를 정한다.
  */
-export type ServerErrorCode = "UNAUTHENTICATED" | "INVALID_ARGUMENT" | "FAILED_PRECONDITION" | "RESOURCE_EXHAUSTED";
+export type ServerErrorCode =
+  | "UNAUTHENTICATED"
+  | "INVALID_ARGUMENT"
+  | "FAILED_PRECONDITION"
+  | "RESOURCE_EXHAUSTED"
+  | "PERMISSION_DENIED"
+  // 방·초대(ROOM-1~6). 클라이언트는 details.code로 문구를 고른다(4.3 표).
+  | "INVITE_INVALID" // 없음·만료·철회를 구별하지 않는다(ROOM-2 규칙 4)
+  | "ROOM_CLOSED"
+  | "ROOM_FULL"
+  | "BANNED"
+  | "APP_CHECK_REQUIRED";
 
 export class ServerError extends Error {
   readonly code: ServerErrorCode;
@@ -20,6 +31,12 @@ export const SERVER_ERROR_STATUS = {
   INVALID_ARGUMENT: "invalid-argument",
   FAILED_PRECONDITION: "failed-precondition",
   RESOURCE_EXHAUSTED: "resource-exhausted",
+  PERMISSION_DENIED: "permission-denied",
+  INVITE_INVALID: "failed-precondition",
+  ROOM_CLOSED: "failed-precondition",
+  ROOM_FULL: "failed-precondition",
+  BANNED: "permission-denied",
+  APP_CHECK_REQUIRED: "failed-precondition",
 } as const satisfies Record<ServerErrorCode, string>;
 
 export function needUid(uid: string | null | undefined): string {
