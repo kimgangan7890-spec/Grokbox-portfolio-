@@ -1807,7 +1807,7 @@
 | `ilmoa.v3.outbox` | 서버 대기열(작업 종류·방·`requestId`·생성 시각, 원문·제목 없음) | 11장 |
 | `ilmoa.v3.roomCache` | 방 목록·상세 마지막 값(남의 바쁨 포함), 방별 다가오는 확정 약속(스냅샷 재료, 4.15) | 로그아웃 시 삭제, 7일 지나면 삭제(약속 목록은 11.3 확인 때마다 교체) |
 | `ilmoa.v3.share` | 방별 마지막 공유 해시·세대·`publishedAt` | 변화 없을 때 쓰기 생략 |
-| `ilmoa.v3.roomFilter` | 방별 FREE-3 필터 | |
+| `ilmoa.v3.roomFilter` | 방별 FREE-3 필터 | 방마다 `ilmoa.v3.roomFilter.<roomId>`로 저장(기간·필터·보기·대상 uid 포함) |
 | `ilmoa.mode`, `ilmoa.ring`, `ilmoa.view` | 기존 보기 설정 | 유지 |
 | `ilmoa.shareRulesSeen` | 디자인 공유 규칙 확인 | 유지 |
 

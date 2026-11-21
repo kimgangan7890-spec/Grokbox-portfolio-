@@ -16,7 +16,7 @@ import { computeFreeTime, normalizeFilters, periodRange, basisText, DEFAULT_STAL
 import { buildFreeGrid, buildFreeList, buildUnknownList, pickedRange } from "../free/freeView.js";
 
 const NAME_MESSAGE = "이름은 줄바꿈 없이 1~20자로 입력해 주세요.";
-export const FREE_KEY_PREFIX = "ilmoa.v3.freeFilter."; // FREE-3: 필터 값은 방별로 로컬 저장(서버 저장 안 함)
+export const FREE_KEY_PREFIX = "ilmoa.v3.roomFilter."; // FREE-3 (PRD 이름 ilmoa.v3.roomFilter.<roomId>): 필터 값은 방별로 로컬 저장(서버 저장 안 함)
 const MIN_LENGTH_STEPS = Object.freeze([15, 30, 60, 90, 120, 180, 240, 360, 480]);
 const HALF_HOUR_MS = 1800000;
 
@@ -27,6 +27,14 @@ function defaultFreeStorage() {
   return { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => { mem.set(k, String(v)); } };
 }
 
+/** 저장된 대상 uid 중 지금 대상이 될 수 있는(방 멤버이고 공유 중인) 것만 남긴다. 남은 게 없거나 공유 중 전원이면 기본값(null). */
+export function restorableTargets(uids, members) {
+  if (!Array.isArray(uids)) return null;
+  const sharing = members.filter((m) => m.sharing?.state === "on").map((m) => m.uid);
+  const next = sharing.filter((u) => uids.includes(u));
+  return next.length === 0 || next.length === sharing.length ? null : next;
+}
+
 /** 빈 시간 보기 상태(방 하나). saved가 있으면 저장된 필터를 이어받는다. docs는 컨트롤러가 받는 freeBusy 문서 배열(구독은 4/4). */
 function freshFree(roomId = null, saved = null, screenReader = false) {
   const kinds = ["thisWeek", "nextWeek", "custom"];
@@ -35,7 +43,8 @@ function freshFree(roomId = null, saved = null, screenReader = false) {
     roomId, docs: [], docsAtMs: null, connected: true,
     period: { kind: kinds.includes(p?.kind) ? p.kind : "thisWeek", fromDate: typeof p?.fromDate === "string" ? p.fromDate : "", toDate: typeof p?.toDate === "string" ? p.toDate : "" },
     filters: normalizeFilters(saved?.filters),
-    targetUids: null, excludeStale: saved?.excludeStale === true,
+    targetUids: Array.isArray(saved?.targetUids) ? saved.targetUids.filter((u) => typeof u === "string") : null, // 방 정보를 받으면 loadDetail이 대상이 될 수 없는 uid를 버린다
+    excludeStale: saved?.excludeStale === true,
     view: saved?.view === "grid" || saved?.view === "list" ? saved.view : (screenReader ? "list" : "grid"), // FREE-4 [제안]: 화면 읽기 중이면 목록 먼저
     targetsOpen: false, picked: null,
   };
@@ -160,6 +169,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const me = members.find((m) => m.uid === uid()) ?? null;
     if (me) engine.reconcile(roomId, me.sharing); // 다른 기기에서 바뀐 공유 상태를 로컬 기록에 맞춘다
     set({ detail: { roomId, room, members, me } });
+    if (state.free.roomId === roomId) setFree({ targetUids: restorableTargets(state.free.targetUids, members) });
   }
 
   /** 지금 이 방에서 내가 쓰는 공개 범위: 로컬 기록 > 서버 멤버 문서 > 방 기본값. */
@@ -182,8 +192,8 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const free = { ...state.free, ...patch };
     set({ free });
     if (persist && free.roomId) {
-      const { period, filters, excludeStale, view } = free;
-      try { fstore.setItem(FREE_KEY_PREFIX + free.roomId, JSON.stringify({ period, filters, excludeStale, view })); } catch { /* 저장 실패는 이번 실행 값으로 버틴다 */ }
+      const { period, filters, excludeStale, view, targetUids } = free;
+      try { fstore.setItem(FREE_KEY_PREFIX + free.roomId, JSON.stringify({ period, filters, excludeStale, view, targetUids })); } catch { /* 저장 실패는 이번 실행 값으로 버틴다 */ }
     }
   }
   let freeMemo = null;
@@ -450,7 +460,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       const cur = new Set(state.free.targetUids ?? sharing);
       if (cur.has(memberUid)) cur.delete(memberUid); else cur.add(memberUid);
       const next = sharing.filter((u) => cur.has(u));
-      setFree({ targetUids: next.length === sharing.length ? null : next, picked: null });
+      setFree({ targetUids: next.length === sharing.length ? null : next, picked: null }, true);
     },
     /** 결과가 0일 때 쓰는 완화 버튼(4.9): "shorter"(최소 길이 줄이기) · "wider"(시간대 한 시간씩 넓히기) · "targets"(대상 목록 열기). */
     relaxFree(kind) {

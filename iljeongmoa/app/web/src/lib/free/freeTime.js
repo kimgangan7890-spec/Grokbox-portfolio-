@@ -16,7 +16,8 @@ import { addDays, day0, pad } from "../time.js";
 
 export const DEFAULT_STALE_DAYS = 7;                                  // DQ-14 제안
 export const DEFAULT_MIN_LENGTH = 60;
-export const MIN_LENGTH_RANGE = Object.freeze([15, 480]);             // FREE-3: 15분 단위, 15~480분
+export const MIN_LENGTH_UNIT = 15;
+export const MIN_LENGTH_RANGE =Object.freeze([15, 480]);             // FREE-3: 15분 단위, 15~480분
 export const DEFAULT_DAY_WINDOW = Object.freeze({ startMin: 480, endMin: 1380 }); // 08:00~23:00 (DQ-32)
 export const CELL_MINUTES = 30;
 export const QUICK_WINDOWS = Object.freeze({                          // FREE-3 빠른 선택
@@ -44,7 +45,8 @@ const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDat
 
 /** 필터 정리(FREE-3). 잘못된 값은 기본값으로 되돌린다. */
 export function normalizeFilters(f = {}) {
-  let minLength = Math.round(Number(f?.minLength));
+  const raw = Number(f?.minLength);
+  let minLength = Math.round(raw / MIN_LENGTH_UNIT) * MIN_LENGTH_UNIT; // 15분 단위로 맞춘다(FREE-3)
   if (!Number.isFinite(minLength)) minLength = DEFAULT_MIN_LENGTH;
   minLength = Math.min(MIN_LENGTH_RANGE[1], Math.max(MIN_LENGTH_RANGE[0], minLength));
   const w = f?.dayWindow;

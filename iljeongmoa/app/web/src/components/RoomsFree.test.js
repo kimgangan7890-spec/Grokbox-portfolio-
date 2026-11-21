@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RoomsView } from "./RoomsTab.jsx";
-import { createRoomsController } from "../lib/rooms/roomsController.js";
+import { readFileSync } from "node:fs";
+import { createRoomsController, restorableTargets } from "../lib/rooms/roomsController.js";
 import { createShareEngine } from "../lib/share/shareEngine.js";
 import { createMemoryStorage } from "../lib/share/outbox.js";
 import { coverageOf, serializeBlocks } from "../lib/share/projection.js";
@@ -191,7 +192,7 @@ describe("필터 반영(FREE-3)", () => {
   it("깨진 저장 값은 기본 필터로 돌아간다", async () => {
     const st = createMemoryStorage();
     const t = await boot({ freeStorage: st });
-    st.setItem(`ilmoa.v3.freeFilter.${t.roomId}`, "{깨짐");
+    st.setItem(`ilmoa.v3.roomFilter.${t.roomId}`, "{깨짐");
     await t.ctl.openRoom(t.roomId);
     expect(t.ctl.getState().free.filters).toEqual({ minLength: 60, dayWindow: { startMin: 480, endMin: 1380 }, days: "all" });
   });
@@ -339,5 +340,58 @@ describe("내 바쁨은 로컬 최신 값(FREE-1 규칙 5) · 선택", () => {
     t.ctl.back();
     expect(t.ctl.getState().free.docs).toEqual([]);
     expect(t.ctl.freeView()).toBeNull();
+  });
+});
+
+describe("P0-4 후속: 필터 저장 키·대상 저장·누르는 영역·15분 단위", () => {
+  it("저장 키는 PRD 이름 ilmoa.v3.roomFilter.<roomId>이고 대상 uid도 함께 저장된다", async () => {
+    const t = await standard({ notSharing: [] });
+    t.ctl.toggleFreeTarget("u-0");
+    const saved = JSON.parse(t.freeStorage.getItem(`ilmoa.v3.roomFilter.${t.roomId}`));
+    expect(saved.targetUids).toEqual([ME.uid, "u-1"]);
+    expect(t.freeStorage.getItem(`ilmoa.v3.freeFilter.${t.roomId}`)).toBeNull();
+  });
+
+  it("새 컨트롤러에서 대상이 이어지고, 지금 대상이 될 수 없는 uid(나간 사람·미공유)는 버린다", async () => {
+    const t = await standard({ notSharing: [] });
+    t.ctl.toggleFreeTarget("u-0");
+    const again = createRoomsController({ server: t.server, freeStorage: t.freeStorage });
+    again.start(); await tick(); await tick();
+    await again.openRoom(t.roomId);
+    expect(again.getState().free.targetUids).toEqual([ME.uid, "u-1"]);
+
+    t.freeStorage.setItem(`ilmoa.v3.roomFilter.${t.roomId}`, JSON.stringify({ targetUids: [ME.uid, "ghost", 7, "u-1"] }));
+    const third = createRoomsController({ server: t.server, freeStorage: t.freeStorage });
+    third.start(); await tick(); await tick();
+    await third.openRoom(t.roomId);
+    expect(third.getState().free.targetUids).toEqual([ME.uid, "u-1"]); // ghost·숫자는 버림
+    t.freeStorage.setItem(`ilmoa.v3.roomFilter.${t.roomId}`, JSON.stringify({ targetUids: ["ghost"] }));
+    await third.openRoom(t.roomId);
+    expect(third.getState().free.targetUids).toBeNull(); // 남는 게 없으면 기본값
+  });
+
+  it("restorableTargets: 공유 안 하는 멤버·전원 선택은 정리된다", () => {
+    const members = [{ uid: "a", sharing: { state: "on" } }, { uid: "b", sharing: { state: "off" } }, { uid: "c", sharing: { state: "on" } }];
+    expect(restorableTargets(["a", "b"], members)).toEqual(["a"]);
+    expect(restorableTargets(["a", "c"], members)).toBeNull();
+    expect(restorableTargets("x", members)).toBeNull();
+  });
+
+  it("최소 길이 직접 입력은 15분 단위(step 15)이고 값은 15분 단위로 맞춰진다", async () => {
+    const t = await standard();
+    expect(html(t.ctl)).toMatch(/<input type="number"[^>]*step="15"/);
+    t.ctl.setFreeFilters({ minLength: 50 });
+    expect(t.ctl.getState().free.filters.minLength).toBe(45);
+  });
+
+  it("격자 칸은 보이는 크기 30px 그대로, 누르는 영역은 48px 이상(투명 확장)", () => {
+    const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.free-cell \{[^}]*width: 30px; height: 30px/);
+    const after = css.match(/button\.free-cell::after \{([^}]*)\}/)?.[1] ?? "";
+    expect(after).toContain('content: ""');
+    expect(after).toContain("position: absolute");
+    const inset = Number(after.match(/inset: -(\d+)px/)?.[1]);
+    expect(30 + 2 * inset).toBeGreaterThanOrEqual(48);
+    expect(css).toMatch(/button\.free-cell \{[^}]*position: relative/);
   });
 });

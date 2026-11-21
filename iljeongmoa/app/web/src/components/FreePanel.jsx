@@ -1,4 +1,4 @@
-import { staleLabel, MEMBER_STATUS, QUICK_WINDOWS, MIN_LENGTH_RANGE } from "../lib/free/freeTime.js";
+import { staleLabel, MEMBER_STATUS, QUICK_WINDOWS, MIN_LENGTH_RANGE, MIN_LENGTH_UNIT } from "../lib/free/freeTime.js";
 import { dayLabel, durationLabel, LEGEND } from "../lib/free/freeView.js";
 
 /*
@@ -119,7 +119,7 @@ function Filters({ f, a, v }) {
       <div className="row" role="group" aria-label="최소 길이">
         {LENGTHS.map((m) => <button type="button" key={m} aria-pressed={f.filters.minLength === m} onClick={() => a.setFreeFilters({ minLength: m })}>{durationLabel(m)}</button>)}
         <label>직접(분)
-          <input key={f.filters.minLength} type="number" inputMode="numeric" min={MIN_LENGTH_RANGE[0]} max={MIN_LENGTH_RANGE[1]} step={15} defaultValue={f.filters.minLength} onBlur={onLen} />
+          <input key={f.filters.minLength} type="number" inputMode="numeric" min={MIN_LENGTH_RANGE[0]} max={MIN_LENGTH_RANGE[1]} step={MIN_LENGTH_UNIT} defaultValue={f.filters.minLength} onBlur={onLen} />
         </label>
       </div>
       <div className="row" role="group" aria-label="시간대">

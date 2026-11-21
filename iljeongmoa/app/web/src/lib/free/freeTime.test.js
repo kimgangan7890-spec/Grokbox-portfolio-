@@ -245,6 +245,11 @@ describe("FREE-3 기간·길이·조회 시간대 필터", () => {
     expect(normalizeFilters({ minLength: 5 }).minLength).toBe(15);
     expect(normalizeFilters({ minLength: 999 }).minLength).toBe(480);
     expect(normalizeFilters({ minLength: "abc" }).minLength).toBe(60);
+    // 15분 단위로 맞춘다
+    expect(normalizeFilters({ minLength: 50 }).minLength).toBe(45);
+    expect(normalizeFilters({ minLength: 53 }).minLength).toBe(60);
+    expect(normalizeFilters({ minLength: 7 }).minLength).toBe(15);
+    expect(normalizeFilters({ minLength: 481 }).minLength).toBe(480);
     expect(f(480)).toEqual([]);
   });
   it("조회 시간대: 빠른 선택 아침·낮·저녁과 직접", () => {
@@ -291,7 +296,7 @@ describe("방 시간대와 무관한 epoch 분 계산", () => {
 
 describe("성능(13.1): 멤버 30명 × 블록 500개 × 4주", () => {
   // 목표 50ms(PRD). CI 기기 편차를 고려해 상한은 10배로 두고, 여러 번 재서 가장 빠른 값을 쓴다(일시적 GC·부하 제외).
-  const LIMIT_MS = 500;
+  const LIMIT_MS = 100;
   const blocksFor = (seed) => {
     const out = [];
     const total = (COV.coverageTo - COV.coverageFrom);

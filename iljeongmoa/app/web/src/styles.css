@@ -164,7 +164,10 @@ textarea { min-height: 64px; resize: vertical; }
 .free-grid th { text-align: left; font-weight: 600; padding: 0 6px 0 0; white-space: nowrap; position: sticky; left: 0; background: var(--card); color: var(--ink); }
 .free-grid thead th { position: static; font-size: 10px; color: var(--muted); font-weight: 500; }
 .free-cell { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; min-height: 0 !important; padding: 0; border-radius: 4px; font-size: 11px; font-weight: 700; line-height: 1; border: 0; color: var(--ink); background: var(--raised); }
-button.free-cell { cursor: pointer; }
+button.free-cell { cursor: pointer; position: relative; }
+/* 보이는 칸은 30px 그대로, 누르는 영역만 48px(30 + 9×2)로 넓힌다(13.3). */
+button.free-cell::after { content: ""; position: absolute; inset: -9px; }
+.free-legend button.free-cell::after { content: none; }
 .free-cell.free { background-color: var(--free); color: var(--free-ink); background-image: radial-gradient(circle, rgba(255,255,255,.35) 1.2px, transparent 1.4px); background-size: 6px 6px; }
 .free-cell.freeSoft { background-color: var(--free-soft); color: var(--free-soft-ink); background-image: radial-gradient(circle, rgba(0,0,0,.25) 1px, transparent 1.2px); background-size: 9px 9px; }
 .free-cell.busy { background: var(--raised); color: var(--ink); }
