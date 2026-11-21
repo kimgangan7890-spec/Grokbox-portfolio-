@@ -9,6 +9,8 @@ import { createAuthAdapter } from "./auth.js";
 import { createFirestoreAdapter } from "./firestore.js";
 import { createFunctionsAdapter } from "./functions.js";
 import { createAppCheckAdapter } from "./appCheck.js";
+import { createRoomsClient } from "./rooms.js";
+import { createRenameClient } from "./rename.js";
 import { createFunctionsClient } from "../functionsClient.js";
 
 export function createServer({ config, authBackend, firestoreBackend, functionsBackend, nativeAuth = null, nativeAppCheck = null, initWeb = null }) {
@@ -20,6 +22,10 @@ export function createServer({ config, authBackend, firestoreBackend, functionsB
     config, auth, firestore, functions, appCheck,
     /** API.md 호출 클라이언트(extractFromText 등)에 서버 연결을 꽂은 것. */
     api: createFunctionsClient({ call: functions.call }),
+    /** 방·초대 함수(P0-2). 오류는 RoomError(한국어 문구 포함). */
+    rooms: createRoomsClient({ call: functions.call }),
+    /** 표시 이름 변경. 오류는 RenameError(이름 변경 전용 문구). */
+    rename: createRenameClient({ call: functions.call }),
     /** 서버를 쓰기 직전에 한 번: App Check 초기화. */
     start: () => appCheck.init(),
   };

@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "check:static": "node scripts/staticCheck.mjs"
+    "check:static": "node scripts/staticCheck.mjs",
+    "test:sdk": "node ../../firebase/node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --config ../../firebase/firebase.json --only auth,firestore --project demo-teum \"node node_modules/vitest/vitest.mjs run src/lib/server/sdk.test.js\""
   },
   "dependencies": {
     "@capacitor-firebase/app-check": "^8.6.0",

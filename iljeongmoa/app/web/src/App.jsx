@@ -7,9 +7,10 @@ import { DOW, ymd, day0, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
 import AddTab from "./components/AddTab.jsx";
 import SettingsTab from "./components/SettingsTab.jsx";
+import RoomsTab from "./components/RoomsTab.jsx";
 import TasksTab from "./components/TasksTab.jsx";
 import EventSheet from "./components/EventSheet.jsx";
-import { parseInviteInput, stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
+import { stripInviteFromUrl } from "./lib/meeting/meetingClient.js";
 import WallpaperNotice from "./components/WallpaperNotice.jsx";
 import MigrationNotice from "./components/MigrationNotice.jsx";
 
@@ -18,10 +19,10 @@ import MigrationNotice from "./components/MigrationNotice.jsx";
 
 // 시작 주소의 #add / #tasks / #settings / #edit=<id> 로 첫 화면을 고를 수 있다(화면 점검용).
 const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/, "") : "");
-// #join=<코드>로 열려도 초대 코드는 주소에서 바로 지운다(기존 규칙 재사용).
-// TODO(P0-2): 방 탭·참여 확인(S-19)이 생기면 이 코드를 그 화면에 넘긴다. 지금은 받을 화면이 없어 지우기만 한다.
-const startJoinCode = parseInviteInput(hash().startsWith("join=") ? `#${hash()}` : "");
-if (startJoinCode) stripInviteFromUrl();
+// #join=<코드>로 열려도 초대 코드는 주소에서 바로 지우고(기존 stripInviteFromUrl 재사용), 코드는 메모리에만 들고 방 탭의 참여 확인(S-19)으로 넘긴다(4.3).
+// 새 초대 코드는 8~64자 영문·숫자(서버가 다시 검사한다). TODO(DQ-25): 링크 도메인·앱 링크가 정해지면 주소 형식을 맞춘다.
+const startJoinCode = hash().match(/^join=([A-Za-z0-9_-]{8,64})$/)?.[1] ?? "";
+if (hash().startsWith("join=")) stripInviteFromUrl();
 let onSnapshotResult = () => {};
 const persistence = createAppPersistence({ store, onResult: (r) => onSnapshotResult(r) });
 
@@ -30,7 +31,7 @@ export default function App() {
   const dataRef = useRef(null);
   const [prefs, setPrefs] = useState(null);
   const [now, setNow] = useState(() => new Date());
-  const [tab, setTab] = useState(() => (["add", "tasks", "settings"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
+  const [tab, setTab] = useState(() => (startJoinCode ? "rooms" : ["add", "tasks", "settings", "rooms"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
   const [selKey, setSelKey] = useState(() => ymd(day0()));
   const [viewMonth, setViewMonth] = useState(() => { const t = day0(); return new Date(t.getFullYear(), t.getMonth(), 1); });
   const [sheet, setSheet] = useState(null); // {id, dateKey} (id 없으면 새 일정)
@@ -132,6 +133,7 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
+        {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} />}
       </div>
 
@@ -142,6 +144,7 @@ export default function App() {
             추가{pend > 0 && <span className="badge">{pend}</span>}
           </button>
           <button role="tab" aria-selected={tab === "tasks"} onClick={() => setTab("tasks")}>할 일</button>
+          <button role="tab" aria-selected={tab === "rooms"} onClick={() => setTab("rooms")}>방</button>
           <button role="tab" aria-selected={tab === "settings"} onClick={() => setTab("settings")}>설정</button>
         </div>
       </nav>

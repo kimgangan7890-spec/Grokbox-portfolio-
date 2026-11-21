@@ -16,6 +16,11 @@ export const userPath = (uid) => {
   return `users/${uid}`;
 };
 
+export const roomPath = (roomId) => {
+  if (typeof roomId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(roomId)) throw new UserDocError("INVALID_ROOM_ID", "방 ID가 올바르지 않아요.");
+  return `rooms/${roomId}`;
+};
+
 export function createFirestoreAdapter({ backend }) {
   if (!backend) throw new Error("backend가 필요하다");
 
@@ -46,6 +51,24 @@ export function createFirestoreAdapter({ backend }) {
       const data = { schemaRev: USER_SCHEMA_REV };
       if (locale !== undefined) data.locale = locale;
       await backend.updateDoc(userPath(uid), data);
+    },
+
+    /** 내 방 목록(users/{uid}/roomIndex) 한 번 읽기. [{roomId, name, role, joinedAt}] 이름순. */
+    async listRoomIndex(uid) {
+      const rows = await backend.getDocs(`${userPath(uid)}/roomIndex`);
+      return rows.map((r) => ({ roomId: r.id, name: r.data?.name ?? "", role: r.data?.role ?? "member", joinedAt: r.data?.joinedAt ?? null }))
+        .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    },
+    /** 방 문서 한 번 읽기(멤버만 읽을 수 있다). 없으면 null. */
+    async getRoom(roomId) {
+      const s = await backend.getDoc(roomPath(roomId));
+      return s.exists ? { roomId, ...s.data } : null;
+    },
+    /** 멤버 목록 한 번 읽기. 방장 먼저, 그다음 이름순. */
+    async listMembers(roomId) {
+      const rows = await backend.getDocs(`${roomPath(roomId)}/members`);
+      return rows.map((r) => ({ uid: r.id, ...r.data }))
+        .sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.displayName).localeCompare(String(b.displayName), "ko"));
     },
 
     /** users/{uid} 실시간 구독. cb(데이터 또는 null). 해제 함수를 돌려준다. */

@@ -9,7 +9,7 @@ import { FirebaseAppCheck } from "@capacitor-firebase/app-check";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { CustomProvider, ReCaptchaV3Provider, initializeAppCheck } from "firebase/app-check";
 import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
-import { connectFirestoreEmulator, doc, getDoc, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { connectFirestoreEmulator, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 
 const APP_NAME = "teum";
@@ -41,6 +41,8 @@ export function createFirebaseBackends(config) {
     getDoc: async (path) => snap(await getDoc(doc(db, path))),
     setDoc: (path, data) => setDoc(doc(db, path), data),
     updateDoc: (path, data) => updateDoc(doc(db, path), data),
+    /** 컬렉션 한 번 읽기(방 목록·멤버 목록). 리스너가 아니다(SYNC-2). */
+    getDocs: async (path) => (await getDocs(collection(db, path))).docs.map((d) => ({ id: d.id, data: d.data() })),
     serverTimestamp,
     onSnapshot: (path, cb) => onSnapshot(doc(db, path), (s) => cb(snap(s))),
   };

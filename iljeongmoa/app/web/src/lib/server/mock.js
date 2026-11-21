@@ -36,6 +36,11 @@ export function createMockBackends({ user = null } = {}) {
       if (!docs.has(path)) throw Object.assign(new Error("not-found"), { code: "firestore/not-found" });
       docs.set(path, { ...docs.get(path), ...data }); emitDoc(path);
     },
+    async getDocs(path) {
+      log.firestore.push(["list", path]);
+      const depth = path.split("/").length + 1;
+      return [...docs.entries()].filter(([k]) => k.startsWith(`${path}/`) && k.split("/").length === depth).map(([k, data]) => ({ id: k.split("/").pop(), data }));
+    },
     onSnapshot(path, cb) {
       const list = watchers.get(path) ?? []; list.push(cb); watchers.set(path, list);
       cb({ exists: docs.has(path), data: docs.get(path) ?? null });
@@ -56,10 +61,121 @@ export function createMockBackends({ user = null } = {}) {
   return {
     authBackend, firestoreBackend, functionsBackend,
     log,
+    currentUser: () => current,
+    /** 테스트가 로그인 사용자를 바꾼다(다른 멤버 시점 확인용). */
+    setUser: (u) => { current = u; notify(); },
     /** 테스트가 서버 쪽 상태를 만지는 손잡이 */
     docs, results,
     failNext: (kind, error) => { fail[kind] = error; },
   };
+}
+
+const fbErr = (status, code, details = {}) => Object.assign(new Error(code), { code: `functions/${status}`, details: { ...details, code } });
+const normCode = (c) => String(c ?? "").replace(/[\s-]/g, "").toUpperCase();
+
+/**
+ * 방 서버 함수 모의(app/functions의 rooms.ts·roomAdmin.ts 동작을 화면 개발에 필요한 만큼만 흉내 낸다).
+ * 같은 backends.docs 에 rooms/·users/{uid}/roomIndex 를 써서 어댑터의 읽기와 이어진다. 규칙·시도 제한은 흉내 내지 않는다
+ * (시도 제한·App Check 같은 오류는 backends.failNext("callable", 오류)로 주입한다).
+ * 호출자 uid는 모의 로그인 사용자다. 반환 state.invites 는 코드→초대 기록.
+ */
+export function installMockRooms(backends, { maxMembers = 30, maxRoomsPerUser = 20, now = () => new Date() } = {}) {
+  const { docs, results } = backends;
+  const invites = new Map(); // 정규화한 코드 → {inviteId, roomId, expiresAt, revoked, useCount}
+  let seq = 0;
+  const uidOf = () => { const u = backends.currentUser(); if (!u) throw fbErr("unauthenticated", "UNAUTHENTICATED"); return u.uid; };
+  const room = (id) => docs.get(`rooms/${id}`);
+  const member = (id, uid) => docs.get(`rooms/${id}/members/${uid}`);
+  const memberUids = (id) => [...docs.keys()].filter((k) => k.startsWith(`rooms/${id}/members/`)).map((k) => k.split("/").pop());
+  const myRooms = (uid) => [...docs.keys()].filter((k) => k.startsWith(`users/${uid}/roomIndex/`));
+  const owned = (id, uid) => { const r = room(id); if (!r || r.ownerUid !== uid || member(id, uid)?.role !== "owner") throw fbErr("permission-denied", "PERMISSION_DENIED"); return r; };
+  const active = (r) => { if (r.status !== "active") throw fbErr("failed-precondition", "ROOM_CLOSED"); };
+  const sharing = (visibility) => ({ state: "off", visibility, generation: 0, publishedAt: null });
+  const drop = (id, uid) => {
+    docs.delete(`rooms/${id}/members/${uid}`); docs.delete(`users/${uid}/roomIndex/${id}`);
+    room(id).memberCount -= 1;
+  };
+  const closeIt = (id) => { Object.assign(room(id), { status: "closed", closedAt: now() }); for (const v of invites.values()) if (v.roomId === id) v.revoked = true; };
+  const lookup = (code) => {
+    const v = invites.get(normCode(code));
+    if (!v || v.revoked || v.expiresAt <= now().getTime()) throw fbErr("failed-precondition", "INVITE_INVALID");
+    return v;
+  };
+
+  results.createRoom = (d) => {
+    const uid = uidOf(); const id = `r_${uid}_${d.requestId}`;
+    if (room(id)) return { roomId: id, name: room(id).name, defaultVisibility: room(id).defaultVisibility, maxMembers, created: false };
+    if (myRooms(uid).length >= maxRoomsPerUser) throw fbErr("resource-exhausted", "RESOURCE_EXHAUSTED", { reason: "ROOM_LIMIT", limit: maxRoomsPerUser });
+    const name = String(d.name).trim(); const vis = d.defaultVisibility ?? "busy";
+    docs.set(`rooms/${id}`, { name, ownerUid: uid, status: "active", defaultVisibility: vis, memberCount: 1, sharingCount: 0, maxMembers, closedAt: null });
+    docs.set(`rooms/${id}/members/${uid}`, { uid, role: "owner", displayName: docs.get(`users/${uid}`)?.displayName ?? "", sharing: sharing(vis) });
+    docs.set(`users/${uid}/roomIndex/${id}`, { roomId: id, name, role: "owner" });
+    return { roomId: id, name, defaultVisibility: vis, maxMembers, created: true };
+  };
+  results.createInvite = (d) => {
+    owned(d.roomId, uidOf()); active(room(d.roomId));
+    seq += 1;
+    const code = "TEUMA" + String(seq).padStart(5, "0").replace(/[01]/g, (c) => (c === "0" ? "2" : "3"));
+    const ttlDays = d.ttlDays ?? 7; const expiresAt = now().getTime() + ttlDays * 86400e3;
+    const inviteId = seq.toString(16).padStart(64, "0");
+    invites.set(code, { inviteId, roomId: d.roomId, expiresAt, revoked: false, useCount: 0 });
+    return { inviteId, code, codeDisplay: `${code.slice(0, 5)}-${code.slice(5)}`, expiresAt: new Date(expiresAt).toISOString(), ttlDays };
+  };
+  results.previewInvite = (d) => {
+    const uid = uidOf(); const v = lookup(d.code); const r = room(v.roomId);
+    active(r);
+    return { roomName: r.name, ownerName: member(v.roomId, r.ownerUid)?.displayName ?? "", memberCount: r.memberCount, maxMembers: r.maxMembers, defaultVisibility: r.defaultVisibility, expiresAt: new Date(v.expiresAt).toISOString(), alreadyMember: !!member(v.roomId, uid) };
+  };
+  results.joinRoom = (d) => {
+    const uid = uidOf(); const v = lookup(d.code); const r = room(v.roomId); const id = v.roomId;
+    active(r);
+    if (member(id, uid)) return { roomId: id, alreadyMember: true };
+    if (docs.has(`rooms/${id}/bans/${uid}`)) throw fbErr("permission-denied", "BANNED");
+    if (myRooms(uid).length >= maxRoomsPerUser) throw fbErr("resource-exhausted", "RESOURCE_EXHAUSTED", { reason: "ROOM_LIMIT", limit: maxRoomsPerUser });
+    if (r.memberCount >= r.maxMembers) throw fbErr("failed-precondition", "ROOM_FULL", { maxMembers: r.maxMembers });
+    docs.set(`rooms/${id}/members/${uid}`, { uid, role: "member", displayName: docs.get(`users/${uid}`)?.displayName ?? "", sharing: sharing(r.defaultVisibility) });
+    docs.set(`users/${uid}/roomIndex/${id}`, { roomId: id, name: r.name, role: "member" });
+    r.memberCount += 1; v.useCount += 1;
+    return { roomId: id, alreadyMember: false };
+  };
+  results.leaveRoom = (d) => {
+    const uid = uidOf(); const r = room(d.roomId);
+    if (!r || !member(d.roomId, uid)) return { roomId: d.roomId, left: false, closed: false };
+    if (r.status === "active" && r.ownerUid === uid && r.memberCount > 1) throw fbErr("failed-precondition", "OWNER_MUST_TRANSFER");
+    drop(d.roomId, uid);
+    const closed = r.status === "active" && r.ownerUid === uid;
+    if (closed) closeIt(d.roomId);
+    return { roomId: d.roomId, left: true, closed: closed || r.status === "closed" };
+  };
+  results.removeMember = (d) => {
+    const uid = uidOf(); const r = owned(d.roomId, uid); active(r);
+    if (d.uid === uid) throw fbErr("invalid-argument", "INVALID_ARGUMENT");
+    if (!member(d.roomId, d.uid)) throw fbErr("failed-precondition", "FAILED_PRECONDITION");
+    drop(d.roomId, d.uid); docs.set(`rooms/${d.roomId}/bans/${d.uid}`, { uid: d.uid, bannedBy: uid });
+    return { roomId: d.roomId, uid: d.uid, removed: true };
+  };
+  results.transferOwnership = (d) => {
+    const uid = uidOf(); const r = owned(d.roomId, uid); active(r);
+    if (d.toUid === uid) throw fbErr("invalid-argument", "INVALID_ARGUMENT");
+    if (!member(d.roomId, d.toUid)) throw fbErr("failed-precondition", "FAILED_PRECONDITION");
+    r.ownerUid = d.toUid; member(d.roomId, uid).role = "member"; member(d.roomId, d.toUid).role = "owner";
+    docs.get(`users/${uid}/roomIndex/${d.roomId}`).role = "member"; docs.get(`users/${d.toUid}/roomIndex/${d.roomId}`).role = "owner";
+    return { roomId: d.roomId, ownerUid: d.toUid };
+  };
+  results.closeRoom = (d) => {
+    const r = owned(d.roomId, uidOf());
+    if (String(d.confirmName).normalize("NFC").trim() !== r.name) throw fbErr("invalid-argument", "INVALID_ARGUMENT", { reason: "CONFIRM_NAME_MISMATCH" });
+    const already = r.status === "closed"; closeIt(d.roomId);
+    return { roomId: d.roomId, closed: true, alreadyClosed: already };
+  };
+  results.revokeInvite = (d) => {
+    owned(d.roomId, uidOf());
+    const v = [...invites.values()].find((x) => x.inviteId === d.inviteId && x.roomId === d.roomId);
+    if (!v) throw fbErr("failed-precondition", "INVITE_INVALID");
+    const already = v.revoked; v.revoked = true;
+    return { inviteId: v.inviteId, revoked: true, alreadyRevoked: already };
+  };
+  return { invites, memberUids };
 }
 
 /** 네이티브 플러그인 모의. 로그인은 idToken을 돌려준다. */
@@ -79,8 +195,9 @@ export function createMockNative({ idToken = "native-id-token", appCheckToken = 
 }
 
 /** 모의 서버 한 벌. production을 주면 자리표시자 설정 상태를 만든다. */
-export function createMockServer({ user = null, native = false, env = { DEV: true }, resolveOptions = {} } = {}) {
+export function createMockServer({ user = null, native = false, env = { DEV: true }, resolveOptions = {}, rooms = false } = {}) {
   const backends = createMockBackends({ user });
+  const roomsMock = rooms ? installMockRooms(backends, rooms === true ? {} : rooms) : null;
   const nat = native ? createMockNative() : null;
   const initWebCalls = [];
   const config = resolveServerConfig({ env, ...resolveOptions });
@@ -88,5 +205,5 @@ export function createMockServer({ user = null, native = false, env = { DEV: tru
     config, ...backends, nativeAuth: nat?.nativeAuth ?? null, nativeAppCheck: nat?.nativeAppCheck ?? null,
     initWeb: async (o) => { initWebCalls.push(o); },
   });
-  return { server, backends, native: nat, initWebCalls };
+  return { server, backends, native: nat, initWebCalls, roomsMock };
 }
