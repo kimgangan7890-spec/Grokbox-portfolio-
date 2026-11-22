@@ -315,7 +315,7 @@ export function MeetupSection({ s, a, closed, defaultShowAllUpcoming = false }) 
         {shown.map((m) => <MeetupCard key={m.meetupId} m={m} a={a} s={s} closed={closed} />)}
       </ul>
       {v.upcoming.length > UPCOMING_MAX && (
-        <button className="link" aria-expanded={showAllUpcoming} data-testid="meetups-more" onClick={() => setShowAllUpcoming(!showAllUpcoming)}>
+        <button className="link" aria-expanded={showAllUpcoming} data-testid="meetups-more" onClick={() => { if (!showAllUpcoming) a.expandUpcoming?.(); setShowAllUpcoming(!showAllUpcoming); }}>
           {showAllUpcoming ? "다가오는 약속 접기" : `다가오는 약속 더 보기 (${v.upcoming.length - UPCOMING_MAX}개)`}
         </button>
       )}

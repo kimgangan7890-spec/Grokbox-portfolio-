@@ -307,12 +307,24 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     }
     set({ meetupDetail: state.meetupDetail ? { ...state.meetupDetail, conflict: { message: CONFLICT_PROMPT, base: MEETUP_CONFLICT_MESSAGE } } : null });
   }
+  let countsRead = { roomId: null, ids: new Set() }; // 카드 메모 수를 이미 단발로 읽은 약속 id(방별)
+  async function readNoteCounts(roomId, ids) {
+    for (const id of ids) countsRead.ids.add(id);
+    const got = await Promise.all(ids.map(async (id) => {
+      try { return [id, visibleNotes(await server.firestore.listNotes(roomId, id), engine.nowDate().getTime()).length]; } catch { return null; }
+    }));
+    if (state.detail?.roomId !== roomId) return undefined; // 그 사이 방을 떠났다
+    const counts = { ...state.noteCounts };
+    for (const g of got) if (g) counts[g[0]] = g[1];
+    set({ noteCounts: counts });
+    return { status: "done" };
+  }
   const prevOf = (m) => ({ title: m.title, placeName: m.placeName ?? "", description: m.description ?? "", startAt: m.startAt, endAt: m.endAt, version: m.version });
   const MEETUP_WAIT_NOTE = "전송 대기 · 다른 멤버에게는 아직 보이지 않아요";
 
   /**
    * 변경·취소를 대기열에 넣는다(11.4: 오프라인·네트워크 실패). 기다리는 같은 약속의 변경은 하나로 합친다(처음 본 버전을 기준으로 유지).
-   * 전송 중 충돌이 나면 내 수정은 "보내지 못한 기록"(failed)에 남고, 최신 약속을 보여 준다.
+   * 전송 중 충돌이 나면(바로 보낸 경우도) 내 수정은 "보내지 못한 기록"(failed)에 남고, 최신 약속을 보여 준다.
    */
   async function queueChange(m, queue, roomId) {
     const existing = state.share.queue.find((i) => i.roomId === roomId && i.kind === queue.kind && i.targetId === m.meetupId && i.payload);
@@ -322,10 +334,9 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     if (state.detail?.roomId !== roomId) return { status: r.status === "done" ? "done" : "queued" };
     if (r.status === "queued") { set({ shareNote: MEETUP_WAIT_NOTE, error: null }); return { status: "queued" }; }
     if (r.status === "done") return { status: "done" };
-    if (r.code === "MEETUP_CONFLICT") { // 바로 보낸 경우: 직접 보낼 때와 같이 안내만 하고 기록은 남기지 않는다
+    if (r.code === "MEETUP_CONFLICT") { // 바로 보낸 경우: 최신 값을 안내하되 내 수정(failed 기록)은 남겨 다시 적용·버리기를 고르게 한다(11.5)
       const f = state.share.failed.find((x) => x.id === r.requestId);
       showConflict(roomId, f?.latest ?? null);
-      engine.discardFailed(r.requestId);
       return { status: "conflict" };
     }
     set({ error: shareError(r.code ?? "UNKNOWN") });
@@ -811,16 +822,18 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
      */
     async loadNoteCounts() {
       const d = state.detail; if (!d) return undefined;
-      const roomId = d.roomId;
-      const ids = api.meetupView().upcoming.slice(0, NOTE_COUNT_MAX).map((m) => m.meetupId);
-      const got = await Promise.all(ids.map(async (id) => {
-        try { return [id, visibleNotes(await server.firestore.listNotes(roomId, id), engine.nowDate().getTime()).length]; } catch { return null; }
-      }));
-      if (state.detail?.roomId !== roomId) return undefined; // 그 사이 방을 떠났다
-      const counts = { ...state.noteCounts };
-      for (const g of got) if (g) counts[g[0]] = g[1];
-      set({ noteCounts: counts });
-      return { status: "done" };
+      countsRead = { roomId: d.roomId, ids: new Set() }; // 방 진입·새로고침: 읽은 기록을 새로 시작한다
+      return readNoteCounts(d.roomId, api.meetupView().upcoming.slice(0, NOTE_COUNT_MAX).map((m) => m.meetupId));
+    },
+    /**
+     * "다가오는 약속 더 보기"로 펼칠 때: 아직 수를 읽지 않은 카드(NOTE_COUNT_MAX 뒤)만 단발 읽기로 받는다(리스너 아님).
+     * 같은 방에서 접었다 다시 펼쳐도 이미 읽은 카드는 다시 읽지 않는다(방을 떠나거나 새로고침하면 초기화).
+     */
+    async expandUpcoming() {
+      const d = state.detail; if (!d) return undefined;
+      if (countsRead.roomId !== d.roomId) countsRead = { roomId: d.roomId, ids: new Set() };
+      const ids = api.meetupView().upcoming.slice(NOTE_COUNT_MAX).map((m) => m.meetupId).filter((id) => !countsRead.ids.has(id) && !(id in state.noteCounts));
+      return readNoteCounts(d.roomId, ids);
     },
     /** 방 새로고침: 방 정보를 다시 읽고 카드의 메모 수도 다시 읽는다. */
     async refreshRoom() { await reloadDetail(); return api.loadNoteCounts(); },

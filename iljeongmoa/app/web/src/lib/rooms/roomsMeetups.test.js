@@ -1,10 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createRoomsController } from "./roomsController.js";
 import { createShareEngine } from "../share/shareEngine.js";
 import { createMemoryStorage } from "../share/outbox.js";
 import { coverageOf, serializeBlocks } from "../share/projection.js";
 import { createMockServer } from "../server/mock.js";
-import { NOTE_KEYS } from "../meetups/meetupModel.js";
+import { NOTE_KEYS, MEETUP_CONFLICT_MESSAGE } from "../meetups/meetupModel.js";
 
 // 약속 동작(PRD 4.10·4.11·5.13·5.14, MEETUP-1·3, NOTE-1·2): 컨트롤러 + 모의 서버.
 const ME = { uid: "u-me", displayName: "나" };
@@ -277,11 +277,36 @@ describe("오프라인 약속 변경·취소 대기열(11.4, 11.5)", () => {
     const t = await boot();
     await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
     t.ctl.openMeetup("m1");
-    t.backends.failNext("update", { code: "unavailable" });
+    // 바로 보낸 것과 엔진의 즉시 재전송이 모두 네트워크 오류가 되도록 이 테스트 안에서만 update를 계속 실패시킨다
+    vi.spyOn(t.backends.firestoreBackend, "updateDoc").mockRejectedValue(Object.assign(new Error("net"), { code: "unavailable" }));
     t.net.online = true;
     const r = await t.ctl.editMeetup({ title: "다시" });
-    expect(["queued", "done"]).toContain(r.status);
-    if (r.status === "queued") expect(t.engine.getSnapshot().queue.map((i) => i.kind)).toEqual(["meetupUpdate"]);
+    expect(r.status).toBe("queued");
+    expect(t.engine.getSnapshot().queue.map((i) => i.kind)).toEqual(["meetupUpdate"]);
+    vi.restoreAllMocks();
+  });
+
+  it("온라인에서 대기열에 넣자마자 충돌이 나도 내 수정은 남고, 최신 값을 안내하며, 다시 적용하면 최신 버전 +1로 보낸다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    t.docs.set(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "남이 바꿈", version: 2, updatedBy: "u-0" })); // 알림 없이 서버만 바뀜
+    // 첫 직접 전송은 네트워크 오류 → 대기열, 이어서 바로 보낸 전송은 충돌(규칙 거절 → 최신 읽기)
+    vi.spyOn(t.backends.firestoreBackend, "updateDoc")
+      .mockRejectedValueOnce(Object.assign(new Error("net"), { code: "unavailable" }))
+      .mockRejectedValueOnce({ code: "permission-denied" });
+    const r = await t.ctl.editMeetup({ title: "내가 바꿈" });
+    vi.restoreAllMocks();
+    expect(r.status).toBe("conflict");
+    const c = t.ctl.meetupView().conflicts;
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ kind: "meetupUpdate", meetupId: "m1", patch: { title: "내가 바꿈" } });
+    expect(t.ctl.getState().meetupDetail.conflict.base).toBe(MEETUP_CONFLICT_MESSAGE);
+    expect(t.ctl.currentMeetup()).toMatchObject({ title: "남이 바꿈", version: 2 });
+    const re = await t.ctl.reapplyMeetupChange(c[0].id);
+    expect(re.status).toBe("done");
+    expect(mdoc(t)).toMatchObject({ title: "내가 바꿈", version: 3 });
+    expect(t.ctl.meetupView().conflicts).toEqual([]);
   });
 
   it("전송할 때 이미 같은 내용이 반영돼 있으면(응답 유실) 성공으로 처리한다", async () => {
@@ -393,6 +418,22 @@ describe("카드의 도착 메모 수(5.10, 11.2: notes 단발 읽기)", () => {
     await t.ctl.refreshRoom();
     expect(noteReads(t)).toHaveLength(5); // 보이는 약속 3개를 한 번씩 더
     expect(t.ctl.getState().noteCounts).toEqual({ m1: 1, m2: 0, m3: 0 });
+  });
+
+  it("다가오는 약속 더 보기: 펼칠 때 나머지 카드만 한 번 읽고, 접었다 펼쳐도 다시 읽지 않으며, 리스너는 늘지 않는다", async () => {
+    const t = await boot();
+    for (let i = 1; i <= 5; i++) await t.put(`rooms/${t.roomId}/meetups/m${i}`, meetupDoc({ title: `약속m${i}`, startAt: ts(mn(11, 26 + i, 10) * 60000), endAt: ts(mn(11, 26 + i, 11) * 60000) }));
+    t.backends.log.firestore.length = 0;
+    await t.ctl.openRoom(t.roomId); await tick(); await tick();
+    expect(noteReads(t)).toHaveLength(3);
+    const watches = t.backends.watchCount();
+    await t.ctl.expandUpcoming();
+    expect(noteReads(t)).toHaveLength(5);
+    expect(Object.keys(t.ctl.getState().noteCounts).sort()).toEqual(["m1", "m2", "m3", "m4", "m5"]);
+    await t.ctl.expandUpcoming(); // 접었다 다시 펼침
+    expect(noteReads(t)).toHaveLength(5);
+    expect(t.backends.watchCount()).toBe(watches);
+    expect(t.backends.watchPaths().some((p) => p.endsWith("/notes"))).toBe(false);
   });
 
   it("단발 읽기 뒤에도 목록·로그아웃에서는 리스너 0, 방 상태(메모 수)도 비워진다(배경 전환은 roomsListeners.test.js)", async () => {
