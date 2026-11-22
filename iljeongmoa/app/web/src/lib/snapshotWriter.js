@@ -15,10 +15,11 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
  * store.save 성공 뒤 trigger를 호출하거나 아래 save를 사용한다.
  * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
  * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
+ * afterWrite: 쓰기 성공 직후(onResult 전) 부르는 선택 훅(일정 위젯 갱신 요청). 던져도 결과는 written.
  * readMeetups: 스냅샷에 넣을 방 확정 약속 목록(4.15). 앱은 ilmoa.v3.roomCache(meetups/roomCache.js snapshotMeetups)를 넘긴다. 주지 않으면 빈 목록.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
-  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, readMeetups = () => [], onResult = null }) {
+  writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, readMeetups = () => [], onResult = null, afterWrite = null }) {
   const notify = (result) => { try { onResult?.(result); } catch { /* UI listener must not break writing */ } return result; };
   let active = true, tail = Promise.resolve(), pending = null;
   const run = (reason) => {
@@ -41,6 +42,8 @@ export function createSnapshotWriter({ store, files, platform = "web", now = () 
         // TODO(결정필요: 전체 실패 vs 해당 일정만 제외) PRD에 누락 ID 등의 처리 규칙이 없어 전체 갱신 실패를 유지한다.
         if (!isSnapshot(snapshot)) return { status: "failed", reason: "invalid-snapshot" };
         await withTimeout(files.writeAtomic(SNAPSHOT_PATH, JSON.stringify(snapshot)), writeTimeoutMs);
+        // WIDGET-1: 쓰기 성공 직후 일정 위젯 갱신 요청. 실패해도 쓰기 결과는 written.
+        try { await afterWrite?.(); } catch { /* 위젯 갱신 실패는 스냅샷 쓰기 결과를 바꾸지 않는다 */ }
         return notify({ status: "written", generatedAt: snapshot.generatedAt });
       } catch (error) {
         if (error?.message === "FILE_WRITE_TIMEOUT")

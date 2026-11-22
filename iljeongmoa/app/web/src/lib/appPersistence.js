@@ -2,6 +2,7 @@ import { createSnapshotWriter } from "./snapshotWriter.js";
 import { Capacitor } from "@capacitor/core";
 import { largeDataFiles } from "./largeDataStore.js";
 import { writeWithPrivacyRetry } from "./wallpaperPrivacy.js";
+import { scheduleWidgetBridge } from "./scheduleWidgetBridge.js";
 
 const linkKey = (e) => (e?.meetupLink ? JSON.stringify(e.meetupLink) : null);
 
@@ -27,7 +28,8 @@ export function snapshotReason(previous, next) {
 
 export function createAppPersistence(options) {
   const writer = createSnapshotWriter({ files: largeDataFiles,
-    platform: Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web", ...options });
+    platform: Capacitor.isNativePlatform() ? Capacitor.getPlatform() : "web",
+    afterWrite: () => scheduleWidgetBridge.refresh(), ...options });
   let saves = Promise.resolve();
   return {
     writer,

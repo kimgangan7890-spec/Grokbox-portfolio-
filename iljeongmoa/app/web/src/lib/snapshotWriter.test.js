@@ -199,3 +199,56 @@ describe("SNAP-2 트리거", () => {
     } finally { vi.useRealTimers(); }
   });
 });
+
+describe("WIDGET-1 쓰기 뒤 위젯 갱신 요청(afterWrite)", () => {
+  it("쓰기 성공 직후 writeAtomic 다음에 1회 부른다", async () => {
+    const order = [];
+    const files = { writeAtomic: vi.fn(async () => { order.push("write"); }) };
+    const afterWrite = vi.fn(async () => { order.push("after"); });
+    const onResult = vi.fn(() => order.push("notify"));
+    const { writer } = setup({ files, afterWrite, onResult });
+    expect((await writer.trigger("event-saved")).status).toBe("written");
+    expect(afterWrite).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["write", "after", "notify"]);
+  });
+  it("합쳐진 연속 트리거는 afterWrite도 한 번", async () => {
+    const files = { writeAtomic: vi.fn(async () => {}) };
+    const afterWrite = vi.fn();
+    const { writer } = setup({ files, afterWrite });
+    await Promise.all(SNAPSHOT_TRIGGERS.map((reason) => writer.trigger(reason)));
+    expect(files.writeAtomic).toHaveBeenCalledTimes(1);
+    expect(afterWrite).toHaveBeenCalledTimes(1);
+  });
+  it("잘못된 스냅샷·쓰기 실패·웹·숨김에서는 부르지 않는다", async () => {
+    const afterWrite = vi.fn();
+    const bad = setup({ afterWrite, now: () => new Date("invalid") });
+    expect((await bad.writer.trigger("event-saved")).status).toBe("failed");
+    const failing = setup({ afterWrite, files: { writeAtomic: async () => { throw new Error("disk"); } } });
+    expect((await failing.writer.trigger("event-saved")).reason).toBe("snapshot-write-failed");
+    expect((await setup({ afterWrite, platform: "web" }).writer.trigger("event-saved")).reason).toBe("web");
+    const hidden = setup({ afterWrite });
+    hidden.writer.setAppActive(false);
+    expect((await hidden.writer.trigger("event-updated")).reason).toBe("app-inactive");
+    expect(afterWrite).not.toHaveBeenCalled();
+  });
+  it("쓰기 시간 초과에서는 부르지 않는다", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const afterWrite = vi.fn();
+      const { writer } = setup({ afterWrite, files: { writeAtomic: () => new Promise(() => {}) } });
+      const first = writer.trigger("app-foreground");
+      await vi.advanceTimersByTimeAsync(10000);
+      expect((await first).reason).toBe("snapshot-write-timeout");
+      expect(afterWrite).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([
+    ["throw", () => { throw new Error("sync"); }],
+    ["reject", () => Promise.reject(new Error("async"))],
+  ])("afterWrite가 %s해도 written이고 onResult도 불린다", async (_name, afterWrite) => {
+    const onResult = vi.fn();
+    const { writer } = setup({ afterWrite, onResult });
+    expect((await writer.trigger("event-saved")).status).toBe("written");
+    expect(onResult).toHaveBeenCalledTimes(1);
+  });
+});
