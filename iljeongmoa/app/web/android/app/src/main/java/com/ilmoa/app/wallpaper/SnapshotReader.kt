@@ -78,6 +78,11 @@ internal object SnapshotReader {
     }
     private fun failure(status: String) = o("status" to status, "snapshot" to null, "next" to null, "showSchedule" to false,
         "message" to if (status == "missing") "일정모아를 열어 일정을 불러와 주세요" else "앱을 열어 주세요")
+    /** 지금 이후·종일 아님 행을 startAt→rowKey 순으로(행에 key·startAt 추가). 배경화면과 일정 위젯이 같은 "다음 일정" 규칙을 쓴다. */
+    fun futureRows(snapshot: Obj, now: Long, tz: String): List<Obj> =
+        snapshot.list("upcoming").map { it.obj() }.filter { !it.b("allDay") }
+            .map { it + o("key" to rowKey(it), "startAt" to Time.timestamp(it.s("date"), it.n("start"), tz)) }.filter { it.n("startAt") > now }
+            .sortedWith(compareBy<Obj> { it.n("startAt") }.thenBy { it.s("key") })
     fun read(input: Any?, now: Long, tz: String): Obj {
         if (input == null) return failure("missing")
         val raw = try { (if (input is String) Json.parse(input) else input).obj() } catch (_: Exception) { return failure("broken") }
@@ -86,9 +91,7 @@ internal object SnapshotReader {
         val s = raw + ("days" to raw.list("days").map { d -> d.obj() + ("segments" to v3Segments(d.obj().list("segments").map { it.obj() })) })
         val local = Time.parts(now, tz)
         if (s.list("days").none { it.obj().s("date") == local.s("date") }) return failure("expired")
-        val rows = s.list("upcoming").map { it.obj() }
-        val future = rows.filter { !it.b("allDay") }.map { it + o("key" to rowKey(it), "startAt" to Time.timestamp(it.s("date"), it.n("start"), tz)) }.filter { it.n("startAt") > now }
-            .sortedWith(compareBy<Obj> { it.n("startAt") }.thenBy { it.s("key") })
+        val future = futureRows(s, now, tz)
         val row = future.firstOrNull()
         // TODO(DQ-79): same future/non-all-day/ID/ceil/full-turn proposal as dayTime.js selectNextAppointment.
         val next = if (row == null) o("nextEventId" to null, "nextStartAt" to null, "nextRemainingMin" to null, "simultaneousCount" to 0, "arcMinutes" to 0, "wholeDays" to 0, "message" to "표시할 다음 약속 없음") else {

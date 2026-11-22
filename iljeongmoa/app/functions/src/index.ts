@@ -105,6 +105,7 @@ export const purgeClosedRooms = onSchedule({ schedule: "every 24 hours", region:
 });
 
 // ---------- 만료 초대 정리 (P0-7 y1, 9.7 초대 만료 + 7일) ----------
+// TODO(DQ-35): 예약 함수는 Blaze 요금제가 있어야 돈다.
 export const purgeExpiredInvites = onSchedule({ schedule: "every 24 hours", region: opts.region, timeoutSeconds: 540 }, async () => {
   await handlePurgeExpiredInvites(getFirestore(), new Date());
 });

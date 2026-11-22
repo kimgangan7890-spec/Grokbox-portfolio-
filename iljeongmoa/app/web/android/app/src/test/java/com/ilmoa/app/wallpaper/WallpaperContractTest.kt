@@ -109,6 +109,18 @@ class WallpaperContractTest {
         assertEquals("broken", SnapshotReader.read(v3 + ("upcoming" to listOf(o("eventId" to null, "date" to "2027-03-04", "start" to 840, "end" to 930, "allDay" to false))), now, "Asia/Seoul").s("status"))
         assertEquals("broken", SnapshotReader.read(v3 + ("version" to 1), now, "Asia/Seoul").s("status"))
     }
+    @Test fun futureRowsMatchesReadNext() {
+        fun row(id: String?, start: Int, allDay: Boolean = false, extra: Obj = emptyMap()) =
+            o("eventId" to id, "date" to "2027-03-04", "title" to "t", "start" to start, "end" to start + 30, "allDay" to allDay) + extra
+        val v3 = snapshot(3, listOf(o("date" to "2027-03-04", "segments" to listOf(o("kind" to "free", "from" to 0, "to" to 1440))), o("date" to "2027-03-05", "segments" to emptyList<Any?>())),
+            listOf(row("past", 600), row("allday", 0, allDay = true), row("b", 840), row(null, 840, extra = o("kind" to "meetup", "meetupId" to "m_1")), row("c", 900)))
+        val rows = SnapshotReader.futureRows(v3, now, "Asia/Seoul")
+        assertEquals(listOf("b", "meetup:m_1", "c"), rows.map { it["key"] })
+        assertTrue(rows.none { it["key"] == "past" || it["key"] == "allday" })
+        val r = SnapshotReader.read(v3, now, "Asia/Seoul")
+        assertEquals(rows.first()["key"], r["next"].obj()["nextEventId"])
+        assertEquals(rows.first()["startAt"], r["next"].obj()["nextStartAt"])
+    }
     @Test fun dstWallTimesMatchSharedContract() {
         assertEquals(Time.iso("2027-11-07T05:30:00Z"), Time.timestamp("2027-11-07", 90.0, "America/New_York"))
         try { Time.timestamp("2027-03-14", 150.0, "America/New_York"); fail("nonexistent wall time must fail") } catch (_: IllegalStateException) { }
