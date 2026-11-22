@@ -11,8 +11,13 @@ import { UserDocError } from "../server/firestore.js";
 import { newRequestId } from "../functionsClient.js";
 import { createShareEngine } from "../share/shareEngine.js";
 import { listShareableEvents, withTitleShare } from "../share/preview.js";
-import { titleShared, projectShare } from "../share/projection.js";
-import { computeFreeTime, normalizeFilters, periodRange, basisText, DEFAULT_STALE_DAYS, QUICK_WINDOWS } from "../free/freeTime.js";
+import { titleShared, projectShare, parseTitleItems } from "../share/projection.js";
+import { MEETUP_KINDS } from "../share/shareEngine.js";
+import {
+  buildMeetupEdit, buildMeetupCancel, buildNote, busyCountAt, canEditMeetup, checkMeetupInput, meetupIdFor, newRequestId as newMeetupRequestId,
+  parseMeetups, sameTimeMeetup, visibleNotes, MEETUP_CONFLICT_MESSAGE,
+} from "../meetups/meetupModel.js";
+import { readFreeBusyDoc, computeFreeTime, normalizeFilters, periodRange, basisText, DEFAULT_STALE_DAYS, QUICK_WINDOWS } from "../free/freeTime.js";
 import { buildFreeGrid, buildFreeList, buildUnknownList, pickedRange } from "../free/freeView.js";
 
 const NAME_MESSAGE = "이름은 줄바꿈 없이 1~20자로 입력해 주세요.";
@@ -40,7 +45,7 @@ function freshFree(roomId = null, saved = null, screenReader = false) {
   const kinds = ["thisWeek", "nextWeek", "custom"];
   const p = saved?.period;
   return {
-    roomId, docs: [], docsAtMs: null, connected: true,
+    roomId, docs: [], docsAtMs: null, connected: true, titles: [], // titles: titles 컬렉션 문서 [{uid, generation, items}](7.8). 받는 쪽 검사는 buildFree가 한다
     period: { kind: kinds.includes(p?.kind) ? p.kind : "thisWeek", fromDate: typeof p?.fromDate === "string" ? p.fromDate : "", toDate: typeof p?.toDate === "string" ? p.toDate : "" },
     filters: normalizeFilters(saved?.filters),
     targetUids: Array.isArray(saved?.targetUids) ? saved.targetUids.filter((u) => typeof u === "string") : null, // 방 정보를 받으면 loadDetail이 대상이 될 수 없는 uid를 버린다
@@ -49,6 +54,11 @@ function freshFree(roomId = null, saved = null, screenReader = false) {
     targetsOpen: false, picked: null,
   };
 }
+
+/** 방 약속 상태(방 상세 하나). list: 다가오는 약속 리스너가 받은 확정·취소 약속(parseMeetup 결과), past: "지난 약속 보기" 단발 결과. */
+const freshMeetups = () => ({ list: [], connected: true, loaded: false, past: [], pastLoaded: false });
+const isDeniedErr = (e) => /permission-denied/.test(String(e?.code ?? ""));
+const CONFLICT_PROMPT = "다른 사람이 먼저 바꿨어요. 다시 바꿀까요?";
 
 /**
  * share: 공유 엔진(앱 전체가 하나를 같이 쓴다). 없으면 이 서버로 새로 만든다(테스트).
@@ -67,7 +77,7 @@ export function documentVisibility(doc = globalThis.document) {
   };
 }
 
-export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null }) {
+export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, addMeetupEvent = null }) {
   const vis = visibility ?? documentVisibility();
   const engine = share ?? createShareEngine({ server, getEvents });
   const fstore = freeStorage ?? defaultFreeStorage();
@@ -77,6 +87,11 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     share: engine.getSnapshot(), sharePreview: null, shareNote: null,
     phase: "loading", user: null, rooms: [], listError: null, screen: "list", busy: false, error: null,
     detail: null,            // { roomId, room, members, me }
+    meetups: freshMeetups(), // 방 약속(11.2 리스너가 채운다)
+    meetupSheet: null,       // S-15 약속 확정 시트 { requestId, input, targetUids, basis, warnings, needConfirm, pending, error }
+    meetupDetail: null,      // S-16 약속 상세 { meetupId, conflict }
+    notes: [],               // 열린 약속 상세의 도착 메모(원본 문서 목록, 화면은 visibleNotes로 거른다)
+    addPrompt: null,         // 확정 직후 "내 일정에도 추가할까요?" { meetup, choice: "add"|"skip" }
     invites: [],             // 방장의 활성 초대. 서버 목록(listInvites)이 기준이고, 이 화면에서 방금 만든 것만 원문 코드(code·codeDisplay)가 붙어 있다(서버는 코드를 다시 주지 않는다)
     join: { code: initialJoinCode, preview: null },
     confirm: null,           // { kind: "leave"|"kick"|"transfer"|"close", uid?, name? }
@@ -99,28 +114,61 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   let offWatch = [];
   const wantedRoom = () => (state.phase === "ready" && state.detail && state.screen !== "list" && state.detail.roomId !== blockedRoom && vis.visible() ? state.detail.roomId : null);
   let watchSeq = 0;
-  function detachWatch() { const offs = offWatch; offWatch = []; watchedRoom = null; watchSeq++; offs.forEach((f) => f()); }
+  // 방 상세 5종: freeBusy·room·members·titles·meetups. 약속 상세(S-16)가 열려 있을 때만 notes 1종이 더 붙는다(offNotes, 방 리스너와 따로 관리).
+  let offNotes = null;
+  let notesKey = null;
+  let notesSeq = 0;
+  function detachNotes() { const f = offNotes; offNotes = null; notesKey = null; notesSeq++; f?.(); }
+  function detachWatch() { const offs = offWatch; offWatch = []; watchedRoom = null; watchSeq++; detachNotes(); offs.forEach((f) => f()); }
   function syncListeners() {
     const want = wantedRoom();
-    if (want === watchedRoom) return;
-    detachWatch();
-    if (want) attachWatch(want);
+    if (want !== watchedRoom) {
+      detachWatch();
+      if (want) attachWatch(want);
+    }
+    syncNotes();
+  }
+  /** 방 리스너가 붙어 있고 약속 상세가 열려 있을 때만 그 약속의 notes를 구독한다. */
+  function syncNotes() {
+    const mid = state.meetupDetail?.meetupId;
+    const want = watchedRoom && mid ? `${watchedRoom}/${mid}` : null;
+    if (want === notesKey) return;
+    detachNotes();
+    if (want) attachNotes(watchedRoom, mid);
+  }
+  /** 오류 처리(방 5종·notes 공통). 권한 거부는 "멤버 아님"으로 보고 방 상태를 모두 비운 채 목록으로, 그 밖은 마지막 값 유지 + 끊김 표시. */
+  function failWatch(roomId, { denied } = {}) {
+    blockedRoom = roomId; // 오류 직후 바로 다시 붙는 반복을 막는다. 앞으로 올 때·방을 다시 열 때 풀린다.
+    detachWatch(); // 오류 난 쪽은 어댑터가 이미 치웠고, 남은 쪽도 함께 해제
+    if (denied) { // "멤버 아님"으로 해석: 방 정보를 지우고 목록으로 돌아간다(11.2)
+      set({ ...clearRoomState(), screen: "list", confirm: null, error: { code: "PERMISSION_DENIED", message: "이 방에 더 이상 접근할 수 없어요." } });
+      void loadRooms();
+    } else { setFree({ connected: false }); set({ meetups: { ...state.meetups, connected: false } }); } // 끊김: 마지막 값은 그대로 보이고 안내만 붙는다(4.9, 5.10). 앞으로 올 때 다시 붙는다.
+  }
+  function attachNotes(roomId, meetupId) {
+    notesKey = `${roomId}/${meetupId}`;
+    const token = ++notesSeq;
+    const live = () => notesSeq === token && watchedRoom === roomId && state.meetupDetail?.meetupId === meetupId;
+    offNotes = server.firestore.watchNotes(roomId, meetupId, {
+      onDocs: (rows) => { if (live()) set({ notes: rows }); }, // fromCache 스냅샷도 그대로 반영한다
+      onError: (e, { denied } = {}) => { if (live()) failWatch(roomId, { denied }); },
+    });
   }
   function attachWatch(roomId) {
     watchedRoom = roomId;
     const token = ++watchSeq; // 해제된 구독의 늦은 콜백(같은 방을 다시 열었어도)은 이 구독 것이 아니므로 버린다
     const live = () => watchSeq === token && watchedRoom === roomId && state.detail?.roomId === roomId;
-    const onError = (e, { denied } = {}) => {
-      if (!live()) return;
-      blockedRoom = roomId; // 오류 직후 바로 다시 붙는 반복을 막는다. 앞으로 올 때·방을 다시 열 때 풀린다.
-      detachWatch(); // 오류 난 쪽은 어댑터가 이미 치웠고, 남은 쪽도 함께 해제
-      if (denied) { // "멤버 아님"으로 해석: 방 정보를 지우고 목록으로 돌아간다(11.2)
-        set({ detail: null, screen: "list", confirm: null, sharePreview: null, shareNote: null, invites: [], free: freshFree(null, null, screenReader), error: { code: "PERMISSION_DENIED", message: "이 방에 더 이상 접근할 수 없어요." } });
-        void loadRooms();
-      } else setFree({ connected: false }); // 끊김: 마지막 값은 그대로 보이고 안내만 붙는다(4.9). 앞으로 올 때 다시 붙는다.
-    };
+    const onError = (e, info = {}) => { if (live()) failWatch(roomId, info); };
     const fs = server.firestore;
+    const nowMs = engine.nowDate().getTime(); // 다가오는 약속 쿼리의 now는 붙일 때 고정한다(끝난 약속은 화면에서 옮긴다, 11.7)
     offWatch = [
+      fs.watchTitles(roomId, { onDocs: (titles) => { if (live()) setFree({ titles }); }, onError }),
+      fs.watchMeetups(roomId, { nowMs, onDocs: (rows) => {
+        if (!live()) return;
+        const list = parseMeetups(rows);
+        set({ meetups: { ...state.meetups, list, connected: true, loaded: true } });
+        onRoomMeetups?.(roomId, list);
+      }, onError }),
       fs.watchFreeBusy(roomId, { onDocs: (docs) => { if (live()) api.setFreeBusyDocs(docs); }, onError }),
       fs.watchRoom(roomId, { onDocs: (room) => { // 이름 변경·닫힘이 상세 화면에 바로 반영된다. 문서가 없으면(null) 무시: 멤버십 상실은 권한 거부 오류로 온다
         if (!live() || !room) return;
@@ -137,6 +185,13 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         if (JSON.stringify(members) !== JSON.stringify(d.members)) set({ detail: { ...d, members, me } });
       }, onError }),
     ];
+  }
+  /** 방 화면 상태를 한 번에 비우는 패치(나가기·내보내짐·로그아웃·권한 거부·목록으로 돌아감). 약속·메모·titles도 같이 비운다. */
+  function clearRoomState() {
+    return {
+      detail: null, invites: [], sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader),
+      meetups: freshMeetups(), meetupSheet: null, meetupDetail: null, notes: [], addPrompt: null,
+    };
   }
   const shareError = (code) => ({ code, message: engine.describe(code) });
   const errMsg = (e, fn) => (e instanceof RoomError ? e.message : describeRoomError(e, { fn }).message);
@@ -220,14 +275,50 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     }
     const docs = new Map(f.docs.map((x) => [x.uid, x]));
     const members = d.members.map((x) => ({ uid: x.uid, displayName: x.displayName, sharing: x.sharing, freeBusy: docs.get(x.uid) ?? null }));
+    // 공개 제목(7.8 받는 쪽 검사): 그 멤버의 바쁨 블록 안에 드는 항목만 남긴다. freeBusy 문서가 없거나 읽을 수 없으면 제목도 쓰지 않는다.
+    const blocksOf = new Map();
+    for (const x of f.docs) { const r = readFreeBusyDoc(x); if (r.ok) blocksOf.set(x.uid, r.blocks); }
+    if (me) blocksOf.set(me.uid, me.blocks);
+    const titlesByUid = new Map();
+    for (const t of f.titles) { const bl = blocksOf.get(t.uid); if (bl) titlesByUid.set(t.uid, parseTitleItems(t.items, bl)); }
     const result = computeFreeTime({ members, me, range, filters: f.filters, targetUids: f.targetUids, excludeStale: f.excludeStale, staleDays: DEFAULT_STALE_DAYS, nowMs, now: aligned, withCells: true });
     return {
       result, range, clamped: range.clamped, basis: basisText(result.summary),
       othersSharing: d.members.filter((x) => x.uid !== uid() && x.sharing?.state === "on").length,
       empty: result.ok && result.summary.targetCount > 0 && result.slots.length === 0,
       lastUpdateMin: f.docsAtMs == null ? null : Math.max(0, Math.floor((nowMs - f.docsAtMs) / 60000)),
-      grid: buildFreeGrid(result), list: buildFreeList(result), unknown: buildUnknownList(result),
+      grid: buildFreeGrid(result, { titles: titlesByUid }), list: buildFreeList(result), unknown: buildUnknownList(result),
     };
+  }
+
+  /** 약속 변경·취소 공통. 권한이 없으면 서버를 부르지 않는다. build(m, fs) → { ok, doc } | { ok:false, problem }. */
+  async function changeMeetup(build, closeAfter = false) {
+    const d = state.detail; const m = api.currentMeetup();
+    if (!d || !m) return undefined;
+    if (!canEditMeetup(m, uid(), d.room)) return { status: "forbidden" };
+    const fs = server.firestore;
+    const built = build(m, fs);
+    if (!built.ok) { set({ error: { code: "INVALID_ARGUMENT", message: built.problem } }); return { status: "invalid", field: built.field }; }
+    const roomId = d.roomId;
+    set({ busy: true, error: null });
+    try {
+      await fs.updateMeetup(roomId, m.meetupId, built.doc);
+      set({ busy: false });
+      if (closeAfter && state.meetupDetail?.meetupId === m.meetupId) set({ meetupDetail: null, notes: [] });
+      return { status: "done" };
+    } catch (e) {
+      set({ busy: false });
+      if (e?.code === "MEETUP_CONFLICT") { // 최신 약속은 리스너가 이미 반영한다. 안 받았으면 읽어 온 값을 넣는다(11.5)
+        const latest = parseMeetups([e.latest])[0] ?? null;
+        if (latest && state.detail?.roomId === roomId && !state.meetups.list.some((x) => x.meetupId === latest.meetupId && x.version >= latest.version)) {
+          set({ meetups: { ...state.meetups, list: [...state.meetups.list.filter((x) => x.meetupId !== latest.meetupId), latest].sort((a, b) => a.endAt - b.endAt) } });
+        }
+        set({ meetupDetail: state.meetupDetail ? { ...state.meetupDetail, conflict: { message: CONFLICT_PROMPT, base: MEETUP_CONFLICT_MESSAGE } } : null });
+        return { status: "conflict" };
+      }
+      set({ error: { code: isDeniedErr(e) ? "PERMISSION_DENIED" : "NETWORK", message: isDeniedErr(e) ? "변경하지 못했어요. 방이 닫혔거나 권한이 없어요." : "연결되면 다시 시도해 주세요." } });
+      return { status: "failed" };
+    }
   }
 
   const api = {
@@ -241,7 +332,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       offShare = engine.subscribe(() => set({ share: engine.getSnapshot() }));
       offVis = vis.subscribe(() => { if (vis.visible()) blockedRoom = null; syncListeners(); });
       offAuth = server.auth.onChange((user) => {
-        if (!user) { loadSeq++; engine.setUser(null); set({ user: null, phase: "signedOut", rooms: [], detail: null, invites: [], screen: "list", confirm: null, error: null, sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader) }); return; }
+        if (!user) { loadSeq++; engine.setUser(null); set({ ...clearRoomState(), user: null, phase: "signedOut", rooms: [], screen: "list", confirm: null, error: null }); return; }
         void startSession(user);
       });
       return () => api.stop();
@@ -274,12 +365,13 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     back() {
       // 공유 미리보기에서 뒤로 가면 서버 쓰기 없이 방 상세로 돌아온다(4.5 수용 기준).
       if (state.screen === "invite" || state.screen === "settings" || state.screen === "sharePreview") set({ screen: "detail", error: null, confirm: null, sharePreview: null });
-      else set({ screen: "list", error: null, confirm: null, detail: null, sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader), join: { code: "", preview: null } });
+      else set({ ...clearRoomState(), screen: "list", error: null, confirm: null, join: { code: "", preview: null } });
     },
 
     async openRoom(roomId) {
       blockedRoom = null;
-      set({ screen: "detail", detail: null, error: null, confirm: null, sharePreview: null, shareNote: null, invites: state.detail?.roomId === roomId ? state.invites : [], free: freshFree(roomId, loadFreeSaved(roomId), screenReader) });
+      const keepInvites = state.detail?.roomId === roomId ? state.invites : [];
+      set({ ...clearRoomState(), screen: "detail", error: null, confirm: null, invites: keepInvites, free: freshFree(roomId, loadFreeSaved(roomId), screenReader) });
       await run("openRoom", () => loadDetail(roomId));
     },
 
@@ -480,7 +572,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         api.setFreeFilters({ dayWindow: { startMin: Math.max(0, f.dayWindow.startMin - 60), endMin: Math.min(1440, f.dayWindow.endMin + 60) } });
       } else if (kind === "targets") setFree({ targetsOpen: true });
     },
-    /** 빈 시간 칸·목록 행을 누름(4.9 6단계). 4.10 약속 확정 시트는 P0-5라서 지금은 선택한 시간만 기억한다. */
+    /** 빈 시간 칸·목록 행을 누름(4.9 6단계). 선택한 시간을 기억하고, 약속 시트(S-15)는 openMeetupSheet가 이 값으로 연다. */
     selectFreeSlot(slotStart) {
       const v = api.freeView();
       setFree({ picked: v?.result ? pickedRange(v.result, slotStart) : null });
@@ -496,6 +588,157 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       const value = buildFree(d, events);
       freeMemo = { free: state.free, detail: d, share: state.share, events, value };
       return value;
+    },
+
+    // ---- 약속(4.10~4.11, 5.13~5.14). 쓰기는 어댑터(version 검사는 규칙), 오프라인 만들기·메모는 대기열(11.4).
+    /** 화면이 그릴 약속 모델. 끝난 약속은 쿼리를 다시 붙이지 않고 여기서 "지난 약속"으로 옮긴다(11.7). */
+    meetupView() {
+      const d = state.detail;
+      const now = engine.nowDate().getTime();
+      const { list, past, connected, loaded, pastLoaded } = state.meetups;
+      const live = list.filter((m) => m.endAt >= now);
+      const ended = list.filter((m) => m.endAt < now && m.status === "confirmed");
+      const seen = new Set(ended.map((m) => m.meetupId));
+      const pastAll = [...ended, ...past.filter((m) => !seen.has(m.meetupId))].sort((a, b) => b.endAt - a.endAt);
+      const roomId = d?.roomId;
+      return {
+        upcoming: live.filter((m) => m.status === "confirmed"), cancelled: live.filter((m) => m.status === "cancelled"),
+        past: pastAll, connected, loaded, pastLoaded,
+        pending: roomId ? api.pendingMeetups(roomId) : [], unsent: roomId ? api.unsentMeetups(roomId) : [],
+        canCreate: !!d && d.room.status === "active",
+      };
+    },
+    /** 대기열에서 기다리는 내 약속(전송 대기 · 다른 멤버에게는 아직 보이지 않아요, 4.10 표). */
+    pendingMeetups: (roomId) => state.share.queue.filter((i) => i.roomId === roomId && i.kind === "meetupCreate" && i.payload)
+      .map((i) => ({ requestId: i.requestId, meetupId: i.payload.meetupId, title: i.payload.input?.title ?? "", startAt: (i.payload.input?.startMin ?? 0) * 60000, endAt: (i.payload.input?.endMin ?? 0) * 60000, placeName: i.payload.input?.placeName ?? "" })),
+    /** 방이 닫혀 보내지 못한 약속("내 일정에만 추가할까요?", 4.10 표·11.5). */
+    unsentMeetups: (roomId) => state.share.failed.filter((f) => f.roomId === roomId && f.kind === "meetupCreate" && f.code === "ROOM_CLOSED" && f.payload)
+      .map((f) => ({ id: f.id, meetupId: f.payload.meetupId, title: f.payload.input?.title ?? "", startAt: (f.payload.input?.startMin ?? 0) * 60000, endAt: (f.payload.input?.endMin ?? 0) * 60000, placeName: f.payload.input?.placeName ?? "", description: f.payload.input?.description ?? "" })),
+
+    /** 5.13 경고. input의 시간 범위에서 바쁜 대상 수와 같은 시간의 확정 약속. */
+    meetupWarnings(input) {
+      const ok = Number.isInteger(input?.startMin) && Number.isInteger(input?.endMin) && input.endMin > input.startMin;
+      if (!ok) return { busyCount: 0, busyUids: [], sameTime: null };
+      const range = { start: input.startMin, end: input.endMin };
+      const v = api.freeView();
+      const busy = v?.result?.ok ? busyCountAt(range, v.result) : { count: 0, uids: [] };
+      return { busyCount: busy.count, busyUids: busy.uids, sameTime: sameTimeMeetup(range, state.meetups.list) };
+    },
+    /** 4.10 1~3단계: 선택한 빈 시간(free.picked, 또는 slotStart로 바로 지정)에서 S-15 초기값을 채운다. 닫힌 방에서는 열지 않는다. */
+    openMeetupSheet(slotStart = null) {
+      const d = state.detail;
+      if (!d || d.room.status !== "active") return undefined;
+      if (slotStart != null) api.selectFreeSlot(slotStart);
+      const p = state.free.picked;
+      if (!p) return undefined;
+      const input = { title: "", placeName: "", description: "", startMin: p.start, endMin: p.end };
+      const basis = { sharedCount: d.members.filter((m) => m.sharing?.state === "on").length, memberCount: d.members.length };
+      set({ addPrompt: null, meetupSheet: { requestId: newMeetupRequestId(), input, targetUids: [...p.targetUids], basis, warnings: api.meetupWarnings(input), needConfirm: false, pending: false, error: null } });
+      return state.meetupSheet;
+    },
+    /** 시작·끝·이름·장소·설명을 바꾼다. 시간을 바꿀 때마다 경고를 다시 계산한다(5.13). */
+    updateMeetupSheet(patch) {
+      const s = state.meetupSheet; if (!s) return;
+      const input = { ...s.input, ...patch };
+      set({ meetupSheet: { ...s, input, warnings: api.meetupWarnings(input), needConfirm: false, error: null } });
+    },
+    closeMeetupSheet() { set({ meetupSheet: null }); },
+    /**
+     * 4.10 4단계 "약속 확정". 경고가 있으면 한 번 더 확인한다("그래도 확정"). 오프라인이면 대기열에 본문과 함께 남고(전송 대기),
+     * 방이 닫혀 거절되면 "보내지 못한 약속"으로 남는다. 성공하면 "내 일정에도 추가할까요?"(addPrompt)를 연다(5단계).
+     */
+    async confirmMeetup() {
+      const s = state.meetupSheet; const d = state.detail;
+      if (!s || !d || s.pending) return undefined;
+      if (d.room.status !== "active") { set({ meetupSheet: { ...s, error: "닫힌 방에서는 약속을 확정할 수 없어요." } }); return { status: "closed" }; }
+      const checked = checkMeetupInput(s.input);
+      if (!checked.ok) { set({ meetupSheet: { ...s, error: checked.problem } }); return { status: "invalid", field: checked.field }; }
+      const w = s.warnings;
+      if ((w.busyCount > 0 || w.sameTime) && !s.needConfirm) { set({ meetupSheet: { ...s, needConfirm: true } }); return { status: "needConfirm" }; }
+      const roomId = d.roomId;
+      const meetupId = meetupIdFor(uid(), s.requestId); // 같은 시트의 재시도는 같은 ID(11.6)
+      set({ meetupSheet: { ...s, pending: true, error: null } });
+      let r;
+      try { r = await engine.queueMeetup({ kind: "meetupCreate", roomId, targetId: meetupId, payload: { meetupId, input: checked.value, basis: s.basis, targetUids: s.targetUids } }); } catch { r = { status: "failed", code: "UNKNOWN" }; }
+      if (state.detail?.roomId !== roomId) return r; // 그 사이 방을 떠났다
+      const v = checked.value;
+      const meetup = { meetupId, title: v.title, startAt: v.startMin * 60000, endAt: v.endMin * 60000, placeName: v.placeName, description: v.description, status: "confirmed", version: 1, createdBy: uid(), targetUids: s.targetUids };
+      if (r.status === "done") set({ meetupSheet: null, addPrompt: { meetup, choice: "add" } });
+      else if (r.status === "queued") set({ meetupSheet: null, shareNote: "전송 대기 · 다른 멤버에게는 아직 보이지 않아요" });
+      else if (r.code === "ROOM_CLOSED") set({ meetupSheet: null, error: { code: "ROOM_CLOSED", message: engine.describe("ROOM_CLOSED") } }); // 보내지 못한 약속은 unsentMeetups가 가리킨다
+      else set({ meetupSheet: { ...s, pending: false }, error: shareError(r.code ?? "UNKNOWN") });
+      return r;
+    },
+    /** 5단계 카드의 선택("추가"가 기본). */
+    setAddChoice(choice) { if (state.addPrompt && (choice === "add" || choice === "skip")) set({ addPrompt: { ...state.addPrompt, choice } }); },
+    /** "내 일정에 추가": 누를 때만 로컬 일정이 생긴다(MEETUP-2, 자동 추가 없음). 실제 반영은 App이 넘긴 addMeetupEvent가 한다. */
+    addMeetupToMyEvents(meetup) {
+      const d = state.detail; const m = meetup ?? state.addPrompt?.meetup;
+      if (!d || !m || !addMeetupEvent) return undefined;
+      const r = addMeetupEvent(d.roomId, m);
+      if (state.addPrompt?.meetup?.meetupId === m.meetupId) set({ addPrompt: null });
+      return r;
+    },
+    /** addPrompt 카드 확인: 선택이 "추가"면 추가하고, 아니면 닫는다. */
+    resolveAddPrompt() { const p = state.addPrompt; if (!p) return undefined; return p.choice === "add" ? api.addMeetupToMyEvents(p.meetup) : set({ addPrompt: null }); },
+    /** 보내지 못한 약속을 내 일정에만 추가하고(서버 연결 없음) 기록을 지운다(4.10 표). */
+    addUnsentToMyEvents(id) {
+      const d = state.detail; const u = d && api.unsentMeetups(d.roomId).find((x) => x.id === id);
+      if (!u || !addMeetupEvent) return undefined;
+      const r = addMeetupEvent(d.roomId, { meetupId: u.meetupId, title: u.title, startAt: u.startAt, endAt: u.endAt, placeName: u.placeName, description: u.description, status: "confirmed", version: 1 }, { localOnly: true });
+      engine.discardFailed(id);
+      return r;
+    },
+    discardUnsent(id) { engine.discardFailed(id); },
+
+    openMeetup(meetupId) {
+      const m = [...state.meetups.list, ...state.meetups.past].find((x) => x.meetupId === meetupId);
+      if (!state.detail || !m) return;
+      set({ meetupDetail: { meetupId, conflict: null }, notes: [] }); // 이 set의 syncListeners가 notes 리스너를 붙인다
+    },
+    closeMeetup() { set({ meetupDetail: null, notes: [] }); },
+    /** 열린 약속(상세에서 보는 약속). 목록에서 사라졌으면 null. */
+    currentMeetup() { const id = state.meetupDetail?.meetupId; return id ? [...state.meetups.list, ...state.meetups.past].find((x) => x.meetupId === id) ?? null : null; },
+    canEditMeetup: (m) => !!state.detail && canEditMeetup(m, uid(), state.detail.room),
+
+    /** 변경(작성자·방장, DQ-16). 다른 사람이 먼저 바꿨으면 최신 약속을 보여 주고 "다시 바꿀까요?"(11.5). */
+    async editMeetup(patch) { return changeMeetup((m, fs) => buildMeetupEdit(m, patch, uid(), { ts: fs.ts, serverTime: fs.serverTime() })); },
+    async cancelMeetup() { return changeMeetup((m, fs) => ({ ok: true, doc: buildMeetupCancel(m, uid(), { serverTime: fs.serverTime() }) }), true); },
+    /** 현재 충돌 안내를 닫는다(최신 값은 리스너가 이미 반영했다). */
+    dismissConflict() { if (state.meetupDetail) set({ meetupDetail: { ...state.meetupDetail, conflict: null } }); },
+
+    /** 화면에 그릴 도착 메모: 만료(expiresAt)가 지난 것은 숨긴다(NOTE-2). */
+    visibleNotes: () => visibleNotes(state.notes, engine.nowDate().getTime()),
+    /** 도착 메모 쓰기(S-17). 취소된 약속에는 쓰지 않는다. 위치·이동 수단은 보내지 않는다(4.14). */
+    async saveNote({ text, etaText = null } = {}) {
+      const d = state.detail; const m = api.currentMeetup();
+      if (!d || !m) return undefined;
+      const check = buildNote({ text, etaText, uid: uid(), meetup: m, ts: server.firestore.ts, serverTime: null });
+      if (!check.ok) { set({ error: { code: "INVALID_ARGUMENT", message: check.problem } }); return { status: "invalid", field: check.field }; }
+      if (d.room.status !== "active") { set({ error: { code: "ROOM_CLOSED", message: "닫힌 방에서는 메모를 쓸 수 없어요." } }); return { status: "closed" }; }
+      const r = await engine.queueMeetup({ kind: "noteWrite", roomId: d.roomId, targetId: `${m.meetupId}:${uid()}`, payload: { meetupId: m.meetupId, text: String(text).trim(), etaText: etaText || null, endAt: m.endAt } });
+      if (r.status === "failed") set({ error: shareError(r.code ?? "UNKNOWN") });
+      return r;
+    },
+    /** 메모 삭제: 본인 것, 또는 방장이 남의 것(NOTE-2). */
+    async deleteNote(noteUid) {
+      const d = state.detail; const m = api.currentMeetup();
+      if (!d || !m) return undefined;
+      if (noteUid !== uid() && d.room.ownerUid !== uid()) return { status: "forbidden" };
+      const r = await engine.queueMeetup({ kind: "noteDelete", roomId: d.roomId, targetId: `${m.meetupId}:${noteUid}`, payload: { meetupId: m.meetupId, uid: noteUid } });
+      if (r.status === "failed") set({ error: shareError(r.code ?? "UNKNOWN") });
+      return r;
+    },
+    /** "지난 약속 보기": 단발 읽기(리스너 없음, 열린 점 13). */
+    async loadPastMeetups() {
+      const d = state.detail; if (!d) return undefined;
+      const roomId = d.roomId;
+      try {
+        const rows = await server.firestore.listPastMeetups(roomId, { nowMs: engine.nowDate().getTime(), limit: 10 });
+        if (state.detail?.roomId !== roomId) return undefined;
+        set({ meetups: { ...state.meetups, past: parseMeetups(rows), pastLoaded: true } });
+        return { status: "done" };
+      } catch { return { status: "failed" }; }
     },
 
     // ---- S-20·S-21 설정·멤버 관리
@@ -526,7 +769,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         return r;
       } else if (c.kind === "leave") {
         r = await run("leaveRoom", () => server.rooms.leaveRoom(roomId));
-        if (r) { engine.forgetRoom(roomId); set({ confirm: null, screen: "list", detail: null, invites: [], sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader) }); await loadRooms(); }
+        if (r) { engine.forgetRoom(roomId); set({ ...clearRoomState(), confirm: null, screen: "list" }); await loadRooms(); }
         else if (state.error?.code === "OWNER_MUST_TRANSFER") set({ confirm: null }); // 메시지는 남기고 방장 넘기기로 안내
       } else if (c.kind === "kick") {
         r = await run("removeMember", () => server.rooms.removeMember(roomId, c.uid));

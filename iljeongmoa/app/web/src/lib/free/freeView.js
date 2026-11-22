@@ -85,7 +85,7 @@ export function buildUnknownList(result) {
  * 반환 { days: [{ dayKey, label, weekday, columns:[{start, label}], rows:[{ key, uid|null, name, stale, cells:[{key,start,end,state,glyph,label,slotStart}] }] }], legend } 또는 계산할 칸이 없으면 null.
  * 칸 label(FREE-4): "목요일 오후 3시, 모두 비어 있음, 5명 기준" / "목요일 오후 3시, 3명 바쁨".
  */
-export function buildFreeGrid(result) {
+export function buildFreeGrid(result, { titles = null } = {}) {
   if (!result?.ok || !result.cells.length) return null;
   const { startMin, endMin } = result.filters.dayWindow;
   const sum = result.summary;
@@ -133,13 +133,18 @@ export function buildFreeGrid(result) {
 
     const memberRows = included.map((m) => ({
       key: m.uid, uid: m.uid, name: m.name || "이름 없음", isMe: m.isMe, stale: m.stale ? staleLabel(m.ageDays) || "오래된 정보" : "",
+      ...(titles?.get(m.uid)?.length ? { titles: titles.get(m.uid) } : {}),
       cells: columns.map(({ start }) => {
         const c = map.get(start);
         const key = `${m.uid}-${start}`;
         const nm = m.name || "이름 없음";
         if (!c) return { key, start, end: start + CELL_MINUTES, state: "none", glyph: GLYPH.none, label: `${nm}, ${when(start)}, 지난 시간`, slotStart: null };
         if (c.unknownUids.includes(m.uid)) return { key, start, end: c.end, state: "unknown", glyph: GLYPH.unknown, label: `${nm}, ${when(start)}, 정보 없음`, slotStart: null };
-        if (c.busyUids.includes(m.uid)) return { key, start, end: c.end, state: "busy", glyph: GLYPH.busy, label: `${nm}, ${when(start)}, 바쁨`, slotStart: null };
+        if (c.busyUids.includes(m.uid)) {
+          // 공개 제목(7.8): 바쁨 블록 안에 든 제목만 붙인다. 바쁨만 공개한 블록에는 title 키 자체가 없다(5.10).
+          const t = titles?.get(m.uid)?.find((it) => it.s < c.end && it.e > start);
+          return { key, start, end: c.end, state: "busy", glyph: GLYPH.busy, label: `${nm}, ${when(start)}, ${t ? `바쁨, ${t.title}` : "바쁨"}`, slotStart: null, ...(t ? { title: t.title } : {}) };
+        }
         return { key, start, end: c.end, state: "free", glyph: GLYPH.free, label: `${nm}, ${when(start)}, 비어 있음`, slotStart: null };
       }),
     }));

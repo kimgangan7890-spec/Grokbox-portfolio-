@@ -43,10 +43,10 @@ async function boot() {
 }
 
 describe("방 상세 리스너 수명(SYNC-2)", () => {
-  it("방 목록에서는 0, 방 상세를 열면 freeBusy·members 두 벌, 목록으로 돌아가면 0", async () => {
+  it("방 목록에서는 0, 방 상세를 열면 방·freeBusy·members·titles·meetups 다섯 벌, 목록으로 돌아가면 0", async () => {
     const t = await boot();
-    expect(t.count()).toBe(3);
-    expect(t.backends.watchPaths().sort()).toEqual([`rooms/${t.roomId}`, `rooms/${t.roomId}/freeBusy`, `rooms/${t.roomId}/members`]);
+    expect(t.count()).toBe(5);
+    expect(t.backends.watchPaths().sort()).toEqual([`rooms/${t.roomId}`, `rooms/${t.roomId}/freeBusy`, `rooms/${t.roomId}/meetups`, `rooms/${t.roomId}/members`, `rooms/${t.roomId}/titles`]);
     t.ctl.back();
     expect(t.ctl.getState().screen).toBe("list");
     expect(t.count()).toBe(0);
@@ -60,18 +60,18 @@ describe("방 상세 리스너 수명(SYNC-2)", () => {
     t.docs.set(`rooms/${t.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
     expect(t.ctl.getState().free.docs).toEqual([]); // 리스너가 없어서 받지 않는다
     t.vis.set(true);
-    expect(t.count()).toBe(3);
+    expect(t.count()).toBe(5);
     expect(t.ctl.getState().free.docs.map((d) => d.uid)).toEqual(["u-0"]);
   });
 
   it("방 상세 안의 다른 화면(설정·초대)에서도 유지되고, 방 상세를 두 번 열어도 한 벌이다", async () => {
     const t = await boot();
     t.ctl.go("settings");
-    expect(t.count()).toBe(3);
+    expect(t.count()).toBe(5);
     t.ctl.back();
     await t.ctl.openRoom(t.roomId);
     await t.ctl.openRoom(t.roomId);
-    expect(t.count()).toBe(3);
+    expect(t.count()).toBe(5);
   });
 
   it("다른 방으로 옮기면 이전 방 리스너는 해제되고 새 방 것만 남는다", async () => {
@@ -79,7 +79,7 @@ describe("방 상세 리스너 수명(SYNC-2)", () => {
     const r2 = await t.ctl.createRoom({ name: "산책모임" });
     expect(r2.roomId).not.toBe(t.roomId);
     expect(t.backends.watchPaths().every((p) => p === `rooms/${r2.roomId}` || p.startsWith(`rooms/${r2.roomId}/`))).toBe(true);
-    expect(t.count()).toBe(3);
+    expect(t.count()).toBe(5);
   });
 
   it("로그아웃하면 0", async () => {
@@ -141,7 +141,7 @@ describe("리스너 오류", () => {
     expect(s.free.docs).toHaveLength(1);
     expect(t.count()).toBe(0);
     t.vis.set(false); t.vis.set(true);
-    expect(t.count()).toBe(3);
+    expect(t.count()).toBe(5);
     expect(t.ctl.getState().free.connected).toBe(true);
   });
 });
@@ -157,14 +157,14 @@ describe("방 문서 리스너(이름 변경·닫힘)", () => {
     expect(t.ctl.getState().detail.room.name).toBe("새 독서모임");
   });
 
-  it("리스너는 방 상세에서 3개, 목록·배경·로그아웃에서 0개", async () => {
+  it("리스너는 방 상세에서 5개, 목록·배경·로그아웃에서 0개", async () => {
     const t = await boot();
     const n = () => t.server.firestore.activeListeners();
-    expect(n()).toBe(3);
+    expect(n()).toBe(5);
     t.vis.set(false); expect(n()).toBe(0);
-    t.vis.set(true); expect(n()).toBe(3);
+    t.vis.set(true); expect(n()).toBe(5);
     t.ctl.back(); expect(n()).toBe(0);
-    await t.ctl.openRoom(t.roomId); expect(n()).toBe(3);
+    await t.ctl.openRoom(t.roomId); expect(n()).toBe(5);
     t.backends.setUser(null); expect(n()).toBe(0); expect(t.count()).toBe(0);
   });
 
@@ -184,7 +184,7 @@ describe("캐시 잔상 방지", () => {
     const t = await boot();
     const fsA = t.server.firestore;
     const caught = {};
-    for (const k of ["watchFreeBusy", "watchMembers", "watchRoom"]) { const orig = fsA[k].bind(fsA); fsA[k] = (id, h) => { caught[k] = h; return orig(id, h); }; }
+    for (const k of ["watchFreeBusy", "watchMembers", "watchRoom", "watchTitles", "watchMeetups"]) { const orig = fsA[k].bind(fsA); fsA[k] = (id, h) => { caught[k] = h; return orig(id, h); }; }
     t.vis.set(false); t.vis.set(true); // 지금 구독의 핸들러를 붙잡는다
     t.backends.emitWatchError(`rooms/${t.roomId}/freeBusy`, { code: "permission-denied" });
     await tick();
@@ -192,10 +192,29 @@ describe("캐시 잔상 방지", () => {
     caught.watchFreeBusy.onDocs([fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]])]);
     caught.watchMembers.onDocs([{ uid: ME.uid, role: "owner", displayName: "나", sharing: on }]);
     caught.watchRoom.onDocs({ roomId: t.roomId, name: "옛 방" });
+    caught.watchMeetups.onDocs([meetupRow("m1")]);
+    caught.watchTitles.onDocs([{ uid: "u-0", generation: 1, items: [] }]);
     const s = t.ctl.getState();
     expect(s.detail).toBeNull();
     expect(s.free.docs).toEqual([]);
     expect(s.free.roomId).toBeNull();
+    expect(s.free.titles).toEqual([]);
+    expect(s.meetups.list).toEqual([]);
+  });
+
+  it("(a2) 내보내진 뒤 늦게 온 notes 콜백도 상태를 되살리지 않는다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    const fsA = t.server.firestore;
+    let caught; const orig = fsA.watchNotes.bind(fsA);
+    fsA.watchNotes = (r, m, h) => { caught = h; return orig(r, m, h); };
+    t.vis.set(false); t.vis.set(true); // notes 구독을 다시 붙여 핸들러를 붙잡는다
+    t.backends.emitWatchError(`rooms/${t.roomId}/freeBusy`, { code: "permission-denied" });
+    await tick();
+    expect(t.ctl.getState().meetupDetail).toBeNull();
+    caught.onDocs([{ uid: "u-0", text: "늦어요" }]);
+    expect(t.ctl.getState().notes).toEqual([]);
   });
 
   it("(b) 방 나가기·로그아웃 후 state.free는 초기값이고 방 상세 상태가 비어 있다", async () => {
@@ -215,6 +234,21 @@ describe("캐시 잔상 방지", () => {
     s = t2.ctl.getState();
     expect(s.detail).toBeNull();
     expect(s.free.roomId).toBeNull(); expect(s.free.docs).toEqual([]); expect(s.free.docsAtMs).toBeNull();
+    expectRoomStateCleared(s);
+  });
+
+  it("(b2) 방 나가기 후에도 약속·메모·titles·시트 상태가 초기값이다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    await t.put(`rooms/${t.roomId}/titles/u-0`, { uid: "u-0", generation: 1, items: [] });
+    t.ctl.openMeetup("m1");
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-0`, { text: "곧 가요" });
+    expect(t.ctl.getState().notes).toHaveLength(1);
+    expect(t.ctl.getState().meetups.list).toHaveLength(1);
+    t.ctl.ask({ kind: "leave" });
+    await t.ctl.confirmAction();
+    expectRoomStateCleared(t.ctl.getState());
+    expect(t.server.firestore.activeListeners()).toBe(0);
   });
 
   it("(c) 오프라인(캐시) 스냅샷도 걸러 내지 않고 방 상세에 정상 표시한다", async () => {
@@ -227,6 +261,121 @@ describe("캐시 잔상 방지", () => {
     await t.put(`rooms/${t.roomId}/freeBusy/u-0`, fbDoc([[mn(11, 24, 10), mn(11, 24, 12)]]));
     expect(t.ctl.getState().free.docs.map((d) => d.uid)).toEqual(["u-0"]);
     expect(t.ctl.getState().detail).not.toBeNull();
+  });
+
+  it("(c2) 캐시(fromCache) 약속 스냅샷도 걸러 내지 않고 상태에 반영한다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.backends.emitCached(`rooms/${t.roomId}/meetups`);
+    expect(t.ctl.getState().meetups.list.map((m) => m.meetupId)).toEqual(["m1"]);
+    // 어댑터는 두 번째 인자(meta)를 그대로 넘긴다.
+    const seen = [];
+    const fs = t.server.firestore;
+    const off = fs.watchMeetups(t.roomId, { nowMs: NOW0, onDocs: (rows, meta) => seen.push(meta) });
+    t.backends.emitCached(`rooms/${t.roomId}/meetups`);
+    expect(seen.at(-1)).toEqual({ fromCache: true });
+    off();
+  });
+});
+
+const MEETUP_START = NOW0 + 2 * 86400000;
+const meetupDoc = (over = {}) => ({
+  title: "독서모임", startAt: ts(MEETUP_START), endAt: ts(MEETUP_START + 3600000), status: "confirmed", version: 1,
+  basis: { sharedCount: 1, memberCount: 2 }, targetUids: [], createdBy: "u-0", createdAt: ts(NOW0), updatedAt: ts(NOW0), updatedBy: "u-0",
+  cancelledAt: null, expiresAt: ts(MEETUP_START + 3600000 + 90 * 86400000), ...over,
+});
+function ts(ms) { return { seconds: Math.floor(ms / 1000), nanoseconds: 0, toMillis: () => ms }; }
+const meetupRow = (id) => ({ ...meetupDoc(), meetupId: id });
+function expectRoomStateCleared(s) {
+  expect(s.detail).toBeNull();
+  expect(s.meetups).toMatchObject({ list: [], past: [], loaded: false });
+  expect(s.notes).toEqual([]);
+  expect(s.meetupSheet).toBeNull(); expect(s.meetupDetail).toBeNull(); expect(s.addPrompt).toBeNull();
+  expect(s.free.titles).toEqual([]);
+}
+
+describe("약속·메모 리스너 수명(11.2)", () => {
+  it("약속 상세를 열면 notes 1종이 더 붙고(6개), 닫으면 5개로 돌아간다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    expect(t.count()).toBe(6);
+    expect(t.server.firestore.activeListeners()).toBe(6);
+    expect(t.backends.watchPaths()).toContain(`rooms/${t.roomId}/meetups/m1/notes`);
+    t.ctl.closeMeetup();
+    expect(t.count()).toBe(5);
+  });
+
+  it("약속 상세를 연 채 배경으로 가면 0, 돌아오면 6개", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    t.vis.set(false);
+    expect(t.count()).toBe(0); expect(t.server.firestore.activeListeners()).toBe(0);
+    t.vis.set(true);
+    expect(t.count()).toBe(6); expect(t.server.firestore.activeListeners()).toBe(6);
+  });
+
+  it("약속 상세를 연 채 목록·로그아웃·stop·권한 거부로 가면 0", async () => {
+    for (const leave of [(t) => t.ctl.back(), (t) => t.backends.setUser(null), (t) => t.ctl.stop(), (t) => t.backends.emitWatchError(`rooms/${t.roomId}/meetups`, { code: "permission-denied" })]) {
+      const t = await boot();
+      await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+      t.ctl.openMeetup("m1");
+      expect(t.count()).toBe(6);
+      leave(t); await tick();
+      expect(t.count()).toBe(0); expect(t.server.firestore.activeListeners()).toBe(0);
+    }
+  });
+
+  it("다른 방으로 옮기면 이전 방의 titles·meetups·notes가 해제된다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    const r2 = await t.ctl.createRoom({ name: "산책모임" });
+    expect(t.backends.watchPaths().every((p) => p === `rooms/${r2.roomId}` || p.startsWith(`rooms/${r2.roomId}/`))).toBe(true);
+    expect(t.count()).toBe(5);
+    expect(t.ctl.getState().meetupDetail).toBeNull();
+  });
+
+  it("앞으로 오면 5개로 다시 붙고 그 사이 추가된 약속을 받는다", async () => {
+    const t = await boot();
+    t.vis.set(false);
+    await t.put(`rooms/${t.roomId}/meetups/m2`, meetupDoc({ title: "새 약속" }));
+    expect(t.ctl.getState().meetups.list).toEqual([]);
+    t.vis.set(true);
+    expect(t.count()).toBe(5);
+    expect(t.ctl.getState().meetups.list.map((m) => m.title)).toEqual(["새 약속"]);
+  });
+
+  it("약속 쓰기가 notes·meetups·titles 받기에 반영된다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    await t.put(`rooms/${t.roomId}/titles/u-0`, { uid: "u-0", generation: 1, items: [] });
+    expect(t.ctl.getState().free.titles.map((x) => x.uid)).toEqual(["u-0"]);
+    t.ctl.openMeetup("m1");
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-0`, { text: "곧 가요" });
+    expect(t.ctl.getState().notes.map((n) => n.text)).toEqual(["곧 가요"]);
+  });
+
+  it("방 문서가 바뀌면(트리거가 nextMeetup·upcomingMeetupCount를 씀) 상세가 갱신된다", async () => {
+    const t = await boot();
+    const path = `rooms/${t.roomId}`;
+    await t.put(path, { ...t.docs.get(path), upcomingMeetupCount: 1, nextMeetup: { meetupId: "m1", title: "독서모임", startAt: ts(MEETUP_START) } });
+    expect(t.ctl.getState().detail.room.upcomingMeetupCount).toBe(1);
+    expect(t.ctl.getState().detail.room.nextMeetup.meetupId).toBe("m1");
+  });
+
+  it("onRoomMeetups 훅이 받은 약속 목록으로 불린다", async () => {
+    const calls = [];
+    const t = await boot();
+    t.ctl.stop();
+    const engine = createShareEngine({ server: t.server, getEvents: () => [], storage: createMemoryStorage(), now: () => NOW0, online: () => true, schedule: () => () => {} });
+    const ctl = createRoomsController({ server: t.server, share: engine, freeStorage: createMemoryStorage(), visibility: fakeVisibility(), onRoomMeetups: (id, list) => calls.push([id, list.length]) });
+    ctl.start(); await tick(); await tick();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    await ctl.openRoom(t.roomId);
+    expect(calls.at(-1)).toEqual([t.roomId, 1]);
+    ctl.stop();
   });
 });
 

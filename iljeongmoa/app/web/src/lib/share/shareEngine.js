@@ -10,6 +10,10 @@ import { createMemoryStorage, createOutbox, PUBLISH_KINDS } from "./outbox.js";
 import { DEFAULT_WEEKS, hashBlocks, projectShare, serializeBlocks } from "./projection.js";
 import { buildPreview, shareSignature } from "./preview.js";
 import { shareBadge } from "./status.js";
+import { buildMeetupCreate, buildNote } from "../meetups/meetupModel.js";
+
+/** 약속·메모 계열(11.4): 본문(payload)은 대기열에 남고, 실행 때 모델이 문서를 만든다. 실행부는 create·noteWrite·noteDelete만 있다. */
+export const MEETUP_KINDS = Object.freeze(["meetupCreate", "meetupUpdate", "meetupCancel", "noteWrite", "noteDelete"]);
 
 export const META_KEY = "ilmoa.v3.shareMeta";
 export const DEBOUNCE_MS = 30000;            // 4.7 규칙 1 [제안]: 연속 수정은 30초 묶어서 한 번
@@ -27,6 +31,7 @@ export function describeShareCode(code) {
     case "INVALID": return "너무 잘게 나뉜 일정이 많아요. 일정을 정리한 뒤 다시 시도해 주세요.";
     case "PREVIEW_REQUIRED": return "공유 미리보기를 먼저 확인해 주세요.";
     case "NOT_SIGNED_IN": return "로그인한 뒤에 공유할 수 있어요.";
+    case "ROOM_CLOSED": return "방이 닫혀서 보내지 못했어요.";
     default: return "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
   }
 }
@@ -132,7 +137,8 @@ export function createShareEngine({
   }
   function failFinal(item, code) {
     outbox.remove(item.requestId); notBefore.delete(item.requestId);
-    meta.failed = [...meta.failed, { id: item.requestId, kind: item.kind, roomId: item.roomId, code, at: now() }].slice(-20);
+    // 약속 본문은 "보내지 못한 약속"을 보여 주고 내 일정에만 추가하는 데 쓰므로 함께 남긴다(11.4, 4.10 표).
+    meta.failed = [...meta.failed, { id: item.requestId, kind: item.kind, roomId: item.roomId, code, at: now(), targetId: item.targetId ?? null, ...(item.payload !== undefined ? { payload: item.payload } : {}) }].slice(-20);
     const m = room(item.roomId);
     // 처음 올리려던 것이 실패했으면 공유 상태를 꺼짐으로 되돌린다(4.5 실패 표).
     if (m && PUBLISH_KINDS.includes(item.kind) && m.state !== "on") { m.intent = "off"; m.forceNext = false; m.inflight = null; }
@@ -188,11 +194,28 @@ export function createShareEngine({
     return "done";
   }
 
+  async function doMeetupItem(item, s) {
+    const p = item.payload ?? {};
+    const ts = (ms) => s.firestore.ts(ms);
+    if (item.kind === "meetupCreate") {
+      const r = buildMeetupCreate({ input: p.input, basis: p.basis, targetUids: p.targetUids ?? [], uid, ts, serverTime: s.firestore.serverTime() });
+      if (!r.ok) throw Object.assign(new Error(r.problem), { code: "invalid-argument" });
+      await withTimeout(s.firestore.createMeetup(item.roomId, p.meetupId, r.doc));
+    } else if (item.kind === "noteWrite") {
+      const r = buildNote({ text: p.text, etaText: p.etaText, uid, meetup: { status: "confirmed", endAt: p.endAt }, ts, serverTime: s.firestore.serverTime() });
+      if (!r.ok) throw Object.assign(new Error(r.problem), { code: "invalid-argument" });
+      await withTimeout(s.firestore.writeNote(item.roomId, p.meetupId, uid, r.doc));
+    } else if (item.kind === "noteDelete") {
+      await withTimeout(s.firestore.deleteNote(item.roomId, p.meetupId, p.uid ?? uid));
+    } else throw Object.assign(new Error("unsupported"), { code: "invalid-argument" });
+    return "done";
+  }
+
   async function runItem(item, s) {
     const base = { requestId: item.requestId, kind: item.kind, roomId: item.roomId };
     const seqAtStart = outbox.lastSeq();
     try {
-      const status = item.kind === "shareStop" ? await doStop(item, s) : await doPublish(item, s, seqAtStart);
+      const status = MEETUP_KINDS.includes(item.kind) ? await doMeetupItem(item, s) : item.kind === "shareStop" ? await doStop(item, s) : await doPublish(item, s, seqAtStart);
       outbox.remove(item.requestId); notBefore.delete(item.requestId);
       return { ...base, status };
     } catch (e) { return handleError(item, e, s, base); }
@@ -206,7 +229,11 @@ export function createShareEngine({
       try { member = await s.firestore.getMember(item.roomId, uid); } catch { readOk = false; }
       if (!readOk) kind = "network";
       else if (!member) { dropRoom(item.roomId, true); return { ...base, status: "dropped", code: "MEMBER_GONE" }; }
-      else if (item.kind === "shareStop" && member.sharing?.state === "off") {
+      else if (MEETUP_KINDS.includes(item.kind)) {
+        // 약속·메모: 멤버는 맞는데 거절됐다. 방이 닫혔으면 다시 시도하지 않고 "보내지 못한 약속"으로 남긴다(4.10 표, 11.5).
+        let closed = null; try { closed = (await s.firestore.getRoom(item.roomId))?.status === "closed"; } catch { kind = "network"; }
+        if (closed !== null) return failFinal(item, closed ? "ROOM_CLOSED" : "PERMISSION");
+      } else if (item.kind === "shareStop" && member.sharing?.state === "off") {
         const m = ensureRoom(item.roomId); Object.assign(m, { intent: "off", state: "off", generation: member.sharing.generation ?? m.generation, publishedAtMs: null, sig: null, inflight: null }); persistMeta();
         outbox.remove(item.requestId); return { ...base, status: "done" };
       } else if (item.kind !== "shareStop" && room(item.roomId)?.inflight && member.sharing?.generation !== room(item.roomId).inflight.generation - 1) {
@@ -388,6 +415,24 @@ export function createShareEngine({
       if (!on) m.forceNext = false;
       persistMeta(); emit();
     },
+    /**
+     * 약속·메모 작업을 대기열에 넣고 바로 실행한다(11.4). payload는 입력 값(모델이 실행 때 문서를 만든다).
+     * 돌려주는 값: { status: "done" | "queued"(오프라인·재시도 대기) | "failed"(code: ROOM_CLOSED 등) | "dropped" }.
+     */
+    async queueMeetup({ kind, roomId, targetId = null, payload }) {
+      if (!MEETUP_KINDS.includes(kind)) return { status: "rejected", code: "INVALID" };
+      if (!uid || authUid !== uid) return { status: "failed", code: "NOT_SIGNED_IN" };
+      const item = outbox.enqueue({ kind, roomId, targetId, payload });
+      emit();
+      if (!online()) return { status: "queued", code: "NETWORK", requestId: item.requestId };
+      const mine = (await api.flush({ rooms: [roomId] })).find((r) => r.requestId === item.requestId);
+      const requestId = item.requestId;
+      if (!mine || mine.status === "retry") return { status: "queued", code: "NETWORK", requestId };
+      if (mine.status === "done") return { status: "done", requestId };
+      return { status: mine.status === "dropped" ? "dropped" : "failed", code: mine.code ?? "UNKNOWN", requestId };
+    },
+    /** 보내지 못한 기록 하나를 버린다("내 일정에만 추가"를 고른 뒤 등). */
+    discardFailed(id) { meta.failed = meta.failed.filter((x) => x.id !== id); persistMeta(); emit(); },
     /** 방에서 나갔거나 방이 사라짐: 이 방의 기록·대기열을 버린다. */
     forgetRoom(roomId) { dropRoom(roomId, false); emit(); },
     dismissNotice(id) { meta.notices = meta.notices.filter((n) => n.id !== id); persistMeta(); emit(); },
@@ -397,6 +442,7 @@ export function createShareEngine({
       if (!f) return { status: "noop" };
       meta.failed = meta.failed.filter((x) => x.id !== id);
       const m = room(f.roomId);
+      if (MEETUP_KINDS.includes(f.kind)) { outbox.enqueue({ kind: f.kind, roomId: f.roomId, targetId: f.targetId ?? null, payload: f.payload }); persistMeta(); return runNow(f.roomId); }
       if (f.kind === "shareStop") { if (m) m.intent = "off"; outbox.enqueue({ kind: "shareStop", roomId: f.roomId }); }
       else if (m) { m.intent = "on"; m.forceNext = true; outbox.enqueue({ kind: "sharePublish", roomId: f.roomId }); }
       persistMeta();
