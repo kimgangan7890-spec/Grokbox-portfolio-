@@ -9,6 +9,8 @@ import { handleCloseRoom, handleLeaveRoom, handleListInvites, handleRemoveMember
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { handleMemberWritten } from "./sharingCount";
 import { handleMeetupWritten } from "./meetupSummary";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { handlePurgeClosedRooms } from "./purge";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -92,5 +94,11 @@ export const onMemberWritten = onDocumentWritten({ document: "rooms/{roomId}/mem
 export const onMeetupWritten = onDocumentWritten({ document: "rooms/{roomId}/meetups/{meetupId}", region: opts.region, retry: true }, (event) =>
   handleMeetupWritten(getFirestore(), event.params.roomId, event.params.meetupId, event.data?.before.data(), event.data?.after.data()).then(() => undefined),
 );
+
+// ---------- 닫힌 방 정리 (P0-7, 9.6 방 닫기 행) ----------
+// 하루에 한 번. 본체 handlePurgeClosedRooms는 멱등이라 재시도해도 안전하다. TODO(DQ-35): 배포·리전 확정 뒤 스케줄 확인.
+export const purgeClosedRooms = onSchedule({ schedule: "every 24 hours", region: opts.region, timeoutSeconds: 540 }, async () => {
+  await handlePurgeClosedRooms(getFirestore(), new Date());
+});
 
 export const renameRoom =onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));

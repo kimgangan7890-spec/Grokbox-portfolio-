@@ -1,6 +1,6 @@
-// 틈 PRD_v3 8.5 규칙 테스트 T-01~T-82 (+ T-82 추가 2건). 기준: PRD_v3.md 8.2 · test_1a43e4f.mjs(GPT 83건 검증본).
+// 틈 PRD_v3 8.5 규칙 테스트 T-01~T-82 (+ T-82 추가 2건) + P0-7 삭제 규칙 T-83~T-88([제안] 번호). 기준: PRD_v3.md 8.2 · test_1a43e4f.mjs(GPT 83건 검증본).
 // 실행: firebase/README.md 참고. 에뮬레이터 127.0.0.1:8085, projectId demo-teum.
-// 실패가 하나라도 있거나 T-01~T-82 중 빠진 번호가 있으면 종료 코드 1.
+// 실패가 하나라도 있거나 T-01~T-82 중 빠진 번호가 있으면 종료 코드 1(상한은 아래 length 값).
 // TODO(DQ-35): 실제 프로젝트 ID가 정해져도 이 테스트는 demo-teum 에뮬레이터만 쓴다.
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp, collection, getDocs } from 'firebase/firestore';
@@ -46,6 +46,8 @@ async function seed() {
     await setDoc(doc(d, 'rooms/r1/meetups/mt2'), { title: '취소된 모임', startAt: T(start), endAt: T(end), status: 'cancelled', version: 2, createdBy: 'owner', createdAt: T(Date.now()), updatedAt: T(Date.now()), updatedBy: 'owner', cancelledAt: T(Date.now()), expiresAt: T(end + 90 * DAY), targetUids: [], basis: { sharedCount: 1, memberCount: 5 } });
     // mt3: 일반 멤버 m1이 만든 약속(T-33~T-36용)
     await setDoc(doc(d, 'rooms/r1/meetups/mt3'), { title: '수연 모임', startAt: T(start), endAt: T(end), status: 'confirmed', version: 1, createdBy: 'm1', createdAt: T(Date.now()), updatedAt: T(Date.now()), updatedBy: 'm1', cancelledAt: null, expiresAt: T(end + 90 * DAY), targetUids: [], basis: { sharedCount: 1, memberCount: 5 } });
+    // mt4: 작성자가 탈퇴해 createdBy가 "deleted"가 된 약속(T-86)
+    await setDoc(doc(d, 'rooms/r1/meetups/mt4'), { title: '탈퇴자 모임', startAt: T(start), endAt: T(end), status: 'confirmed', version: 1, createdBy: 'deleted', createdAt: T(Date.now()), updatedAt: T(Date.now()), updatedBy: 'deleted', cancelledAt: null, expiresAt: T(end + 90 * DAY), targetUids: [], basis: { sharedCount: 1, memberCount: 5 } });
     // r2: 다른 방(T-07). m1은 멤버가 아니다.
     await setDoc(doc(d, 'rooms/r2'), { name: '다른방', ownerUid: 'o2', status: 'active', defaultVisibility: 'busy', timezone: 'Asia/Seoul', memberCount: 1, sharingCount: 0, maxMembers: 30, upcomingMeetupCount: 0 });
     await setDoc(doc(d, 'rooms/r2/members/o2'), { uid: 'o2', role: 'owner', displayName: '타인', sharing: INIT() });
@@ -59,6 +61,8 @@ async function seed() {
     await setDoc(doc(d, 'users/m1'), { displayName: '수연', createdAt: T(0), schemaRev: 3 });
     await setDoc(doc(d, 'users/m1/usage/assistant_parse__2026-11-20'), { count: 1 });
     await setDoc(doc(d, 'users/m1/usageRequests/q1'), { x: 1 });
+    await setDoc(doc(d, 'users/m1/roomIndex/r1'), { roomId: 'r1', name: '독서모임', role: 'member' });
+    await setDoc(doc(d, 'accountDeletions/m1'), { status: 'running', step: 1 });
     // 메모(T-46·T-47)
     await setDoc(doc(d, 'rooms/r1/meetups/mt1/notes/m1'), { uid: 'm1', text: '18:10쯤', etaText: '18:10', updatedAt: T(Date.now()), expiresAt: T(end + 12 * 3600e3) });
     // 서버 전용 문서
@@ -286,6 +290,16 @@ try {
   await t('T-82d titles 문서 없음 → 공유 중(세대 3) titles만 단독 create', 'DENY', () =>
     setDoc(doc(db('m2'), 'rooms/r1/titles/m2'), ttl('m2', 3, [{ s: 1, e: 3, title: 'y' }])));
 
+  // ===== P0-7 삭제 규칙(T-83~T-88): 계정 삭제·탈퇴자 약속은 서버 함수만 다룬다 =====
+  await t('T-83a 본인 accountDeletions/{나} 읽기', 'DENY', () => getDoc(doc(db('m1'), 'accountDeletions/m1')));
+  await t('T-83b 본인 accountDeletions/{나} 쓰기', 'DENY', () => setDoc(doc(db('m1'), 'accountDeletions/m1'), { status: 'done' }));
+  await t('T-84 본인 users/{나} 삭제', 'DENY', () => deleteDoc(doc(db('m1'), 'users/m1')));
+  await t('T-85 본인 users/{나}/roomIndex/* 삭제', 'DENY', () => deleteDoc(doc(db('m1'), 'users/m1/roomIndex/r1')));
+  await t('T-86a createdBy "deleted" 약속을 방장이 version+1로 변경', 'ALLOW', () => updateDoc(doc(db('owner'), 'rooms/r1/meetups/mt4'), meetupEdit('owner', 2, { title: '수정' })));
+  await t('T-86b createdBy "deleted" 약속을 일반 멤버가 변경', 'DENY', () => updateDoc(doc(db('m3'), 'rooms/r1/meetups/mt4'), meetupEdit('m3', 2, { title: '수정' })));
+  await t('T-87 작성자가 약속 update로 targetUids 변경', 'DENY', () => updateDoc(doc(db('m1'), 'rooms/r1/meetups/mt3'), meetupEdit('m1', 2, { targetUids: ['m2'] })));
+  await t('T-88 멤버가 createdBy "deleted"로 약속 생성', 'DENY', () => setDoc(doc(db('m1'), 'rooms/r1/meetups/mt-new'), meetupBase('m1', { createdBy: 'deleted' })));
+
   // ===== SHARE-4 [P0-3 필수] 4.5 수용 기준 1: 에뮬레이터에 실제로 공유한 뒤 서버 문서 전체 문자열 검색 =====
   // 번호(T-xx)가 없는 추가 검사다. 투영·직렬화는 웹과 같은 순수 함수(projection.js)를 쓰고, 쓰기는 클라이언트 SDK 배치로 규칙을 통과시킨다.
   const SECRETS = ['고객사 A 미팅', '병원 진료 결과 상담', '이직 면접', '치과 정기검진', '비밀 데이트', '세무사 상담', '아이 학부모 면담', '재즈 공연', '가족 모임', '필라테스'];
@@ -378,7 +392,7 @@ try {
 // ===== 결과 =====
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'} | ${r.name} | expect ${r.expect} got ${r.got}${r.err ? ' ' + r.err : ''}`);
 const seen = new Set(results.map((r) => (r.name.match(/^T-(\d\d)/) || [])[1]).filter(Boolean).map(Number));
-const missing = Array.from({ length: 82 }, (_, i) => i + 1).filter((n) => !seen.has(n));
+const missing = Array.from({ length: 88 }, (_, i) => i + 1).filter((n) => !seen.has(n));
 const fail = results.filter((r) => !r.pass).length;
 console.log(`\nTOTAL ${results.length}  PASS ${results.length - fail}  FAIL ${fail}  MISSING ${missing.length ? missing.join(',') : '-'}`);
 process.exit(fail > 0 || missing.length > 0 ? 1 : 0);
