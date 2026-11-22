@@ -4,7 +4,7 @@ import { dayLabel, durationLabel, LEGEND } from "../lib/free/freeView.js";
 /*
  * 방 상세의 "함께 비는 시간"(PRD 4.9, FREE-1~4, 13.3). 상태·계산은 roomsController(freeView())가 갖고, 이 컴포넌트는 그리기만 한다.
  * 격자와 목록은 같은 계산 결과에서 나온다. 칸은 색·패턴·글자(빔/바/?/짧) 세 가지로 구별하고, 화면 읽기에는 목록이 격자보다 먼저 읽힌다(FREE-4).
- * TODO(P0-5): 칸·목록 행을 누르면 4.10 약속 확정 시트가 열린다. 지금은 고른 시간만 보여 준다.
+ * 칸·목록 행을 누르면 고른 시간이 기억되고, "이 시간으로 약속 정하기"가 4.10 약속 확정 시트(MeetupSheet)를 연다(5.12·5.13).
  * 데이터: roomsController가 방 상세가 보일 때만 freeBusy·members 리스너를 붙여 setFreeBusyDocs로 넣는다(SYNC-2, 11.2). 이 컴포넌트는 구독하지 않는다.
  */
 
@@ -46,7 +46,7 @@ export default function FreePanel({ s, a, copy = null }) {
           <Targets d={d} f={f} a={a} result={result} />
           {f.picked && (
             <p className="banner" role="status" data-testid="free-picked">
-              {f.picked.text} 선택했어요. 약속 확정 화면은 준비 중이에요. <button className="small" onClick={() => a.clearFreeSlot()}>선택 해제</button>
+              {f.picked.text} 선택했어요. <button className="small primary" data-testid="free-open-meetup" onClick={() => a.openMeetupSheet()}>이 시간으로 약속 정하기</button> <button className="small" onClick={() => a.clearFreeSlot()}>선택 해제</button>
             </p>
           )}
           {result.reason === "noTargets" && <p className="empty" data-testid="free-no-targets">계산할 멤버를 한 명 이상 골라 주세요.</p>}
@@ -199,6 +199,7 @@ function FreeList({ v, a, srOnly = false }) {
         <li key={i.key} data-start={i.start}>
           <button type="button" className="link" onClick={() => a.selectFreeSlot(i.start)}>{i.text}</button>
           <span className="chip">{i.targetCount}명 기준</span>
+          <button type="button" className="small" data-testid="free-row-meetup" onClick={() => a.openMeetupSheet(i.start)}>이 시간으로 약속 정하기</button>
           {i.soft && <span className="chip warn">전원 확인 아님</span>}
           {!!i.stale.length && <span className="chip warn">오래된 정보 포함({i.stale.join(", ")})</span>}
         </li>
@@ -225,11 +226,14 @@ function Grid({ grid, a }) {
                 {day.rows.map((row) => (
                   <tr key={row.key} data-row={row.uid ?? "all"}>
                     <th scope="row">{row.name}{row.isMe ? " (나)" : ""}{row.stale && <> <span className="chip warn">{row.stale}</span></>}</th>
-                    {row.cells.map((c) => (
+                    {row.cells.map((c, i) => (
                       <td key={c.key}>
                         {c.slotStart != null
                           ? <button type="button" className={`free-cell ${c.state}`} data-state={c.state} aria-label={c.label} onClick={() => a.selectFreeSlot(c.slotStart)}><span aria-hidden="true">{c.glyph}</span></button>
-                          : <span className={`free-cell ${c.state}`} data-state={c.state} role="img" aria-label={c.label}><span aria-hidden="true">{c.glyph}</span></span>}
+                          : <span className={`free-cell ${c.state}`} data-state={c.state} role="img" aria-label={c.label}><span aria-hidden="true">{c.glyph}</span>
+                            {/* 5.10: 제목을 공개한 블록은 제목 글자(블록의 첫 칸에만). 바쁨만 공개한 블록에는 title이 없어 아무 글자도 그리지 않는다. */}
+                            {c.title && row.cells[i - 1]?.title !== c.title && <span className="free-title" aria-hidden="true" style={{ fontSize: 10, whiteSpace: "nowrap" }}>{c.title}</span>}
+                          </span>}
                       </td>
                     ))}
                   </tr>

@@ -69,6 +69,13 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
         <label>무슨 일정인지<textarea value={f.detail} onChange={set("detail")} placeholder="누구와, 무엇을, 왜 하는지" /></label>
         <label>메모<input value={f.note} onChange={set("note")} /></label>
         {!isNew && <p className="note">출처: {SRC[ev.source] || "기타"}</p>}
+        {/* MEETUP-2·3, 4.11: 약속에서 추가한 일정 표시. 취소된 약속이면 일정은 남기고 "취소된 약속"만 보인다(삭제는 아래 버튼). 취소 표시(meetupLink.cancelled)는 5/5 방별 약속 확인이 붙인다. */}
+        {ev?.meetupLink && (
+          <p className="note" data-testid="event-meetup-link">
+            약속에서 추가됨{ev.meetupLink.localEdited ? " · 내가 바꾼 일정" : ""}
+            {ev.meetupLink.cancelled && <> <span className="chip warn" data-testid="event-meetup-cancelled">취소된 약속</span> 약속이 취소됐어요. 이 일정은 직접 삭제할 수 있어요.</>}
+          </p>
+        )}
         {/* WP-10: 일정 단위(반복 전체)로 배경화면에서 가린다. 바꾸는 즉시 스냅샷을 다시 쓴다. 새 일정은 등록 후 설정. */}
         {!isNew && <label><input type="checkbox" checked={isEventHidden(data, ev.id)}
           onChange={(e) => commit((s) => setEventHidden(s, ev.id, e.target.checked))} /> 배경화면에서 가리기</label>}

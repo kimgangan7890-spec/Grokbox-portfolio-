@@ -15,8 +15,9 @@ import { titleShared, projectShare, parseTitleItems } from "../share/projection.
 import { MEETUP_KINDS } from "../share/shareEngine.js";
 import {
   buildMeetupEdit, buildMeetupCancel, buildNote, busyCountAt, canEditMeetup, checkMeetupInput, meetupIdFor, newRequestId as newMeetupRequestId,
-  parseMeetups, sameTimeMeetup, visibleNotes, MEETUP_CONFLICT_MESSAGE,
+  parseMeetups, sameTimeMeetup, visibleNotes, meetupToLocalEvent, MEETUP_CONFLICT_MESSAGE,
 } from "../meetups/meetupModel.js";
+import { clashSet, dayList } from "../time.js";
 import { readFreeBusyDoc, computeFreeTime, normalizeFilters, periodRange, basisText, DEFAULT_STALE_DAYS, QUICK_WINDOWS } from "../free/freeTime.js";
 import { buildFreeGrid, buildFreeList, buildUnknownList, pickedRange } from "../free/freeView.js";
 
@@ -77,7 +78,7 @@ export function documentVisibility(doc = globalThis.document) {
   };
 }
 
-export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, addMeetupEvent = null }) {
+export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
   const vis = visibility ?? documentVisibility();
   const engine = share ?? createShareEngine({ server, getEvents });
   const fstore = freeStorage ?? defaultFreeStorage();
@@ -91,7 +92,8 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     meetupSheet: null,       // S-15 약속 확정 시트 { requestId, input, targetUids, basis, warnings, needConfirm, pending, error }
     meetupDetail: null,      // S-16 약속 상세 { meetupId, conflict }
     notes: [],               // 열린 약속 상세의 도착 메모(원본 문서 목록, 화면은 visibleNotes로 거른다)
-    addPrompt: null,         // 확정 직후 "내 일정에도 추가할까요?" { meetup, choice: "add"|"skip" }
+    noteCounts: {},          // 이번 실행에서 약속 상세를 열어 받은 약속의 메모 수 { [meetupId]: n }. 카드는 받은 적 있는 약속에만 수를 보인다(11.2: 카드마다 notes 리스너를 붙이지 않는다)
+    addPrompt: null,        // 확정 직후 "내 일정에도 추가할까요?" { meetup, choice: "add"|"skip" }
     invites: [],             // 방장의 활성 초대. 서버 목록(listInvites)이 기준이고, 이 화면에서 방금 만든 것만 원문 코드(code·codeDisplay)가 붙어 있다(서버는 코드를 다시 주지 않는다)
     join: { code: initialJoinCode, preview: null },
     confirm: null,           // { kind: "leave"|"kick"|"transfer"|"close", uid?, name? }
@@ -150,7 +152,10 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const token = ++notesSeq;
     const live = () => notesSeq === token && watchedRoom === roomId && state.meetupDetail?.meetupId === meetupId;
     offNotes = server.firestore.watchNotes(roomId, meetupId, {
-      onDocs: (rows) => { if (live()) set({ notes: rows }); }, // fromCache 스냅샷도 그대로 반영한다
+      onDocs: (rows) => { // fromCache 스냅샷도 그대로 반영한다
+        if (!live()) return;
+        set({ notes: rows, noteCounts: { ...state.noteCounts, [meetupId]: visibleNotes(rows, engine.nowDate().getTime()).length } });
+      },
       onError: (e, { denied } = {}) => { if (live()) failWatch(roomId, { denied }); },
     });
   }
@@ -190,7 +195,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   function clearRoomState() {
     return {
       detail: null, invites: [], sharePreview: null, shareNote: null, free: freshFree(null, null, screenReader),
-      meetups: freshMeetups(), meetupSheet: null, meetupDetail: null, notes: [], addPrompt: null,
+      meetups: freshMeetups(), meetupSheet: null, meetupDetail: null, notes: [], noteCounts: {}, addPrompt: null,
     };
   }
   const shareError = (code) => ({ code, message: engine.describe(code) });
@@ -675,7 +680,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     addMeetupToMyEvents(meetup) {
       const d = state.detail; const m = meetup ?? state.addPrompt?.meetup;
       if (!d || !m || !addMeetupEvent) return undefined;
-      const r = addMeetupEvent(d.roomId, m);
+      const r = addMeetupEvent(d.roomId, m, { uid: uid() });
       if (state.addPrompt?.meetup?.meetupId === m.meetupId) set({ addPrompt: null });
       return r;
     },
@@ -685,7 +690,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     addUnsentToMyEvents(id) {
       const d = state.detail; const u = d && api.unsentMeetups(d.roomId).find((x) => x.id === id);
       if (!u || !addMeetupEvent) return undefined;
-      const r = addMeetupEvent(d.roomId, { meetupId: u.meetupId, title: u.title, startAt: u.startAt, endAt: u.endAt, placeName: u.placeName, description: u.description, status: "confirmed", version: 1 }, { localOnly: true });
+      const r = addMeetupEvent(d.roomId, { meetupId: u.meetupId, title: u.title, startAt: u.startAt, endAt: u.endAt, placeName: u.placeName, description: u.description, status: "confirmed", version: 1 }, { localOnly: true, uid: uid() });
       engine.discardFailed(id);
       return r;
     },
@@ -704,6 +709,22 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     /** 변경(작성자·방장, DQ-16). 다른 사람이 먼저 바꿨으면 최신 약속을 보여 주고 "다시 바꿀까요?"(11.5). */
     async editMeetup(patch) { return changeMeetup((m, fs) => buildMeetupEdit(m, patch, uid(), { ts: fs.ts, serverTime: fs.serverTime() })); },
     async cancelMeetup() { return changeMeetup((m, fs) => ({ ok: true, doc: buildMeetupCancel(m, uid(), { serverTime: fs.serverTime() }) }), true); },
+    nowMs: () => engine.nowDate().getTime(),
+    /** 이 약속에 연결된 내 로컬 일정(없으면 null). 화면의 "내 일정에 있음/추가" 표시용. */
+    linkedEvent: (meetupId) => getEvents().find((e) => e?.meetupLink?.meetupId === meetupId) ?? null,
+    /** 5.10 "내 일정에 추가"를 눌렀을 때 겹치는 내 일정 수(기존 clashSet 방식, 추가는 허용). 이미 연결돼 있으면 0. */
+    clashCount(m) {
+      if (!m || api.linkedEvent(m.meetupId)) return 0;
+      const cand = meetupToLocalEvent(m, { roomId: state.detail?.roomId, uid: uid(), id: "__candidate__" });
+      const others = dayList(getEvents(), cand.date);
+      return others.filter((e) => clashSet([e, cand]).has(cand)).length;
+    },
+    /** 4.15 [제안]: 약속 카드의 "배경화면에서 숨기기". 기존 hiddenEventIds에 meetupId를 넣는다(snapshot.js가 meetupId로 가린다). */
+    isMeetupHidden: (meetupId) => !!isMeetupHidden?.(meetupId),
+    canHideMeetup: () => typeof setMeetupHidden === "function",
+    hideMeetup(meetupId, hidden) { setMeetupHidden?.(meetupId, !!hidden); set({}); },
+    /** 실시간 연결이 끊겼을 때 "다시 연결"(5.10). 막아 둔 방 리스너를 풀고 다시 붙인다. */
+    reconnect() { blockedRoom = null; detachWatch(); set({}); },
     /** 현재 충돌 안내를 닫는다(최신 값은 리스너가 이미 반영했다). */
     dismissConflict() { if (state.meetupDetail) set({ meetupDetail: { ...state.meetupDetail, conflict: null } }); },
 

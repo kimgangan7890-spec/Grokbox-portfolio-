@@ -15,6 +15,8 @@ import WallpaperNotice from "./components/WallpaperNotice.jsx";
 import MigrationNotice from "./components/MigrationNotice.jsx";
 import { getAppShare, setAppEvents } from "./lib/share/appShare.js";
 import { withTitleShare } from "./lib/share/preview.js";
+import { addLinkedEvent } from "./lib/meetups/meetupModel.js";
+import { isEventHidden, setEventHidden } from "./lib/wallpaperPrivacy.js";
 
 // P0-0 L-1(18.3): 출발 브리지(departureBridge)·공유 받기(shareBridge·확인 컨트롤러)·개발용 모임 탭(MeetingTab·
 // MeetingLivePanel)을 앱 진입점에서 뺐다(REMOVE-1·2·3). scripts/staticCheck.mjs가 번들 그래프를 검사한다.
@@ -117,6 +119,21 @@ export default function App() {
     commit((s) => ({ ...s, events: s.events.map((e) => (e.id === eventId ? withTitleShare(e, roomId, value) : e)) }));
   }, [commit]);
 
+  // MEETUP-2: "내 일정에 추가"를 누를 때만 로컬 일정이 생긴다(자동 추가 없음). 같은 약속은 한 번만(addLinkedEvent). 저장이 먼저고,
+  // appPersistence가 meetupLink가 붙은 일정을 보고 `meetup-linked`로 스냅샷을 다시 쓴다.
+  const addMeetupEvent = useCallback((roomId, meetup, opts = {}) => {
+    let added = false;
+    commit((s) => {
+      const r = addLinkedEvent(s.events, meetup, { roomId, uid: opts.uid ?? null });
+      added = r.added;
+      return r.added ? { ...s, events: r.events } : s;
+    });
+    return { added };
+  }, [commit]);
+  // 4.15 [제안] 약속 카드의 "배경화면에서 숨기기": 기존 hiddenEventIds에 meetupId를 넣는다(snapshot.js가 meetupId로 가린다).
+  const isMeetupHidden = useCallback((meetupId) => isEventHidden(dataRef.current, meetupId), []);
+  const setMeetupHidden = useCallback((meetupId, hidden) => commit((s) => setEventHidden(s, meetupId, hidden)), [commit]);
+
   const setPref = useCallback((name, value) => {
     setPrefs((p) => ({ ...p, [name]: value }));
     store.savePref(name, value);
@@ -155,7 +172,8 @@ export default function App() {
         )}
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
-        {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} share={getAppShare()} getEvents={getEvents} applyTitleShare={applyTitleShare} />}
+        {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} share={getAppShare()} getEvents={getEvents} applyTitleShare={applyTitleShare}
+          addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} />}
       </div>
 

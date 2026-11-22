@@ -20,10 +20,13 @@ export function setEventHidden(state, eventId, hidden) {
   return withWallpaper(state, { ...w, hiddenEventIds: [...ids] });
 }
 export const isEventHidden = (state, eventId) => (wallpaperOf(state).hiddenEventIds ?? []).includes(eventId);
-/** 지워진 일정의 id는 다음 저장 때 목록에서 뺀다. 바뀐 것이 없으면 같은 객체를 돌려준다. */
+/**
+ * 지워진 일정의 id는 다음 저장 때 목록에서 뺀다. 바뀐 것이 없으면 같은 객체를 돌려준다.
+ * 방 약속 카드를 가린 meetupId("m_…", meetupIdFor)는 일정 id가 아니라서 여기서 지우지 않는다(4.15 [제안]).
+ */
 export function pruneHiddenIds(state) {
   const w = wallpaperOf(state), live = new Set((state.events ?? []).map((e) => e.id));
-  const kept = (w.hiddenEventIds ?? []).filter((id) => live.has(id));
+  const kept = (w.hiddenEventIds ?? []).filter((id) => live.has(id) || /^m_/.test(String(id)));
   return kept.length === (w.hiddenEventIds ?? []).length ? state : withWallpaper(state, { ...w, hiddenEventIds: kept });
 }
 /** 더 가리는 쪽인가: 단계가 올라갔거나 가린 일정이 늘었다. */

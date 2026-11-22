@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoomsController } from "../lib/rooms/roomsController.js";
 import { checkRoomName, INVITE_TTL_DAYS, ROOM_NAME_MAX } from "../lib/server/rooms.js";
 import { checkDisplayName } from "../lib/server/users.js";
@@ -6,12 +6,15 @@ import { getSharedServer } from "../lib/server/shared.js";
 import { agoLabel } from "../lib/share/status.js";
 import { getAppEvents, getAppShare } from "../lib/share/appShare.js";
 import FreePanel from "./FreePanel.jsx";
+import MeetupSheet from "./MeetupSheet.jsx";
+import MeetupDetail, { LinkState } from "./MeetupDetail.jsx";
+import { whenText } from "../lib/meetups/meetupText.js";
 
 /*
- * 방 탭: S-10 목록, S-11 만들기, S-12 상세(함께 비는 시간은 FreePanel), S-13 공유 미리보기, S-18 초대, S-19 참여 확인, S-20·S-21 설정·멤버 관리.
- * 약속은 이후 단계(P0-5)라 "준비 중" 자리만 둔다. 상태·동작은 roomsController가 갖는다.
+ * 방 탭: S-10 목록, S-11 만들기, S-12 상세(위 구역 약속 카드, 가운데 함께 비는 시간은 FreePanel), S-13 공유 미리보기, S-15 약속 확정 시트(MeetupSheet),
+ * S-16·S-17 약속 상세·도착 메모(MeetupDetail), S-18 초대, S-19 참여 확인, S-20·S-21 설정·멤버 관리. 상태·동작은 roomsController가 갖는다.
  * share: 공유 엔진(앱 전체가 하나를 같이 쓴다. server를 직접 줄 때는 생략하면 그 서버로 따로 만든다).
- * getEvents·applyTitleShare: 내 로컬 일정 읽기와 일정별 제목 공개 덮어쓰기 저장(App이 넘긴다).
+ * getEvents·applyTitleShare·addMeetupEvent·isMeetupHidden·setMeetupHidden: 내 로컬 일정 읽기·저장(App이 넘긴다). 방 약속 목록의 roomCache 연결(onRoomMeetups)은 5/5.
  */
 
 const VIS = { busy: "바쁨만", title: "제목 공개" };
@@ -19,7 +22,7 @@ const STOP_TEXT = "이 방에서 내 바쁜 시간과 공개 제목이 지워져
 const fmtDate = (iso) => { const t = Date.parse(iso); if (Number.isNaN(t)) return ""; const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
 
 /** server를 안 주면 앱이 방 탭을 처음 열 때 진짜 서버 연결(sdk)을 만든다(공유 엔진과 같은 연결). */
-export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null }) {
+export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
   const [srv, setSrv] = useState(server);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
@@ -31,11 +34,19 @@ export default function RoomsTab({ server = null, initialJoinCode = "", copy = n
   if (loadError) return <section><p className="banner warn" role="alert">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p></section>;
   if (!srv) return <section><p className="empty">불러오는 중…</p></section>;
   const engine = share ?? (server ? undefined : getAppShare());
-  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} />;
+  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} />;
 }
 
-function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare }) {
-  const ctl = useMemo(() => createRoomsController({ server, initialJoinCode, share, getEvents, applyTitleShare }), [server, initialJoinCode, share]); // eslint-disable-line react-hooks/exhaustive-deps
+function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare, addMeetupEvent, isMeetupHidden, setMeetupHidden }) {
+  // App이 넘기는 콜백은 렌더마다 새로 만들어질 수 있어 ref로 읽는다(컨트롤러·리스너를 다시 만들지 않는다).
+  const cb = useRef({});
+  cb.current = { addMeetupEvent, isMeetupHidden, setMeetupHidden };
+  const ctl = useMemo(() => createRoomsController({
+    server, initialJoinCode, share, getEvents, applyTitleShare,
+    addMeetupEvent: addMeetupEvent ? (...x) => cb.current.addMeetupEvent?.(...x) : null,
+    isMeetupHidden: isMeetupHidden ? (id) => cb.current.isMeetupHidden?.(id) : null,
+    setMeetupHidden: setMeetupHidden ? (id, h) => cb.current.setMeetupHidden?.(id, h) : null,
+  }), [server, initialJoinCode, share]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => ctl.start(), [ctl]);
   const state = useSyncExternalStore(ctl.subscribe, ctl.getState);
   return <RoomsView state={state} actions={ctl} copy={copy ?? defaultCopy} />;
@@ -237,8 +248,7 @@ function RoomDetail({ s, a, copy }) {
       <ShareNotices s={s} a={a} roomId={d.roomId} />
       {s.shareNote && <p className="note" data-testid="share-note">{s.shareNote}</p>}
       {!closed && <MyShare s={s} a={a} />}
-      <h2>다음 약속</h2>
-      <p className="empty" data-testid="placeholder-meetups">준비 중이에요.</p>
+      <MeetupSection s={s} a={a} closed={closed} />
       <h2>함께 비는 시간</h2>
       {closed ? <p className="empty" data-testid="free-closed">닫힌 방에서는 빈 시간을 볼 수 없어요.</p> : <FreePanel s={s} a={a} copy={copy} />}
       <h2>멤버</h2>
@@ -257,6 +267,91 @@ function RoomDetail({ s, a, copy }) {
         <button onClick={() => a.go("settings")}>방 설정</button>
       </div>
     </section>
+  );
+}
+
+const UPCOMING_MAX = 3; // 5.10: 다가오는 확정 약속 최대 3개
+
+/** 약속 카드 한 장(5.10). placeName은 글자로만 그린다: URL이어도 링크로 만들지 않는다(MEETUP-1 규칙 3). */
+function MeetupCard({ m, a, s, closed }) {
+  const cancelled = m.status === "cancelled";
+  const count = s.noteCounts[m.meetupId];
+  return (
+    <li className="task-item" data-testid="meetup-card" data-meetup-id={m.meetupId} data-status={m.status} style={cancelled ? { opacity: 0.6 } : undefined}>
+      <button className="link" onClick={() => a.openMeetup(m.meetupId)}>{m.title}</button>
+      {cancelled && <span className="chip warn">취소</span>}
+      {!cancelled && m.version > 1 && <span className="chip">변경됨 v{m.version}</span>}
+      <span className="muted" data-testid="meetup-card-when">{whenText(m.startAt, m.endAt)}</span>
+      {m.placeName && <span data-testid="meetup-card-place">{m.placeName}</span>}
+      {count != null && !cancelled && <span className="chip" data-testid="meetup-card-notes">도착 메모 {count}</span>}
+      <LinkState m={m} a={a} />
+    </li>
+  );
+}
+
+/** S-12 위 구역(5.10): 다가오는 확정 약속 최대 3개, 전송 대기·보내지 못한 약속, 지난·취소 약속은 접어 둔다. 닫힌 방이면 확정 버튼을 숨긴다. */
+function MeetupSection({ s, a, closed }) {
+  const v = a.meetupView();
+  const [showPast, setShowPast] = useState(false);
+  const shown = v.upcoming.slice(0, UPCOMING_MAX);
+  const folded = [...v.cancelled, ...v.past].sort((x, y) => y.endAt - x.endAt);
+  const hasAny = shown.length || v.pending.length || v.unsent.length;
+  return (
+    <div data-testid="meetup-section">
+      <h2>다음 약속</h2>
+      {!v.connected && (
+        <p className="banner warn" role="status" data-testid="meetups-offline">
+          실시간 연결이 끊겼어요 · <button className="small" onClick={() => a.reconnect()}>다시 연결</button>
+        </p>
+      )}
+      {!hasAny && <p className="empty" data-testid="meetups-empty">아직 정한 약속이 없어요. 비는 시간을 눌러 정해 보세요</p>}
+      <ul className="task-list" data-testid="meetup-list">
+        {shown.map((m) => <MeetupCard key={m.meetupId} m={m} a={a} s={s} closed={closed} />)}
+      </ul>
+      {v.upcoming.length > UPCOMING_MAX && <p className="note" data-testid="meetups-more">다가오는 약속이 {v.upcoming.length - UPCOMING_MAX}개 더 있어요. 지난 약속 보기 아래에서 볼 수 있어요.</p>}
+      {v.pending.map((p) => (
+        <p key={p.requestId} className="banner" role="status" data-testid="meetup-pending">
+          전송 대기 · 다른 멤버에게는 아직 보이지 않아요: {p.title} ({whenText(p.startAt, p.endAt)})
+        </p>
+      ))}
+      {v.unsent.map((u) => (
+        <div key={u.id} className="banner warn" role="status" data-testid="meetup-unsent">
+          보내지 못한 약속: {u.title} ({whenText(u.startAt, u.endAt)}) · 방이 닫혔어요. 내 일정에만 추가할까요?{" "}
+          <button className="small" onClick={() => a.addUnsentToMyEvents(u.id)}>내 일정에만 추가</button>{" "}
+          <button className="small" onClick={() => a.discardUnsent(u.id)}>버리기</button>
+        </div>
+      ))}
+      {s.addPrompt && <AddPrompt s={s} a={a} />}
+      {closed && <p className="note" data-testid="meetups-closed">닫힌 방에서는 약속을 정하거나 바꿀 수 없어요.</p>}
+      <button className="link" aria-expanded={showPast} data-testid="meetup-past-toggle" onClick={() => { const next = !showPast; setShowPast(next); if (next && !v.pastLoaded) void a.loadPastMeetups(); }}>
+        지난 약속 보기
+      </button>
+      {showPast && (
+        <ul className="task-list" data-testid="meetup-past">
+          {!folded.length && <li className="empty">지난 약속이 없어요</li>}
+          {folded.map((m) => <MeetupCard key={m.meetupId} m={m} a={a} s={s} closed={closed} />)}
+        </ul>
+      )}
+      {s.meetupSheet && <MeetupSheet s={s} a={a} />}
+      {s.meetupDetail && <MeetupDetail s={s} a={a} />}
+    </div>
+  );
+}
+
+/** 4.10 5단계: 확정한 사람에게 "내 일정에도 추가할까요?"(기본 선택 "추가"). 누른 뒤에만 로컬 일정이 생긴다. */
+function AddPrompt({ s, a }) {
+  const p = s.addPrompt;
+  const clash = a.clashCount(p.meetup);
+  return (
+    <div className="panel" role="alertdialog" aria-label="내 일정에 추가" data-testid="meetup-add-prompt">
+      <p><strong>약속을 정했어요.</strong> 내 일정에도 추가할까요?</p>
+      <div className="seg" role="group" aria-label="내 일정에 추가">
+        <button type="button" aria-pressed={p.choice === "add"} onClick={() => a.setAddChoice("add")}>추가</button>
+        <button type="button" aria-pressed={p.choice === "skip"} onClick={() => a.setAddChoice("skip")}>추가 안 함</button>
+      </div>
+      {p.choice === "add" && clash > 0 && <p className="note" data-testid="meetup-add-clash">겹치는 일정이 있어요. 추가는 할 수 있어요.</p>}
+      <div className="actions"><button className="primary" onClick={() => a.resolveAddPrompt()}>확인</button></div>
+    </div>
   );
 }
 

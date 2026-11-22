@@ -58,8 +58,9 @@ describe("S-10 방 목록 · S-11 방 만들기", () => {
     expect(m.ctl.getState().screen).toBe("detail");
     expect(h).toContain("독서모임");
     expect(h).toContain("내 시간표는 아직 공유되지 않았어요");
-    expect(h).toContain('data-testid="placeholder-meetups"'); expect(h).toContain('data-testid="free-alone"'); // 3/4: 빈 시간 자리표시는 실제 구역으로 바뀌었다(공유 중인 다른 멤버가 없으면 안내)
-    expect(h).toContain("준비 중이에요.");
+    expect(h).toContain('data-testid="free-alone"'); // 3/4: 빈 시간 자리표시는 실제 구역으로 바뀌었다(공유 중인 다른 멤버가 없으면 안내)
+    expect(h).not.toContain("placeholder-meetups"); expect(h).not.toContain("준비 중이에요."); // P0-5 4/5: 약속 자리표시는 실제 구역(빈 상태)으로 바뀌었다
+    expect(h).toContain("아직 정한 약속이 없어요. 비는 시간을 눌러 정해 보세요");
     expect(h).toContain("나 (나)"); expect(h).toContain("방장");
     expect(m.ctl.getState().rooms.map((r) => r.name)).toEqual(["독서모임"]);
   });

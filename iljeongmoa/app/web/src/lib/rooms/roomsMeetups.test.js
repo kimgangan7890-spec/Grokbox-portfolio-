@@ -172,7 +172,7 @@ describe("약속 확정(4.10 4~5단계)", () => {
     expect(unsent.map((u) => u.title)).toEqual(["저녁 약속"]);
     t.ctl.addUnsentToMyEvents(unsent[0].id);
     expect(t.calls).toHaveLength(1);
-    expect(t.calls[0].opts).toEqual({ localOnly: true });
+    expect(t.calls[0].opts).toEqual({ localOnly: true, uid: ME.uid });
     expect(t.ctl.meetupView().unsent).toEqual([]);
   });
 });
