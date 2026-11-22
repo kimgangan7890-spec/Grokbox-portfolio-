@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RoomsView } from "./RoomsTab.jsx";
+import { RoomsView, MeetupSection } from "./RoomsTab.jsx";
 import { createRoomsController } from "../lib/rooms/roomsController.js";
 import { createShareEngine } from "../lib/share/shareEngine.js";
 import { createMemoryStorage } from "../lib/share/outbox.js";
@@ -59,9 +59,39 @@ describe("위 구역 카드(5.10)", () => {
     await t.put(`rooms/${t.roomId}/meetups/x1`, meetupDoc({ title: "취소된것", status: "cancelled", version: 2, ...at(28, 10) }));
     const h = html(t.ctl);
     expect(count(h, 'data-testid="meetup-card"')).toBe(3);
-    expect(h).toContain("다가오는 약속이 1개 더");
+    expect(h).toContain("다가오는 약속 더 보기 (1개)");
     expect(h).not.toContain("취소된것"); // 지난 약속 보기 안에 접힘
     expect(t.ctl.meetupView().cancelled.map((m) => m.title)).toEqual(["취소된것"]);
+  });
+
+  it("다가오는 확정 5개: 처음엔 3개, '더 보기'를 펴면 5개 모두, 지난·취소 목록과는 따로다", async () => {
+    const t = await boot();
+    for (let i = 0; i < 5; i++) await t.put(`rooms/${t.roomId}/meetups/c${i}`, meetupDoc({ title: `확정${i}`, ...at(24 + i, 10) }));
+    await t.put(`rooms/${t.roomId}/meetups/x1`, meetupDoc({ title: "취소된것", status: "cancelled", version: 2, ...at(29, 10) }));
+    const render = (extra) => renderToStaticMarkup(createElement(MeetupSection, { s: t.ctl.getState(), a: t.ctl, closed: false, ...extra }));
+    const folded = render();
+    expect(count(folded, 'data-testid="meetup-card"')).toBe(3);
+    expect(folded).toContain("확정0");
+    expect(folded).toContain("확정2");
+    expect(folded).not.toContain("확정3");
+    expect(folded).not.toContain("확정4");
+    expect(folded).toContain('data-testid="meetups-more"');
+    expect(folded).toContain("다가오는 약속 더 보기 (2개)");
+    const open = render({ defaultShowAllUpcoming: true });
+    expect(count(open, 'data-testid="meetup-card"')).toBe(5);
+    for (let i = 0; i < 5; i++) expect(open).toContain(`확정${i}`);
+    expect(open).toContain("다가오는 약속 접기");
+    expect(open).not.toContain("취소된것");
+    const v = t.ctl.meetupView();
+    expect(v.upcoming.map((m) => m.title)).toEqual(["확정0", "확정1", "확정2", "확정3", "확정4"]);
+    const foldedTitles = [...v.cancelled, ...v.past].map((m) => m.title);
+    expect(foldedTitles).toEqual(["취소된것"]);
+  });
+
+  it("다가오는 확정이 3개 이하면 '더 보기'가 없다", async () => {
+    const t = await boot();
+    for (let i = 0; i < 3; i++) await t.put(`rooms/${t.roomId}/meetups/c${i}`, meetupDoc({ title: `확정${i}`, ...at(24 + i, 10) }));
+    expect(html(t.ctl)).not.toContain('data-testid="meetups-more"');
   });
 
   it("취소 약속은 상세에서 취소 상태·메모 불가 안내로 그린다", async () => {

@@ -295,10 +295,11 @@ function MeetupCard({ m, a, s, closed }) {
 }
 
 /** S-12 위 구역(5.10): 다가오는 확정 약속 최대 3개, 전송 대기·보내지 못한 약속, 지난·취소 약속은 접어 둔다. 닫힌 방이면 확정 버튼을 숨긴다. */
-function MeetupSection({ s, a, closed }) {
+export function MeetupSection({ s, a, closed, defaultShowAllUpcoming = false }) {
   const v = a.meetupView();
   const [showPast, setShowPast] = useState(false);
-  const shown = v.upcoming.slice(0, UPCOMING_MAX);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(defaultShowAllUpcoming);
+  const shown = showAllUpcoming ? v.upcoming : v.upcoming.slice(0, UPCOMING_MAX);
   const folded = [...v.cancelled, ...v.past].sort((x, y) => y.endAt - x.endAt);
   const hasAny = shown.length || v.pending.length || v.unsent.length;
   return (
@@ -313,7 +314,11 @@ function MeetupSection({ s, a, closed }) {
       <ul className="task-list" data-testid="meetup-list">
         {shown.map((m) => <MeetupCard key={m.meetupId} m={m} a={a} s={s} closed={closed} />)}
       </ul>
-      {v.upcoming.length > UPCOMING_MAX && <p className="note" data-testid="meetups-more">다가오는 약속이 {v.upcoming.length - UPCOMING_MAX}개 더 있어요. 지난 약속 보기 아래에서 볼 수 있어요.</p>}
+      {v.upcoming.length > UPCOMING_MAX && (
+        <button className="link" aria-expanded={showAllUpcoming} data-testid="meetups-more" onClick={() => setShowAllUpcoming(!showAllUpcoming)}>
+          {showAllUpcoming ? "다가오는 약속 접기" : `다가오는 약속 더 보기 (${v.upcoming.length - UPCOMING_MAX}개)`}
+        </button>
+      )}
       {v.pending.map((p) => (
         <p key={p.requestId} className="banner" role="status" data-testid="meetup-pending">
           전송 대기 · 다른 멤버에게는 아직 보이지 않아요: {p.title} ({whenText(p.startAt, p.endAt)})
