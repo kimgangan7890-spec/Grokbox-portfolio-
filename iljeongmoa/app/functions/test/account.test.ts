@@ -4,12 +4,14 @@ import { getFirestore } from "firebase-admin/firestore";
 import { ACCOUNT_DELETION_RECORD_DAYS, handleDeleteAccount, REAUTH_WINDOW_MS, type AccountDeps } from "../src/account";
 import { ServerError } from "../src/errors";
 import { handleLeaveRoom, handleRemoveMember } from "../src/roomAdmin";
+import { handleMemberWritten } from "../src/sharingCount";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, type CallContext } from "../src/rooms";
 
 /** 에뮬레이터용. AUTH-3 ①②, 4.17 계정 삭제, 9.9 둘째 기준. Auth는 주입한 모의를 쓴다. */
 let db: FirebaseFirestore.Firestore;
 let n = 0;
-const uniq = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
+const RUN = Math.random().toString(36).slice(2, 8); // 실행마다 고유한 접두어(같은 에뮬레이터 재실행 격리)
+const uniq = () => `${RUN}${Date.now().toString(36)}${(n++).toString(36)}`;
 const NOW = () => new Date();
 const ctx = (uid: string, authTime: number | null = Math.floor(Date.now() / 1000)): CallContext => ({ uid, app: { appId: "test-app" }, ip: null, authTime });
 const reqId = () => `req-${uniq()}-abcdefgh`;
@@ -35,8 +37,9 @@ async function mkRoom(owner: string, name: string, members: string[] = []) {
   return roomId;
 }
 
-/** 경로에 문자열이 들어간 문서(빈 부모 문서 포함)를 재귀로 모두 찾는다. */
-async function pathsWith(needle: string): Promise<string[]> {
+/** 이 테스트가 만든 범위(users/{me}, accountDeletions/{me}, 이 world의 방들)만 재귀로 훑어, 경로에 내 uid가 들어간 문서(빈 부모 문서 포함)를 찾는다. */
+async function pathsWith(w: World): Promise<string[]> {
+  const needle = w.me;
   const found: string[] = [];
   const walkDoc = async (ref: FirebaseFirestore.DocumentReference) => {
     if (ref.path.includes(needle)) found.push(ref.path);
@@ -45,8 +48,12 @@ async function pathsWith(needle: string): Promise<string[]> {
   const walkCol = async (col: FirebaseFirestore.CollectionReference) => {
     for (const d of await col.listDocuments()) await walkDoc(d);
   };
-  for (const c of await db.listCollections()) await walkCol(c);
-  return found;
+  for (const root of [`users/${w.me}`, `accountDeletions/${w.me}`, ...[w.A, w.B, w.C, w.D, w.E].map((r) => `rooms/${r}`)]) {
+    const ref = db.doc(root);
+    // 루트는 listDocuments를 거치지 않으므로, 문서도 하위 컬렉션도 없으면 건너뛴다(DB 전체 훑기와 같은 결과).
+    if ((await ref.get()).exists || (await ref.listCollections()).length > 0) await walkDoc(ref);
+  }
+  return found.sort();
 }
 
 interface World { me: string; x: string; y: string; owner: string; A: string; B: string; C: string; D: string; E: string; meetups: string[] }
@@ -87,7 +94,7 @@ const mkDeps = (extra: Partial<AccountDeps> = {}): AccountDeps & { auth: { delet
 
 async function expectFullyDeleted(w: World) {
   // 9.9 둘째 기준 / AUTH-3 ①: uid가 경로에 들어간 문서는 진행 기록 하나뿐이다.
-  expect(await pathsWith(w.me)).toEqual([`accountDeletions/${w.me}`]);
+  expect(await pathsWith(w)).toEqual([`accountDeletions/${w.me}`]);
   for (const path of w.meetups) {
     const m = await get(path);
     if (!m) continue;
@@ -110,7 +117,7 @@ beforeAll(() => { if (!getApps().length) initializeApp({ projectId: "demo-ilmoa"
 describe("AUTH-3 deleteAccount", () => {
   it("방 3개 멤버·메모·약속이 있는 사용자가 삭제를 끝내면 uid 경로가 진행 기록 하나뿐이고 약속 createdBy는 deleted다", async () => {
     const w = await world();
-    expect(await pathsWith(w.me)).not.toEqual([]);
+    expect(await pathsWith(w)).not.toEqual([]);
     const d = mkDeps();
     expect(await handleDeleteAccount(d, ctx(w.me), plansOf(w))).toEqual({ alreadyDone: false });
     await expectFullyDeleted(w);
@@ -150,13 +157,13 @@ describe("AUTH-3 deleteAccount", () => {
 
   it("재인증이 없거나 오래됐으면 REAUTH_REQUIRED이고 아무 문서도 바뀌지 않는다", async () => {
     const w = await world();
-    const before = await pathsWith(w.me);
+    const before = await pathsWith(w);
     const old = Math.floor((Date.now() - REAUTH_WINDOW_MS - 60_000) / 1000);
     for (const t of [null, old]) {
       const e = await fail(handleDeleteAccount(mkDeps(), ctx(w.me, t), plansOf(w)));
       expect(e.code).toBe("REAUTH_REQUIRED");
     }
-    expect(await pathsWith(w.me)).toEqual(before);
+    expect(await pathsWith(w)).toEqual(before);
     expect(await exists(`accountDeletions/${w.me}`)).toBe(false);
     expect((await get(`rooms/${w.A}`))!.ownerUid).toBe(w.me);
   });
@@ -229,5 +236,58 @@ describe("AUTH-3 deleteAccount", () => {
       expect(v.revoked).toBe(true);
     }
     expect((await get(`rooms/${w.A}/bans/${w.y}`))!.bannedBy).toBe("deleted");
+  });
+
+  it("보안: 요청에 다른 사용자 uid를 넣으면 거절되고 그 사용자의 문서·Auth는 그대로다", async () => {
+    const w = await world();
+    const victim = await mkUser("피해자");
+    await db.doc(`users/${victim}/usage/2026-11`).set({ count: 1 });
+    for (const field of ["uid", "targetUid", "userId"]) {
+      const d = mkDeps();
+      const e = await fail(handleDeleteAccount(d, ctx(w.me), { [field]: victim, ...plansOf(w) }));
+      expect(e.code).toBe("INVALID_ARGUMENT");
+      expect(d.auth.deleteUser).not.toHaveBeenCalled();
+    }
+    expect(await exists(`accountDeletions/${victim}`)).toBe(false);
+    expect(await exists(`accountDeletions/${w.me}`)).toBe(false);
+    expect(await exists(`users/${victim}`)).toBe(true);
+    expect(await exists(`users/${victim}/usage/2026-11`)).toBe(true);
+  });
+
+  it("보안: 호출자가 남의 방 계획이나 남의 uid(toUid)를 넣어도 호출자 자신만 처리되고 남의 방·계정은 그대로다", async () => {
+    const w = await world();
+    const victim = await mkUser("피해자");
+    const vRoom = await mkRoom(victim, "피해자방", [w.x]);
+    const attacker = await mkUser("공격자");
+    const d = mkDeps();
+    // 남의 방에 대한 닫기·이전 계획: 호출자가 방장이 아니므로 무시된다.
+    expect(await handleDeleteAccount(d, ctx(attacker), { ownerPlans: [{ roomId: vRoom, action: "close" }, { roomId: w.A, action: "transfer", toUid: victim }] })).toEqual({ alreadyDone: false });
+    expect(d.auth.deleteUser).toHaveBeenCalledTimes(1);
+    expect(d.auth.deleteUser).toHaveBeenCalledWith(attacker);
+    expect((await get(`rooms/${vRoom}`))!.status).toBe("active");
+    expect((await get(`rooms/${vRoom}`))!.ownerUid).toBe(victim);
+    expect((await get(`rooms/${w.A}`))!.ownerUid).toBe(w.me);
+    expect(await exists(`users/${victim}`)).toBe(true);
+    expect(await exists(`accountDeletions/${victim}`)).toBe(false);
+    expect(await exists(`users/${attacker}`)).toBe(false);
+    expect(await exists(`rooms/${vRoom}/members/${w.x}`)).toBe(true);
+  });
+
+  it("삭제 뒤 sharingCount: 공유 중이던 멤버가 삭제되고 member 쓰기 트리거를 처리하면 방의 sharingCount가 1 줄어든다", async () => {
+    const w = await world();
+    const on = { sharing: { state: "on", visibility: "busy", generation: 1, publishedAt: new Date() } };
+    await db.doc(`rooms/${w.A}/members/${w.me}`).set(on, { merge: true });
+    await db.doc(`rooms/${w.A}/members/${w.x}`).set(on, { merge: true });
+    const before = (await db.doc(`rooms/${w.A}/members/${w.me}`).get()).data();
+    await handleMemberWritten(db, w.A, undefined, before); // 공유 시작 이벤트(트리거 흉내)
+    expect((await get(`rooms/${w.A}`))!.sharingCount).toBe(2);
+    await handleDeleteAccount(mkDeps(), ctx(w.me), plansOf(w));
+    expect(await exists(`rooms/${w.A}/members/${w.me}`)).toBe(false);
+    // 삭제된 멤버 문서 이벤트를 트리거 핸들러에 넘긴다(index.ts onMemberWritten과 같은 호출).
+    const out = await handleMemberWritten(db, w.A, before, undefined);
+    expect(out).toMatchObject({ skipped: false, sharingCount: 1 });
+    expect((await get(`rooms/${w.A}`))!.sharingCount).toBe(1);
+    await handleMemberWritten(db, w.A, before, undefined); // 같은 이벤트 재처리도 같은 값(멱등)
+    expect((await get(`rooms/${w.A}`))!.sharingCount).toBe(1);
   });
 });

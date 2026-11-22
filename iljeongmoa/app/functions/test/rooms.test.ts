@@ -313,7 +313,8 @@ describe("ROOM-2 규칙 5: 초대 시도 제한", () => {
     expect(roomId).toBeTruthy();
     const u = await mkUser();
     const ip = randIp();
-    const T0 = new Date("2026-11-22T03:00:00Z");
+    // 실행마다 고유한 시각(같은 에뮬레이터 재실행 격리). 문서는 uid·ip 해시 키로 직접 찾는다.
+    const T0 = new Date(Date.UTC(2031, 0, 1) + Math.floor(Math.random() * 1e8) * 1000);
     const d = { now: () => T0 };
     await fail(join(u, WRONG, d, { ip }));
     await fail(handlePreviewInvite(deps(d), ctx(u, { ip }), { code: WRONG }));
@@ -322,7 +323,8 @@ describe("ROOM-2 규칙 5: 초대 시도 제한", () => {
     expect(text).not.toContain(u);
     expect(text).not.toContain(ip);
     expect(text).not.toContain(owner);
-    const mine = docs.filter((x) => x.data().updatedAt?.toMillis() === T0.getTime());
+    const myIds = [rateDocId(DEV_SALT, "uid", u), rateDocId(DEV_SALT, "ip", ip)];
+    const mine = docs.filter((x) => myIds.includes(x.id));
     expect(mine.length).toBe(2); // uid 키, ip 키
     for (const x of mine) {
       expect(x.id).toMatch(/^[0-9a-f]{64}$/);

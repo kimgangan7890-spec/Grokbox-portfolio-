@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { CLOSED_ROOM_RETENTION_DAYS, handlePurgeClosedRooms } from "../src/purge";
+import { CLOSED_ROOM_RETENTION_DAYS, EXPIRED_INVITE_RETENTION_DAYS, handlePurgeClosedRooms, handlePurgeExpiredInvites } from "../src/purge";
 
 /** 에뮬레이터용. purgeClosedRooms 본체(9.6 방 닫기 행). onSchedule 래퍼는 부르지 않고 본체만 시험한다. */
 let db: FirebaseFirestore.Firestore;
@@ -69,5 +69,36 @@ describe("purgeClosedRooms", () => {
     expect((await handlePurgeClosedRooms(db, now, 1)).purged).toBe(1);
     expect((await handlePurgeClosedRooms(db, now, 1)).purged).toBe(1);
     for (const r of [...rs, ...more]) expect(await exists(`rooms/${r.roomId}`)).toBe(false);
+  });
+});
+
+describe("purgeExpiredInvites (9.7 초대 만료 + 7일)", () => {
+  const mkInvite = async (expiresAt: Date) => {
+    const id = `inv-${uniq()}`;
+    await db.doc(`invites/${id}`).set({ roomId: `r-${uniq()}`, createdBy: "u1", revoked: false, expiresAt });
+    return `invites/${id}`;
+  };
+
+  it("만료 7일이 지난 초대는 지우고, 7일 안에 만료된 초대와 아직 유효한 초대는 남긴다", async () => {
+    const now = new Date();
+    const old = await mkInvite(new Date(now.getTime() - (EXPIRED_INVITE_RETENTION_DAYS + 1) * DAY));
+    const old2 = await mkInvite(new Date(now.getTime() - 30 * DAY));
+    const within = await mkInvite(new Date(now.getTime() - (EXPIRED_INVITE_RETENTION_DAYS - 1) * DAY));
+    const justExpired = await mkInvite(new Date(now.getTime() - 60_000));
+    const valid = await mkInvite(new Date(now.getTime() + 3 * DAY));
+    const out = await handlePurgeExpiredInvites(db, now);
+    expect(out.purged).toBeGreaterThanOrEqual(2);
+    for (const p of [old, old2]) expect(await exists(p)).toBe(false);
+    for (const p of [within, justExpired, valid]) expect(await exists(p)).toBe(true);
+  });
+
+  it("두 번 돌려도 오류가 없고, 한 번에 최대 N개만 처리하고 나머지는 다음 실행이 처리한다", async () => {
+    const now = new Date();
+    await handlePurgeExpiredInvites(db, now); // 다른 테스트가 남긴 대상을 먼저 비운다
+    const ps = [await mkInvite(new Date(now.getTime() - 20 * DAY)), await mkInvite(new Date(now.getTime() - 21 * DAY))];
+    expect((await handlePurgeExpiredInvites(db, now, 1)).purged).toBe(1);
+    expect((await handlePurgeExpiredInvites(db, now, 1)).purged).toBe(1);
+    expect((await handlePurgeExpiredInvites(db, now)).purged).toBe(0);
+    for (const p of ps) expect(await exists(p)).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { handleMemberWritten } from "./sharingCount";
 import { handleMeetupWritten } from "./meetupSummary";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { handlePurgeClosedRooms } from "./purge";
+import { handlePurgeClosedRooms, handlePurgeExpiredInvites } from "./purge";
 import { handleCreateInvite, handleCreateRoom, handleJoinRoom, handlePreviewInvite, type CallContext, type RoomDeps } from "./rooms";
 
 export { createRenameStore };
@@ -102,6 +102,11 @@ export const onMeetupWritten = onDocumentWritten({ document: "rooms/{roomId}/mee
 // 하루에 한 번. 본체 handlePurgeClosedRooms는 멱등이라 재시도해도 안전하다. TODO(DQ-35): 배포·리전 확정 뒤 스케줄 확인.
 export const purgeClosedRooms = onSchedule({ schedule: "every 24 hours", region: opts.region, timeoutSeconds: 540 }, async () => {
   await handlePurgeClosedRooms(getFirestore(), new Date());
+});
+
+// ---------- 만료 초대 정리 (P0-7 y1, 9.7 초대 만료 + 7일) ----------
+export const purgeExpiredInvites = onSchedule({ schedule: "every 24 hours", region: opts.region, timeoutSeconds: 540 }, async () => {
+  await handlePurgeExpiredInvites(getFirestore(), new Date());
 });
 
 // ---------- 계정 삭제 (P0-7, AUTH-3). 서버가 모두 처리한다. 실패하면 Auth가 남아 있어 사용자가 다시 부를 수 있다(재인증 포함). ----------
