@@ -35,12 +35,16 @@ export function createMockBackends({ user = null } = {}) {
     return rows;
   };
   const take = (k) => { const e = fail[k]; fail[k] = null; if (e) throw e; };
+  const reauth = { fresh: false }; // 최근 재인증 표시(서버 auth_time 검사 흉내)
 
   const authBackend = {
     onAuthStateChanged(cb) { listeners.add(cb); cb(current); return () => listeners.delete(cb); },
     async signInWithGoogleIdToken(idToken) { log.auth.push(["idToken", idToken]); take("signIn"); current = { uid: `uid-${idToken}`, displayName: "구글 이름", email: "secret@example.com" }; notify(); return current; },
     async signInWithGooglePopup() { log.auth.push(["popup"]); take("signIn"); current = { uid: "uid-popup", displayName: "구글 이름", email: "secret@example.com" }; notify(); return current; },
     async signOut() { log.auth.push(["signOut"]); current = null; notify(); },
+    // 재인증(계정 삭제). 성공하면 최근 재인증 표시가 켜진다(expireReauth로 끈다). 실패는 failNext("signIn", 오류).
+    async reauthenticateWithGooglePopup() { log.auth.push(["reauthPopup"]); take("signIn"); reauth.fresh = true; },
+    async reauthenticateWithGoogleIdToken(idToken) { log.auth.push(["reauthIdToken", idToken]); take("signIn"); reauth.fresh = true; },
     async getIdToken() { return current ? `token-${current.uid}` : null; },
   };
 
@@ -119,6 +123,8 @@ export function createMockBackends({ user = null } = {}) {
     setUser: (u) => { current = u; notify(); },
     /** 테스트가 서버 쪽 상태를 만지는 손잡이 */
     docs, results,
+    /** 재인증 표시 읽기·끄기(5분이 지난 것을 흉내). */
+    reauthFresh: () => reauth.fresh, expireReauth: () => { reauth.fresh = false; },
     /** 지금 붙어 있는 컬렉션 리스너 수와 경로 */
     watchCount: () => collWatchers.size,
     watchPaths: () => [...collWatchers].map((w) => w.path),
@@ -227,6 +233,34 @@ export function installMockRooms(backends, { maxMembers = 30, maxRoomsPerUser = 
     if (String(d.confirmName).normalize("NFC").trim() !== r.name) throw fbErr("invalid-argument", "INVALID_ARGUMENT", { reason: "CONFIRM_NAME_MISMATCH" });
     const already = r.status === "closed"; closeIt(d.roomId);
     return { roomId: d.roomId, closed: true, alreadyClosed: already };
+  };
+  // 계정 삭제(서버 account.ts 흉내): 재인증 → 방장 방 계획 검사 → 이전·닫기 → 모든 방에서 나가기 → 약속 익명화 → users 삭제 → Auth 삭제(로그아웃 알림).
+  // 아무것도 바꾸기 전에 검사를 모두 끝낸다(서버와 같다).
+  results.deleteAccount = (d) => {
+    const uid = uidOf();
+    if (!backends.reauthFresh()) throw fbErr("failed-precondition", "REAUTH_REQUIRED");
+    const plans = new Map((d?.ownerPlans ?? []).map((p) => [p.roomId, p]));
+    const ownedRooms = myRooms(uid).map((k) => k.split("/").pop()).filter((id) => room(id)?.status === "active" && room(id).ownerUid === uid);
+    const needing = ownedRooms.filter((id) => memberUids(id).length > 1);
+    const missing = needing.filter((id) => !plans.has(id));
+    if (missing.length) throw fbErr("failed-precondition", "OWNER_PLAN_REQUIRED", { roomIds: missing });
+    for (const id of needing) { const p = plans.get(id); if (p.action === "transfer" && (p.toUid === uid || !member(id, p.toUid))) throw fbErr("failed-precondition", "FAILED_PRECONDITION"); }
+    for (const id of ownedRooms) {
+      const p = plans.get(id);
+      if (p?.action === "transfer") results.transferOwnership({ roomId: id, toUid: p.toUid }); else closeIt(id);
+    }
+    for (const k of [...docs.keys()]) {
+      const m = k.match(/^rooms\/([^/]+)\/members\/([^/]+)$/);
+      if (m && m[2] === uid) { drop(m[1], uid); if (room(m[1]).ownerUid === uid) room(m[1]).ownerUid = "deleted"; }
+    }
+    for (const [k, v] of docs) if (/^rooms\/[^/]+\/meetups\/[^/]+$/.test(k)) {
+      if (v.createdBy === uid) v.createdBy = "deleted";
+      if (v.updatedBy === uid) v.updatedBy = "deleted";
+      if (Array.isArray(v.targetUids)) v.targetUids = v.targetUids.filter((u) => u !== uid);
+    }
+    for (const k of [...docs.keys()]) if (k === `users/${uid}` || k.startsWith(`users/${uid}/`)) docs.delete(k);
+    backends.setUser(null);
+    return { deleted: true };
   };
   results.revokeInvite = (d) => {
     owned(d.roomId, uidOf());

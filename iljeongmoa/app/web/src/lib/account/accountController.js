@@ -3,12 +3,13 @@
  *  - server: createServer 결과 또는 모의({ auth }). engine: 공유 엔진. meetupSync: 방 약속 캐시 연결(onSignedOut).
  *  - storage: localStorage 모양({ getItem, setItem, removeItem, key, length }).
  * 로그아웃 순서(AUTH-2): 대기열 확인 → (모든 방 공유 중지) → signOut → 로컬 방 데이터 정리. 정리를 signOut보다 먼저 하면 signOut이 실패할 때 데이터만 잃는다.
- * 계정 삭제 흐름(S-23)은 5단계에서 이 파일에 더한다.
+ * 계정 삭제 흐름(S-23): loadDeletionPlan → setPlan → canDelete → deleteAccount → finishLocal. 서버 호출은 server.rooms.deleteAccount 한 번.
  */
 import { ROOM_CACHE_KEY } from "../meetups/roomCache.js";
 import { OUTBOX_KEY } from "../share/outbox.js";
 import { META_KEY } from "../share/shareEngine.js";
 import { FREE_KEY_PREFIX } from "../rooms/roomsController.js";
+import { DELETE_RETRY as DELETE_RETRY_MESSAGE } from "./deletionCopy.js";
 
 export const LAST_ACCOUNT_KEY = "ilmoa.v3.lastAccount"; // 마지막으로 로그인한 uid 하나만 둔다(이름·이메일 없음, 4.17 계정 전환 1)
 
@@ -31,10 +32,14 @@ function storageKeys(storage) {
   return [];
 }
 
-export function createAccountController({ server = null, getServer = null, engine, meetupSync = null, storage }) {
+function emptyDeletion() { return { loaded: false, loading: false, rooms: [], plans: {}, error: null, running: false }; }
+
+/** commit: App의 commit(fn) — 삭제 뒤 "기기의 내 일정도 지우기"에 쓴다. now: 현재 시각(Date). */
+export function createAccountController({ server = null, getServer = null, engine, meetupSync = null, storage, commit = null, now = () => new Date() }) {
   const srv = () => (getServer ? getServer() : Promise.resolve(server));
   const subs = new Set();
-  let state = { user: null, switchNotice: false, busy: false, error: null };
+  // deletion: 계정 삭제 화면 상태(S-23). deleted/askLocal: 서버 삭제를 마쳤고 기기 일정을 지울지 묻는 중(로그인 사용자는 이미 없다).
+  let state = { user: null, switchNotice: false, busy: false, error: null, deletion: emptyDeletion(), deleted: false, askLocal: false };
   let offAuth = null;
   const set = (patch) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
   const remove = (k) => { try { storage.removeItem(k); } catch { /* 무시 */ } };
@@ -95,6 +100,131 @@ export function createAccountController({ server = null, getServer = null, engin
     }
   }
 
+  /* ---------- 계정 삭제(S-23, 4.17 계정 삭제 1~5, AUTH-3) ---------- */
+  // 클라이언트는 문서를 지우지 않는다(AUTH-3 규칙 1): 서버 deleteAccount 한 번 호출과 로컬 정리만 한다. 이름·이메일은 로그·저장소에 남기지 않는다.
+  const myUid = () => state.user?.uid ?? engine.getSnapshot?.().uid ?? null;
+  const setDeletion = (patch) => set({ deletion: { ...state.deletion, ...patch } });
+
+  /**
+   * 내가 방장인 활성 방과 멤버를 읽는다(roomIndex + 방 문서 + 멤버 목록, 단발 읽기). 혼자인 방은 alone이고 삭제 때 자동으로 닫힌다(계획 불필요).
+   * 이미 고른 계획은 아직 유효하면(방이 그대로이고 대상이 멤버) 유지한다.
+   */
+  async function loadDeletionPlan() {
+    const uid = myUid();
+    if (!uid) { setDeletion({ ...emptyDeletion(), error: "로그인이 필요해요." }); return []; }
+    setDeletion({ loading: true, error: null });
+    try {
+      const fs = (await srv()).firestore;
+      const rooms = [];
+      for (const ix of await fs.listRoomIndex(uid)) {
+        if (ix.role !== "owner") continue;
+        const room = await fs.getRoom(ix.roomId);
+        if (!room || room.status !== "active" || room.ownerUid !== uid) continue;
+        const others = (await fs.listMembers(ix.roomId)).filter((m) => m.uid !== uid).map((m) => ({ uid: m.uid, displayName: String(m.displayName ?? "") || "이름 없음" }));
+        rooms.push({ roomId: ix.roomId, name: room.name ?? ix.name, memberCount: others.length + 1, others, alone: others.length === 0 });
+      }
+      const plans = {};
+      for (const r of rooms) {
+        const p = state.deletion.plans[r.roomId];
+        if (!r.alone && p && (p.action === "close" || r.others.some((o) => o.uid === p.toUid))) plans[r.roomId] = p;
+      }
+      setDeletion({ loaded: true, loading: false, rooms, plans });
+      return rooms;
+    } catch {
+      setDeletion({ loading: false, loaded: false, error: "방 정보를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요." });
+      return [];
+    }
+  }
+
+  /** 방장 방 하나의 처리 방법을 고른다. plan: { action:"transfer", toUid } | { action:"close" } | null(고른 것 취소). */
+  function setPlan(roomId, plan) {
+    const r = state.deletion.rooms.find((x) => x.roomId === roomId);
+    if (!r || r.alone) return false;
+    const plans = { ...state.deletion.plans };
+    if (plan == null) delete plans[roomId];
+    else if (plan.action === "close") plans[roomId] = { action: "close" };
+    else if (plan.action === "transfer" && r.others.some((o) => o.uid === plan.toUid)) plans[roomId] = { action: "transfer", toUid: plan.toUid };
+    else return false;
+    setDeletion({ plans });
+    return true;
+  }
+
+  /** 다른 멤버가 있는 방장 방이 모두 정해졌고 온라인일 때만 참(4.17 흐름 수용 기준). */
+  function canDelete() {
+    const d = state.deletion;
+    if (!d.loaded || d.running || state.deleted || !state.user) return false;
+    if (!engine.isOnline()) return false;
+    return d.rooms.every((r) => r.alone || d.plans[r.roomId]);
+  }
+  const ownerPlans = () => state.deletion.rooms.filter((r) => !r.alone).map((r) => ({ roomId: r.roomId, ...state.deletion.plans[r.roomId] }));
+
+  const reauth = async (s) => { await s.auth.reauthenticate(); };
+
+  /**
+   * 계정 삭제: 재인증 → 서버 deleteAccount(방장 방 계획 포함; REAUTH_REQUIRED면 한 번 다시 묻는다) → 로그아웃 정리(+lastAccount 삭제) → 화면이 기기 일정 삭제를 묻는다.
+   * 돌려주는 값: { status: "deleted" | "blocked" | "cancelled" | "reauth" | "plan" | "failed" }. 실패 뒤 다시 부르면 서버가 이어서 처리한다(멱등).
+   */
+  async function deleteAccount() {
+    if (!canDelete()) return { status: "blocked" };
+    setDeletion({ running: true, error: null });
+    const fail = (status, message) => { setDeletion({ running: false, error: message }); return { status }; };
+    try {
+      const s = await srv();
+      try { await reauth(s); } catch (e) { return e?.code === "CANCELLED" ? fail("cancelled", "본인 확인을 취소했어요. 다시 시도해 주세요.") : fail("reauth", "본인 확인을 하지 못했어요. 다시 시도해 주세요."); }
+      let retried = false;
+      for (;;) {
+        try { await s.rooms.deleteAccount(ownerPlans()); break; } catch (e) {
+          if (e?.code === "REAUTH_REQUIRED" && !retried) {
+            retried = true;
+            try { await reauth(s); } catch { return fail("reauth", "본인 확인을 하지 못했어요. 다시 시도해 주세요."); }
+            continue;
+          }
+          if (e?.code === "OWNER_PLAN_REQUIRED") { await loadDeletionPlan(); return fail("plan", "방장인 방이 바뀌었어요. 방마다 처리 방법을 다시 확인해 주세요."); }
+          return fail("failed", e?.code === "NETWORK" ? "연결되면 다시 시도해 주세요." : DELETE_RETRY_MESSAGE);
+        }
+      }
+      // 서버가 Auth 사용자를 지웠다. onChange(null)과 겹쳐도 무해하다(로그아웃 정리는 두 번 돌아도 된다).
+      try { await s.auth.signOut(); } catch { /* 이미 로그인 사용자가 없다 */ }
+      wipeRoomData();
+      remove(LAST_ACCOUNT_KEY);
+      set({ user: null, deleted: true, askLocal: true, deletion: emptyDeletion() });
+      return { status: "deleted" };
+    } catch {
+      return fail("failed", DELETE_RETRY_MESSAGE);
+    }
+  }
+
+  /** 삭제 뒤 "기기의 내 일정도 지울까요?" 답(4.17 계정 삭제 5). 예면 events·todos를 비우고 commit이 스냅샷을 다시 쓴다. 디자인·배경화면 설정은 남긴다. */
+  function finishLocal({ clearLocal }) {
+    if (clearLocal && typeof commit === "function") commit((s) => ({ ...s, events: [], todos: [] }));
+    set({ askLocal: false });
+  }
+
+  /**
+   * "서버에 있는 내 데이터 보기"(S-23). 방별 공유 상태·범위, 공개한 제목 항목 수, 내가 만든 다가오는 약속 수, 내 도착 메모 수를 단발 읽기로 센다(리스너 없음).
+   * 메모는 다가오는 약속 최대 5개의 notes/{나}만 센다(지난 메모는 12시간 TTL로 곧 사라진다, 계획 열린 점 13).
+   */
+  async function serverDataSummary() {
+    const uid = myUid();
+    if (!uid) return [];
+    const fs = (await srv()).firestore;
+    const nowMs = now().getTime();
+    const out = [];
+    for (const ix of await fs.listRoomIndex(uid)) {
+      const [member, titles, upcoming] = await Promise.all([fs.getMember(ix.roomId, uid), fs.getTitles(ix.roomId, uid), fs.listUpcomingMeetups(ix.roomId, { nowMs, limit: 5 })]);
+      let myNotes = 0;
+      for (const m of upcoming) myNotes += (await fs.listNotes(ix.roomId, m.meetupId)).filter((n) => n.uid === uid).length;
+      out.push({
+        roomId: ix.roomId, name: ix.name,
+        sharing: { state: member?.sharing?.state ?? "off", visibility: member?.sharing?.visibility ?? "busy" },
+        titleCount: Array.isArray(titles?.items) ? titles.items.length : 0,
+        myUpcomingMeetups: upcoming.filter((m) => m.createdBy === uid).length,
+        myNotes,
+      });
+    }
+    return out;
+  }
+
   let started = false;
   const api = {
     getState: () => state,
@@ -107,6 +237,8 @@ export function createAccountController({ server = null, getServer = null, engin
     },
     stop() { offAuth?.(); offAuth = null; started = false; subs.clear(); },
     pendingCount, logout, wipeRoomData, noteLogin,
+    loadDeletionPlan, setPlan, canDelete, deleteAccount, finishLocal, serverDataSummary,
+    dismissDeleted() { set({ deleted: false, askLocal: false }); },
     dismissSwitchNotice() { set({ switchNotice: false }); },
   };
   return api;

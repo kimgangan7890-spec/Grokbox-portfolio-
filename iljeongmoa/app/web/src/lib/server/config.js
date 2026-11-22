@@ -9,7 +9,9 @@ export const EMULATOR_PROJECT_ID = "demo-teum";
 /** 함수 리전(app/functions/src/index.ts와 같아야 한다). */
 export const FUNCTIONS_REGION = "asia-northeast3";
 /** 서버에 있는 호출 함수 이름(허용 목록). renameDisplayName은 AUTH-1 규칙 6의 이름 변경 유일 경로. */
-export const CALLABLE_NAMES = Object.freeze(["extractFromText", "extractFromImage", "getUsage", "renameDisplayName", "createRoom", "createInvite", "previewInvite", "joinRoom", "leaveRoom", "removeMember", "transferOwnership", "closeRoom", "revokeInvite", "listInvites", "renameRoom"]);
+export const CALLABLE_NAMES = Object.freeze(["extractFromText", "extractFromImage", "getUsage", "renameDisplayName", "createRoom", "createInvite", "previewInvite", "joinRoom", "leaveRoom", "removeMember", "transferOwnership", "closeRoom", "revokeInvite", "listInvites", "renameRoom", "deleteAccount"]);
+/** deleteAccount가 요구하는 "최근 재인증" 범위(ms). 서버 account.ts의 REAUTH_WINDOW_MS와 같은 값(PRD에 수치 없음 [제안]). */
+export const REAUTH_WINDOW_MS = 5 * 60_000;
 /** users/{uid}.schemaRev (PRD_v3 8.1 예시 값). */
 export const USER_SCHEMA_REV = 3;
 

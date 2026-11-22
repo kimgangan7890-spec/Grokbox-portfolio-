@@ -8,7 +8,7 @@ import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { FirebaseAppCheck } from "@capacitor-firebase/app-check";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { CustomProvider, ReCaptchaV3Provider, initializeAppCheck } from "firebase/app-check";
-import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
+import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
 import { connectFirestoreEmulator, collection, doc, documentId, getDoc, getDocs, getFirestore, limit as qLimit, onSnapshot, orderBy as qOrderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 
@@ -32,6 +32,9 @@ export function createFirebaseBackends(config) {
     onAuthStateChanged: (cb) => onAuthStateChanged(auth, cb),
     signInWithGoogleIdToken: async (idToken) => (await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))).user,
     signInWithGooglePopup: async () => (await signInWithPopup(auth, new GoogleAuthProvider())).user,
+    // 계정 삭제 전 재인증(AUTH-3 규칙 2). 로그인한 사용자가 없으면 SDK가 던진다.
+    reauthenticateWithGooglePopup: async () => { await reauthenticateWithPopup(auth.currentUser, new GoogleAuthProvider()); },
+    reauthenticateWithGoogleIdToken: async (idToken) => { await reauthenticateWithCredential(auth.currentUser, GoogleAuthProvider.credential(idToken)); },
     signOut: () => signOut(auth),
     getIdToken: async (force) => (auth.currentUser ? auth.currentUser.getIdToken(force) : null),
   };

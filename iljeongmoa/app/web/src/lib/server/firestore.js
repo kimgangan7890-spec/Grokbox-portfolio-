@@ -154,6 +154,11 @@ export function createFirestoreAdapter({ backend }) {
       const s = await backend.getDoc(`${roomPath(roomId)}/freeBusy/${uidSeg(uid)}`);
       return s.exists ? s.data : null;
     },
+    /** 내 titles 문서 한 번 읽기("서버에 있는 내 데이터 보기", S-23). 없으면 null. */
+    async getTitles(roomId, uid) {
+      const s = await backend.getDoc(`${roomPath(roomId)}/titles/${uidSeg(uid)}`);
+      return s.exists ? s.data : null;
+    },
     /**
      * 공유 시작·갱신 배치: freeBusy set + titles set(공개 항목이 있을 때) 또는 delete + 멤버 sharing 갱신.
      * 문서 내용은 투영 함수(share/projection.js)가 만든 값뿐이다. generation은 호출한 쪽이 서버의 현재 값 + 1로 정한다.

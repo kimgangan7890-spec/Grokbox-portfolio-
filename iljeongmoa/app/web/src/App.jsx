@@ -52,7 +52,7 @@ export default function App() {
   });
   // AUTH-2·S-22: 로그아웃·계정 전환 안내. 서버 모듈은 로그인했던 적이 있을 때만 부른다(AUTH-1).
   const accountRef = useRef(null);
-  accountRef.current ??= createAccountController({ getServer: getSharedServer, engine: getAppShare(), meetupSync: syncRef.current, storage: globalThis.localStorage });
+  accountRef.current ??= createAccountController({ getServer: getSharedServer, engine: getAppShare(), meetupSync: syncRef.current, storage: globalThis.localStorage, commit: (fn) => commitRef.current?.(fn) });
   useEffect(() => {
     const a = accountRef.current;
     if (roomCache.uid() != null || getAppShare().getSnapshot().uid != null) void a.start();

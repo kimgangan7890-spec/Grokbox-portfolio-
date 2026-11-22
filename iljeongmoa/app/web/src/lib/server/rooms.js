@@ -15,7 +15,7 @@ export class RoomError extends Error {
   constructor(code, message, details = {}) { super(message); this.name = "RoomError"; this.code = code; this.details = details; }
 }
 
-const SERVER_CODES = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED", "INVITE_INVALID", "ROOM_CLOSED", "ROOM_FULL", "BANNED", "OWNER_MUST_TRANSFER", "APP_CHECK_REQUIRED", "UNAVAILABLE"]);
+const SERVER_CODES = new Set(["UNAUTHENTICATED", "INVALID_ARGUMENT", "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "PERMISSION_DENIED", "INVITE_INVALID", "ROOM_CLOSED", "ROOM_FULL", "BANNED", "OWNER_MUST_TRANSFER", "APP_CHECK_REQUIRED", "UNAVAILABLE", "REAUTH_REQUIRED", "OWNER_PLAN_REQUIRED"]);
 const FB = { unauthenticated: "UNAUTHENTICATED", "invalid-argument": "INVALID_ARGUMENT", "failed-precondition": "FAILED_PRECONDITION", "resource-exhausted": "RESOURCE_EXHAUSTED", "permission-denied": "PERMISSION_DENIED", unavailable: "NETWORK", "deadline-exceeded": "NETWORK" };
 /** App Check를 강제하는 함수(ROOM-2 규칙 7). 플랫폼이 토큰 없는 호출을 details 없이 거절하므로 이 함수들의 그 거절은 "앱 업데이트" 안내로 본다. */
 const APP_CHECK_FUNCTIONS = new Set(["createInvite", "previewInvite", "joinRoom"]);
@@ -43,6 +43,8 @@ function roomMessage(code, d) {
     case "BANNED": return "이 방에 다시 참여하려면 방장에게 문의해 주세요";
     case "APP_CHECK_REQUIRED": return "앱을 최신 버전으로 업데이트해 주세요";
     case "OWNER_MUST_TRANSFER": return "나가기 전에 새 방장을 골라 주세요.";
+    case "REAUTH_REQUIRED": return "본인 확인이 필요해요. Google 계정으로 다시 확인해 주세요."; // 계정 삭제(AUTH-3 규칙 2)
+    case "OWNER_PLAN_REQUIRED": return "방장인 방마다 새 방장을 정하거나 방을 닫아 주세요.";
     case "RESOURCE_EXHAUSTED":
       if (d.reason === "ROOM_LIMIT" && Number.isInteger(d.limit)) return `방은 최대 ${d.limit}개까지 참여할 수 있어요`; // 4.2
       return "잠시 후 다시 시도해 주세요"; // 시도 횟수 제한(4.3, ROOM-2 규칙 5)
@@ -140,6 +142,21 @@ export function createRoomsClient({ call, newId = newRequestId, isSignedIn = nul
       const n = checkRoomName(name);
       if (!n.ok) fail("방 이름은 줄바꿈 없이 1~30자로 입력해 주세요.");
       return shape(await invoke("renameRoom", { roomId: roomId(id), name: n.value }), ["roomId", "name"]);
+    },
+    /**
+     * 계정 삭제(AUTH-3, S-23). 서버가 모두 처리한다: 클라이언트는 문서를 지우지 않는다(규칙 1).
+     * ownerPlans: [{ roomId, action:"transfer", toUid } | { roomId, action:"close" }] — 다른 멤버가 있는 내 방장 방마다 하나.
+     * 최근 재인증이 없으면 REAUTH_REQUIRED, 계획이 빠지면 OWNER_PLAN_REQUIRED(details.roomIds).
+     */
+    async deleteAccount(ownerPlans = []) {
+      if (!Array.isArray(ownerPlans)) fail("방 처리 계획을 확인해 주세요.");
+      const plans = ownerPlans.map((p) => {
+        const id = roomId(p?.roomId);
+        if (p.action === "close") return { roomId: id, action: "close" };
+        if (p.action === "transfer" && typeof p.toUid === "string" && UID.test(p.toUid)) return { roomId: id, action: "transfer", toUid: p.toUid };
+        return fail("방 처리 계획을 확인해 주세요.");
+      });
+      return invoke("deleteAccount", { ownerPlans: plans });
     },
     async revokeInvite(id, inviteId) {
       if (typeof inviteId !== "string" || !INVITE_ID.test(inviteId)) fail("초대를 확인해 주세요.");

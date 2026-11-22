@@ -46,6 +46,26 @@ export function createAuthAdapter({ backend, native = null, configured = true })
       if (native) { try { await native.signOut(); } catch { /* 무시 */ } }
     },
 
+    /**
+     * 본인 확인(계정 삭제 전 최근 재인증, AUTH-3 규칙 2). 웹은 팝업, Android는 플러그인의 구글 ID 토큰으로 재인증한다.
+     * 끝나면 ID 토큰을 새로 받아 서버가 최근 auth_time을 보게 한다. 취소는 AuthError("CANCELLED").
+     */
+    async reauthenticate() {
+      guard();
+      try {
+        if (native) {
+          const r = await native.signInWithGoogle({ skipNativeAuth: true });
+          const idToken = r?.credential?.idToken;
+          if (!idToken) throw new AuthError("NO_ID_TOKEN", "구글에서 로그인 정보를 받지 못했어요.");
+          await backend.reauthenticateWithGoogleIdToken(idToken);
+        } else await backend.reauthenticateWithGooglePopup();
+        await backend.getIdToken(true);
+      } catch (e) {
+        if (e instanceof AuthError) throw e;
+        throw new AuthError(isCancel(e) ? "CANCELLED" : "UNKNOWN", isCancel(e) ? "본인 확인을 취소했어요." : "본인 확인을 하지 못했어요.");
+      }
+    },
+
     /** 호출용 ID 토큰(없으면 null). */
     async getIdToken(forceRefresh = false) { return backend.getIdToken(forceRefresh); },
   };
