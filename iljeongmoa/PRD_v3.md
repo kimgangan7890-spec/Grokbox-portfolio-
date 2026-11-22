@@ -1033,6 +1033,7 @@
 3. 처리 순서: ① 방장 방 이전·닫기 ② 모든 방에서 `freeBusy`·`titles`·`notes`·멤버 문서 삭제 ③ 내가 만든 약속의 `createdBy`·`updatedBy`를 `"deleted"`로 바꾸고 `targetUids`에서 내 uid를 뺀다(이름 사본은 없으므로 화면이 "탈퇴한 멤버"로 그린다) ④ `users/{uid}` 하위(`usage`, `usageRequests`, `roomIndex`) 삭제 ⑤ Auth 사용자 삭제.
 4. 각 단계는 멱등이다. 중간 실패 시 `accountDeletions/{uid}` 진행 기록으로 재실행한다(서버 전용).
 5. Google Play 계정 삭제 요구에 맞춰 앱 밖 삭제 요청 경로(웹 페이지)를 둔다 [제안] (확인 필요: Play 데이터 삭제 정책 최신 요구).
+   - [구현 메모 P0-7] 정적 안내·mailto 요청 페이지는 `firebase/public/delete-account/index.html`(앱 번들 밖, 미배포, 수신 주소 `TODO(DQ-35)`, 도메인 DQ-25). Play 최신 요구는 확인 필요로 남김.
 
 **수용 기준**
 - Given 방 3개 멤버·메모 5개·약속 2개 작성, When 삭제가 끝난다, Then 그 uid가 들어간 문서 경로가 0개이고 약속 2개의 `createdBy`는 `"deleted"`다(에뮬레이터).
