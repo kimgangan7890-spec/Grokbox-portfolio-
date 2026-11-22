@@ -411,6 +411,31 @@ describe("약속·메모 리스너 수명(11.2)", () => {
     expect(log.at(-1)).toEqual(["out"]);
     ctl.stop();
   });
+
+  it("roomCache 훅과 함께: 나가기·로그아웃 때 약속·메모 상태가 초기값으로 비워진다", async () => {
+    const EMPTY_MEETUPS = { list: [], connected: true, loaded: false, past: [], pastLoaded: false };
+    for (const leave of [async (ctl) => { ctl.ask({ kind: "leave" }); await ctl.confirmAction(); }, async (_c, tt) => { tt.backends.setUser(null); }]) {
+      const t = await boot();
+      t.ctl.stop();
+      const engine = createShareEngine({ server: t.server, getEvents: () => [], storage: createMemoryStorage(), now: () => NOW0, online: () => true, schedule: () => () => {} });
+      const log = [];
+      const ctl = createRoomsController({ server: t.server, share: engine, freeStorage: createMemoryStorage(), visibility: fakeVisibility(),
+        onRoomGone: (id) => log.push(["gone", id]), onSignedOut: () => log.push(["out"]) });
+      ctl.start(); await tick(); await tick();
+      await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+      await ctl.openRoom(t.roomId); await tick(); await tick();
+      ctl.openMeetup("m1"); await tick();
+      expect(ctl.getState().meetups.list).toHaveLength(1);
+      expect(ctl.getState().meetupDetail?.meetupId).toBe("m1");
+      await leave(ctl, t); await tick(); await tick();
+      const s = ctl.getState();
+      expect(s.meetups).toEqual(EMPTY_MEETUPS);
+      expect(s.meetupDetail).toBe(null); expect(s.meetupSheet).toBe(null);
+      expect(s.notes).toEqual([]); expect(s.noteCounts).toEqual({}); expect(s.addPrompt).toBe(null);
+      expect(t.backends.watchCount()).toBe(0);
+      ctl.stop();
+    }
+  });
 });
 
 describe("어댑터 참조 계수", () => {

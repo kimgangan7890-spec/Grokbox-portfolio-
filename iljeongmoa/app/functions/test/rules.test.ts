@@ -1,13 +1,14 @@
 import { describe, it, beforeAll, afterAll } from "vitest";
 import { initializeTestEnvironment, assertFails, assertSucceeds, RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { setDoc, getDoc, doc, updateDoc } from "firebase/firestore";
 
 let env: RulesTestEnvironment;
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: "demo-ilmoa-rules",
-    firestore: { rules: readFileSync("../firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 },
+    firestore: { rules: readFileSync(resolve(__dirname, "../../firestore.rules"), "utf8"), host: "127.0.0.1", port: 8080 },
   });
 });
 afterAll(async () => { await env.cleanup(); });
