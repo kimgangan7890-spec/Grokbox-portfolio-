@@ -15,7 +15,11 @@ import WallpaperNotice from "./components/WallpaperNotice.jsx";
 import MigrationNotice from "./components/MigrationNotice.jsx";
 import { getAppShare, setAppEvents } from "./lib/share/appShare.js";
 import { withTitleShare } from "./lib/share/preview.js";
-import { addLinkedEvent } from "./lib/meetups/meetupModel.js";
+import { addLinkedEvent, acceptRemoteMeetup } from "./lib/meetups/meetupModel.js";
+import { createRoomCache } from "./lib/meetups/roomCache.js";
+import { createMeetupSync, foregroundSequence } from "./lib/meetups/meetupRefresh.js";
+import { getSharedServer } from "./lib/server/shared.js";
+import MeetupNotices from "./components/MeetupNotices.jsx";
 import { isEventHidden, setEventHidden } from "./lib/wallpaperPrivacy.js";
 
 // P0-0 L-1(18.3): 출발 브리지(departureBridge)·공유 받기(shareBridge·확인 컨트롤러)·개발용 모임 탭(MeetingTab·
@@ -28,11 +32,23 @@ const hash = () => (typeof location !== "undefined" ? location.hash.replace(/^#/
 const startJoinCode = hash().match(/^join=([A-Za-z0-9_-]{8,64})$/)?.[1] ?? "";
 if (hash().startsWith("join=")) stripInviteFromUrl();
 let onSnapshotResult = () => {};
-const persistence = createAppPersistence({ store, onResult: (r) => onSnapshotResult(r) });
+// 4.15·11.3: 스냅샷에 넣는 방 확정 약속은 ilmoa.v3.roomCache에서 읽는다(방 상세 리스너·앱 열 때 확인이 채운다).
+const roomCache = createRoomCache();
+const persistence = createAppPersistence({ store, onResult: (r) => onSnapshotResult(r), readMeetups: () => roomCache.snapshotMeetups() });
 
 export default function App() {
   const [data, setData] = useState(null);
   const dataRef = useRef(null);
+  const commitRef = useRef(null);
+  const [meetupNotices, setMeetupNotices] = useState([]);
+  // 11.3 ③ 방별 약속 확인: 로그인했던 적이 없으면 서버 모듈을 부르지 않는다(AUTH-1). 연결 일정 반영은 commit(로컬 저장 먼저).
+  const syncRef = useRef(null);
+  syncRef.current ??= createMeetupSync({
+    cache: roomCache, getServer: getSharedServer, getEvents: () => dataRef.current?.events ?? [],
+    commit: (fn) => commitRef.current?.(fn), trigger: (reason) => persistence.writer.trigger(reason),
+    hasAccount: () => roomCache.uid() != null || getAppShare().getSnapshot().uid != null,
+    onNotice: (n) => setMeetupNotices((prev) => [...prev.filter((p) => !n.some((x) => x.eventId === p.eventId)), ...n]),
+  });
   const [prefs, setPrefs] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [tab, setTab] = useState(() => (startJoinCode ? "rooms" : ["add", "tasks", "settings", "rooms"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
@@ -67,7 +83,11 @@ export default function App() {
   useEffect(() => {
     setAppEvents(() => dataRef.current?.events ?? []);
     const share = getAppShare();
-    const foreground = () => { if (document.visibilityState !== "hidden") void share.onForeground().catch(() => {}); };
+    // 11.3 순서: ① 대기열 ② 공유 갱신(share.onForeground) → ③ 방별 약속 확인(10분 안이면 건너뜀)
+    const foreground = () => {
+      if (document.visibilityState === "hidden") return;
+      void foregroundSequence(share, syncRef.current).catch(() => {});
+    };
     const online = () => { void share.onOnline().catch(() => {}); };
     document.addEventListener("visibilitychange", foreground);
     window.addEventListener("online", online);
@@ -102,6 +122,13 @@ export default function App() {
     void persistence.save(previous, next, setStorageOk)
       .then((r) => setWallpaperNotice((n) => nextWallpaperNotice(n, r, reason)), () => {});
   }, []);
+
+  commitRef.current = commit;
+  const acceptMeetupChange = useCallback((eventId) => {
+    commit((s) => ({ ...s, events: acceptRemoteMeetup(s.events, eventId) }));
+    setMeetupNotices((prev) => prev.filter((n) => n.eventId !== eventId));
+  }, [commit]);
+  const dismissMeetupNotice = useCallback((n) => setMeetupNotices((prev) => prev.filter((p) => p !== n)), []);
 
   const retryWallpaper = useCallback(() => {
     if (!wallpaperNotice) return;
@@ -166,6 +193,7 @@ export default function App() {
         </div>
         <MigrationNotice migration={migration} legacy={data.legacy} onDismiss={dismissMigration} />
         <WallpaperNotice notice={wallpaperNotice} busy={wallpaperRetrying} onRetry={retryWallpaper} />
+        <MeetupNotices notices={meetupNotices} onAccept={acceptMeetupChange} onDismiss={dismissMeetupNotice} />
         {tab === "cal" && (
           <CalendarTab data={data} ctx={ctx} prefs={prefs} setPref={setPref} selKey={selKey} viewMonth={viewMonth}
             goKey={goKey} shiftMonth={shiftMonth} openSheet={openSheet} goTab={setTab} storageOk={storageOk} />
@@ -173,7 +201,7 @@ export default function App() {
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} share={getAppShare()} getEvents={getEvents} applyTitleShare={applyTitleShare}
-          addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} />}
+          addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={syncRef.current} />}
         {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} />}
       </div>
 

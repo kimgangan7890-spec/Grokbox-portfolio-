@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   MEETUP_KEYS, NOTE_KEYS, MEETUP_RETENTION_DAYS, MEETUP_CONFLICT_MESSAGE, checkMeetupInput, buildMeetupCreate, buildMeetupEdit, buildMeetupCancel,
   buildNote, parseMeetup, parseMeetups, visibleTargetUids, visibleNotes, authorLabel, canEditMeetup, busyCountAt, sameTimeMeetup,
-  meetupToLocalEvent, addLinkedEvent, meetupIdFor,
+  meetupToLocalEvent, addLinkedEvent, meetupIdFor, reconcileLinkedEvents, acceptRemoteMeetup,
 } from "./meetupModel.js";
 import { projectShare } from "../share/projection.js";
 
@@ -189,5 +189,54 @@ describe("로컬 연결(MEETUP-2)", () => {
     const p = projectShare({ events: [ev], roomId: "roomB", visibility: "busy", now });
     expect(p.blocks).toHaveLength(1);
     expect(p.titleItems).toEqual([]); // 바쁨만 공개이면 제목 없음
+  });
+});
+
+describe("reconcileLinkedEvents·acceptRemoteMeetup(4.11, MEETUP-3 규칙 6)", () => {
+  const TZ = "Asia/Seoul";
+  const at = (h) => Date.parse(`2026-11-16T${String(h).padStart(2, "0")}:00:00+09:00`);
+  const base = { meetupId: "m1", roomId: "r1", title: "독서모임", description: "", placeName: "카페", startAt: at(15), endAt: at(17), status: "confirmed", version: 1, cancelledAt: null };
+  const event = (link = {}) => ({ ...meetupToLocalEvent(base, { roomId: "r1", uid: "me", now: 0, tz: TZ, id: "e1" }), ...{}, meetupLink: { roomId: "r1", meetupId: "m1", version: 1, uid: "me", linkedAt: "x", localEdited: false, ...link } });
+  const opts = { tz: TZ, now: 0 };
+  const v2 = { ...base, version: 2, title: "바뀐 모임", startAt: at(18), endAt: at(19), placeName: "도서관" };
+
+  it("localEdited false: 새 값으로 갱신하고 version도 올린다", () => {
+    const r = reconcileLinkedEvents([event()], [v2], opts);
+    expect(r.changed).toBe(true);
+    expect(r.events[0]).toMatchObject({ title: "바뀐 모임", start: "18:00", end: "19:00", location: "도서관" });
+    expect(r.events[0].meetupLink).toMatchObject({ version: 2, localEdited: false });
+    expect(r.notices).toEqual([{ kind: "updated", eventId: "e1", meetupId: "m1", title: "바뀐 모임" }]);
+  });
+  it("localEdited true: 덮어쓰지 않고 새 값을 보관, 같은 version은 다시 알리지 않는다", () => {
+    const r = reconcileLinkedEvents([event({ localEdited: true })], [v2], opts);
+    expect(r.events[0]).toMatchObject({ title: "독서모임", start: "15:00" });
+    expect(r.events[0].meetupLink).toMatchObject({ version: 1, localEdited: true, remote: { version: 2, title: "바뀐 모임" } });
+    expect(r.notices[0].kind).toBe("needs-confirm");
+    const again = reconcileLinkedEvents(r.events, [v2], opts);
+    expect(again.changed).toBe(false);
+    expect(again.events).toBe(r.events);
+    expect(again.notices).toEqual([]);
+  });
+  it("취소: 일정은 남고 cancelled 표시만 붙는다(편집한 일정도 같다)", () => {
+    for (const link of [{}, { localEdited: true }]) {
+      const r = reconcileLinkedEvents([event(link)], [{ ...v2, status: "cancelled", cancelledAt: 1 }], opts);
+      expect(r.events).toHaveLength(1);
+      expect(r.events[0].meetupLink.cancelled).toBe(true);
+      expect(r.events[0].start).toBe("15:00");
+    }
+  });
+  it("version이 같거나 낮으면 변화 없음, 다른 방의 같은 ID·연결 없는 일정은 건드리지 않는다", () => {
+    const evs = [event(), { id: "plain", title: "개인", date: "2026-11-16", start: "10:00", end: "11:00" }];
+    expect(reconcileLinkedEvents(evs, [base], opts).events).toBe(evs);
+    expect(reconcileLinkedEvents(evs, [{ ...v2, roomId: "other" }], opts).changed).toBe(false);
+    expect(reconcileLinkedEvents(evs, [], opts).changed).toBe(false);
+  });
+  it("내 일정도 바꾸기: 보관해 둔 새 값을 적용하고 localEdited를 푼다", () => {
+    const held = reconcileLinkedEvents([event({ localEdited: true })], [v2], opts).events;
+    const done = acceptRemoteMeetup(held, "e1", opts);
+    expect(done[0]).toMatchObject({ title: "바뀐 모임", start: "18:00", end: "19:00" });
+    expect(done[0].meetupLink).toMatchObject({ version: 2, localEdited: false });
+    expect(done[0].meetupLink.remote).toBeUndefined();
+    expect(acceptRemoteMeetup(done, "e1", opts)[0]).toBe(done[0]); // 보관값이 없으면 그대로
   });
 });

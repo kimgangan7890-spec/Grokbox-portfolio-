@@ -202,3 +202,54 @@ export function addLinkedEvent(events, m, opts) {
   if (list.some((e) => e?.meetupLink?.meetupId === m.meetupId)) return { events: list, added: false };
   return { events: [...list, meetupToLocalEvent(m, opts)], added: true };
 }
+
+/* ---------- 앱 열 때·방 상세에서 받은 새 약속 반영(4.11, MEETUP-3 규칙 6) ---------- */
+
+const remoteOf = (m) => ({ version: m.version, title: m.title, startAt: m.startAt, endAt: m.endAt, placeName: m.placeName ?? "", description: m.description ?? "" });
+
+/**
+ * 연결 일정과 서버 약속을 맞춘다. 서버에는 쓰지 않는다. meetups: [{roomId, ...parseMeetup 결과}].
+ *  - 취소: 일정은 지우지 않고 meetupLink.cancelled = true("취소됨" 표시).
+ *  - 서버 version > 링크 version: localEdited false면 새 값으로 갱신(안내 "updated"), true면 덮어쓰지 않고 meetupLink.remote에 새 값을 두고
+ *    "needs-confirm" 카드를 위한 안내를 낸다(같은 version은 다시 알리지 않는다).
+ * 돌려주는 값: {events, changed, notices:[{kind, eventId, meetupId, title}]}. 바뀐 일정이 없으면 events는 같은 배열.
+ */
+export function reconcileLinkedEvents(events, meetups, { tz = deviceTimeZone(), now = Date.now() } = {}) {
+  const list = Array.isArray(events) ? events : [];
+  const byKey = new Map((meetups ?? []).filter(Boolean).map((m) => [`${m.roomId}/${m.meetupId}`, m]));
+  const notices = [];
+  const next = list.map((e) => {
+    const link = e?.meetupLink;
+    const m = link ? byKey.get(`${link.roomId}/${link.meetupId}`) : null;
+    if (!m) return e;
+    if (m.status === "cancelled" || (m.cancelledAt != null && m.cancelledAt !== undefined)) {
+      if (link.cancelled === true) return e;
+      notices.push({ kind: "cancelled", eventId: e.id, meetupId: m.meetupId, title: e.title });
+      return { ...e, meetupLink: { ...link, cancelled: true } };
+    }
+    if (!(m.version > (Number.isInteger(link.version) ? link.version : 0))) return e;
+    if (link.localEdited !== true) {
+      const f = meetupToLocalEvent(m, { roomId: link.roomId, uid: link.uid ?? null, now, tz, id: e.id });
+      const { remote: _drop, ...kept } = link;
+      notices.push({ kind: "updated", eventId: e.id, meetupId: m.meetupId, title: m.title });
+      return { ...e, title: f.title, detail: f.detail, date: f.date, start: f.start, end: f.end, location: f.location, meetupLink: { ...kept, version: m.version } };
+    }
+    if (link.remote?.version === m.version) return e;
+    notices.push({ kind: "needs-confirm", eventId: e.id, meetupId: m.meetupId, title: m.title });
+    return { ...e, meetupLink: { ...link, remote: remoteOf(m) } };
+  });
+  const changed = next.some((e, i) => e !== list[i]);
+  return { events: changed ? next : list, changed, notices };
+}
+
+/** "내 일정도 바꾸기": 저장해 둔 새 값(meetupLink.remote)을 일정에 적용하고 localEdited를 푼다. 없으면 그대로. */
+export function acceptRemoteMeetup(events, eventId, { tz = deviceTimeZone(), now = Date.now() } = {}) {
+  return (events ?? []).map((e) => {
+    const link = e?.meetupLink;
+    if (e?.id !== eventId || !link?.remote) return e;
+    const f = meetupToLocalEvent({ meetupId: link.meetupId, ...link.remote }, { roomId: link.roomId, uid: link.uid ?? null, now, tz, id: e.id });
+    const { remote, ...kept } = link;
+    return { ...e, title: f.title, detail: f.detail, date: f.date, start: f.start, end: f.end, location: f.location,
+      meetupLink: { ...kept, version: remote.version, localEdited: false } };
+  });
+}

@@ -15,7 +15,7 @@ export const SNAPSHOT_TRIGGERS = Object.freeze([
  * store.save 성공 뒤 trigger를 호출하거나 아래 save를 사용한다.
  * now/tz는 실제 쓰기 직전에 읽어 대기열의 오래된 생성 시각을 피한다.
  * R3: 파일 쓰기가 writeTimeoutMs 안에 끝나지 않으면 실패로 돌려주고 다음 요청을 진행한다.
- * readMeetups: 스냅샷에 넣을 방 확정 약속 목록(4.15). TODO(P0-5): ilmoa.v3.roomCache 연결 전에는 빈 목록.
+ * readMeetups: 스냅샷에 넣을 방 확정 약속 목록(4.15). 앱은 ilmoa.v3.roomCache(meetups/roomCache.js snapshotMeetups)를 넘긴다. 주지 않으면 빈 목록.
  */
 export function createSnapshotWriter({ store, files, platform = "web", now = () => new Date(), tz = deviceTimeZone,
   writeTimeoutMs = FILE_WRITE_TIMEOUT_MS, readMeetups = () => [], onResult = null }) {

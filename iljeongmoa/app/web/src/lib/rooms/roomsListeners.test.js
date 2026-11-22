@@ -377,6 +377,27 @@ describe("약속·메모 리스너 수명(11.2)", () => {
     expect(calls.at(-1)).toEqual([t.roomId, 1]);
     ctl.stop();
   });
+
+  it("roomCache 훅: 약속 목록에 uid가 붙고, 방 목록·나가기·권한 거부·로그아웃이 알려진다(5/5)", async () => {
+    const t = await boot();
+    t.ctl.stop();
+    const engine = createShareEngine({ server: t.server, getEvents: () => [], storage: createMemoryStorage(), now: () => NOW0, online: () => true, schedule: () => () => {} });
+    const log = [];
+    const ctl = createRoomsController({ server: t.server, share: engine, freeStorage: createMemoryStorage(), visibility: fakeVisibility(),
+      onRoomMeetups: (id, list, o) => log.push(["meetups", id, o.uid]), onRoomsLoaded: (rooms, o) => log.push(["rooms", rooms.length, o.uid]),
+      onRoomGone: (id) => log.push(["gone", id]), onSignedOut: () => log.push(["out"]) });
+    ctl.start(); await tick(); await tick();
+    expect(log).toContainEqual(["rooms", 1, ME.uid]);
+    await ctl.openRoom(t.roomId);
+    expect(log).toContainEqual(["meetups", t.roomId, ME.uid]);
+    t.backends.emitWatchError(`rooms/${t.roomId}/meetups`, Object.assign(new Error("rules"), { code: "permission-denied" }));
+    await tick();
+    expect(log).toContainEqual(["gone", t.roomId]);
+    t.backends.setUser(null);
+    await tick();
+    expect(log.at(-1)).toEqual(["out"]);
+    ctl.stop();
+  });
 });
 
 describe("어댑터 참조 계수", () => {

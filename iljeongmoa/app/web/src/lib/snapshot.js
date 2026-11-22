@@ -33,7 +33,7 @@ const iso = (v) => typeof v === "string" && /T.*(?:Z|[+-]\d{2}:\d{2})$/.test(v) 
 
 /** 4.15·12.3: 내가 속한 방의 확정 약속 중 내 일정에 추가하지 않은 것을 하루 회차로 바꾼다.
  * meetups = [{meetupId, title, placeName, startAt, endAt, status, cancelledAt}] (방 이름·멤버·메모는 받지도 쓰지도 않는다).
- * TODO(P0-5): 값의 출처(ilmoa.v3.roomCache, 11.3 앱 열 때 확인)는 P0-5에서 연결한다. 지금은 호출부가 넘긴 목록만 쓴다.
+ * 값의 출처는 ilmoa.v3.roomCache(meetups/roomCache.js, 11.3 앱 열 때 확인·방 상세 리스너)이고 snapshotWriter의 readMeetups가 넘긴다.
  * TODO(PRD확인): 자정을 넘기는 약속은 시작 날짜의 자정까지만 그린다(여러 날 분할 규칙 없음). */
 function roomMeetupRows(meetups, linked, tz, now) {
   const rows = [], seen = new Set();

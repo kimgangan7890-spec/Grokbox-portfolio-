@@ -69,7 +69,7 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
         <label>무슨 일정인지<textarea value={f.detail} onChange={set("detail")} placeholder="누구와, 무엇을, 왜 하는지" /></label>
         <label>메모<input value={f.note} onChange={set("note")} /></label>
         {!isNew && <p className="note">출처: {SRC[ev.source] || "기타"}</p>}
-        {/* MEETUP-2·3, 4.11: 약속에서 추가한 일정 표시. 취소된 약속이면 일정은 남기고 "취소된 약속"만 보인다(삭제는 아래 버튼). 취소 표시(meetupLink.cancelled)는 5/5 방별 약속 확인이 붙인다. */}
+        {/* MEETUP-2·3, 4.11: 약속에서 추가한 일정 표시. 취소된 약속이면 일정은 남기고 "취소된 약속"만 보인다(삭제는 아래 버튼). 취소 표시(meetupLink.cancelled)는 방별 약속 확인(meetups/meetupRefresh.js, reconcileLinkedEvents)이 붙인다. */}
         {ev?.meetupLink && (
           <p className="note" data-testid="event-meetup-link">
             약속에서 추가됨{ev.meetupLink.localEdited ? " · 내가 바꾼 일정" : ""}

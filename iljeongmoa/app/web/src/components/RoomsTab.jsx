@@ -14,7 +14,7 @@ import { whenText } from "../lib/meetups/meetupText.js";
  * 방 탭: S-10 목록, S-11 만들기, S-12 상세(위 구역 약속 카드, 가운데 함께 비는 시간은 FreePanel), S-13 공유 미리보기, S-15 약속 확정 시트(MeetupSheet),
  * S-16·S-17 약속 상세·도착 메모(MeetupDetail), S-18 초대, S-19 참여 확인, S-20·S-21 설정·멤버 관리. 상태·동작은 roomsController가 갖는다.
  * share: 공유 엔진(앱 전체가 하나를 같이 쓴다. server를 직접 줄 때는 생략하면 그 서버로 따로 만든다).
- * getEvents·applyTitleShare·addMeetupEvent·isMeetupHidden·setMeetupHidden: 내 로컬 일정 읽기·저장(App이 넘긴다). 방 약속 목록의 roomCache 연결(onRoomMeetups)은 5/5.
+ * getEvents·applyTitleShare·addMeetupEvent·isMeetupHidden·setMeetupHidden: 내 로컬 일정 읽기·저장(App이 넘긴다). meetupSync: 방 약속 목록의 roomCache 연결(lib/meetups/meetupRefresh.js, onRoomMeetups 등, 5/5).
  */
 
 const VIS = { busy: "바쁨만", title: "제목 공개" };
@@ -22,7 +22,7 @@ const STOP_TEXT = "이 방에서 내 바쁜 시간과 공개 제목이 지워져
 const fmtDate = (iso) => { const t = Date.parse(iso); if (Number.isNaN(t)) return ""; const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
 
 /** server를 안 주면 앱이 방 탭을 처음 열 때 진짜 서버 연결(sdk)을 만든다(공유 엔진과 같은 연결). */
-export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
+export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null, meetupSync = null }) {
   const [srv, setSrv] = useState(server);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
@@ -34,18 +34,23 @@ export default function RoomsTab({ server = null, initialJoinCode = "", copy = n
   if (loadError) return <section><p className="banner warn" role="alert">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p></section>;
   if (!srv) return <section><p className="empty">불러오는 중…</p></section>;
   const engine = share ?? (server ? undefined : getAppShare());
-  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} />;
+  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={meetupSync} />;
 }
 
-function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare, addMeetupEvent, isMeetupHidden, setMeetupHidden }) {
+function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare, addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync }) {
   // App이 넘기는 콜백은 렌더마다 새로 만들어질 수 있어 ref로 읽는다(컨트롤러·리스너를 다시 만들지 않는다).
   const cb = useRef({});
-  cb.current = { addMeetupEvent, isMeetupHidden, setMeetupHidden };
+  cb.current = { addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync };
   const ctl = useMemo(() => createRoomsController({
     server, initialJoinCode, share, getEvents, applyTitleShare,
     addMeetupEvent: addMeetupEvent ? (...x) => cb.current.addMeetupEvent?.(...x) : null,
     isMeetupHidden: isMeetupHidden ? (id) => cb.current.isMeetupHidden?.(id) : null,
     setMeetupHidden: setMeetupHidden ? (id, h) => cb.current.setMeetupHidden?.(id, h) : null,
+    // 방별 약속 확인·roomCache(11.3, 4.15): 방 상세 리스너·방 목록·나가기·로그아웃이 같은 캐시를 맞춘다(5/5).
+    onRoomMeetups: meetupSync ? (...x) => cb.current.meetupSync?.onRoomMeetups(...x) : null,
+    onRoomsLoaded: meetupSync ? (...x) => cb.current.meetupSync?.onRoomsLoaded(...x) : null,
+    onRoomGone: meetupSync ? (...x) => cb.current.meetupSync?.onRoomGone(...x) : null,
+    onSignedOut: meetupSync ? (...x) => cb.current.meetupSync?.onSignedOut(...x) : null,
   }), [server, initialJoinCode, share]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => ctl.start(), [ctl]);
   const state = useSyncExternalStore(ctl.subscribe, ctl.getState);

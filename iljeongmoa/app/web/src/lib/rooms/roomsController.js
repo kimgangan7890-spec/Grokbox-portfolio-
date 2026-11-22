@@ -78,7 +78,7 @@ export function documentVisibility(doc = globalThis.document) {
   };
 }
 
-export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
+export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, onRoomsLoaded = null, onRoomGone = null, onSignedOut = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
   const vis = visibility ?? documentVisibility();
   const engine = share ?? createShareEngine({ server, getEvents });
   const fstore = freeStorage ?? defaultFreeStorage();
@@ -142,7 +142,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   function failWatch(roomId, { denied } = {}) {
     blockedRoom = roomId; // 오류 직후 바로 다시 붙는 반복을 막는다. 앞으로 올 때·방을 다시 열 때 풀린다.
     detachWatch(); // 오류 난 쪽은 어댑터가 이미 치웠고, 남은 쪽도 함께 해제
-    if (denied) { // "멤버 아님"으로 해석: 방 정보를 지우고 목록으로 돌아간다(11.2)
+    if (denied) { onRoomGone?.(roomId); // "멤버 아님"으로 해석: 방 정보를 지우고 목록으로 돌아간다(11.2)
       set({ ...clearRoomState(), screen: "list", confirm: null, error: { code: "PERMISSION_DENIED", message: "이 방에 더 이상 접근할 수 없어요." } });
       void loadRooms();
     } else { setFree({ connected: false }); set({ meetups: { ...state.meetups, connected: false } }); } // 끊김: 마지막 값은 그대로 보이고 안내만 붙는다(4.9, 5.10). 앞으로 올 때 다시 붙는다.
@@ -172,7 +172,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         if (!live()) return;
         const list = parseMeetups(rows);
         set({ meetups: { ...state.meetups, list, connected: true, loaded: true } });
-        onRoomMeetups?.(roomId, list);
+        onRoomMeetups?.(roomId, list, { uid: uid() });
       }, onError }),
       fs.watchFreeBusy(roomId, { onDocs: (docs) => { if (live()) api.setFreeBusyDocs(docs); }, onError }),
       fs.watchRoom(roomId, { onDocs: (room) => { // 이름 변경·닫힘이 상세 화면에 바로 반영된다. 문서가 없으면(null) 무시: 멤버십 상실은 권한 거부 오류로 온다
@@ -227,7 +227,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const seq = loadSeq;
     try {
       const rooms = await server.firestore.listRoomIndex(uid());
-      if (seq === loadSeq) set({ rooms, listError: null });
+      if (seq === loadSeq) { set({ rooms, listError: null }); onRoomsLoaded?.(rooms, { uid: uid() }); }
     } catch { if (seq === loadSeq) set({ listError: "목록을 새로 받지 못했어요" }); } // 마지막 목록은 그대로 둔다(5.9)
   }
 
@@ -337,7 +337,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       offShare = engine.subscribe(() => set({ share: engine.getSnapshot() }));
       offVis = vis.subscribe(() => { if (vis.visible()) blockedRoom = null; syncListeners(); });
       offAuth = server.auth.onChange((user) => {
-        if (!user) { loadSeq++; engine.setUser(null); set({ ...clearRoomState(), user: null, phase: "signedOut", rooms: [], screen: "list", confirm: null, error: null }); return; }
+        if (!user) { loadSeq++; engine.setUser(null); onSignedOut?.(); set({ ...clearRoomState(), user: null, phase: "signedOut", rooms: [], screen: "list", confirm: null, error: null }); return; }
         void startSession(user);
       });
       return () => api.stop();
@@ -790,7 +790,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         return r;
       } else if (c.kind === "leave") {
         r = await run("leaveRoom", () => server.rooms.leaveRoom(roomId));
-        if (r) { engine.forgetRoom(roomId); set({ ...clearRoomState(), confirm: null, screen: "list" }); await loadRooms(); }
+        if (r) { engine.forgetRoom(roomId); onRoomGone?.(roomId); set({ ...clearRoomState(), confirm: null, screen: "list" }); await loadRooms(); }
         else if (state.error?.code === "OWNER_MUST_TRANSFER") set({ confirm: null }); // 메시지는 남기고 방장 넘기기로 안내
       } else if (c.kind === "kick") {
         r = await run("removeMember", () => server.rooms.removeMember(roomId, c.uid));
