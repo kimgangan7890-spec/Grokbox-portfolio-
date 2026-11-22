@@ -108,4 +108,15 @@ class ScheduleWidgetModelTest {
         val r = rows(ScheduleWidgetModel.build(s, at, ny))
         assertEquals(listOf("10:00", "19:30"), r.map { it.s("time") }); assertEquals("오늘", r[0].s("day"))
     }
+
+    @Test fun dayFromUriAcceptsOnlyWidgetDayLinks() {
+        assertEquals("2026-12-06", ScheduleWidgetModel.dayFromUri("ilmoa", "day", "/2026-12-06"))
+        assertNull(ScheduleWidgetModel.dayFromUri("https", "day", "/2026-12-06"))
+        assertNull(ScheduleWidgetModel.dayFromUri("ilmoa", "join", "/2026-12-06"))
+        assertNull(ScheduleWidgetModel.dayFromUri("ilmoa", "day", "/2026-13-40"))
+        assertNull(ScheduleWidgetModel.dayFromUri("ilmoa", "day", "/../2026-12-06"))
+        assertNull(ScheduleWidgetModel.dayFromUri("ilmoa", "day", "/x/2026-12-06"))
+        assertNull(ScheduleWidgetModel.dayFromUri("ilmoa", "day", null))
+        assertNull(ScheduleWidgetModel.dayFromUri(null, null, null))
+    }
 }

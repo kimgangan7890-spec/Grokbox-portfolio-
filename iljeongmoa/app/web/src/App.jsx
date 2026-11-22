@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { store } from "./lib/store.js";
 import { createAppPersistence, connectSnapshotLifecycle, snapshotReason } from "./lib/appPersistence.js";
 import { nextWallpaperNotice } from "./lib/wallpaperNotice.js";
+import { scheduleWidgetBridge, calendarTargetFor } from "./lib/scheduleWidgetBridge.js";
 import { connectVisibleMinuteClock } from "./lib/visibleMinuteClock.js";
 import { DOW, ymd, day0, parseYmd } from "./lib/time.js";
 import CalendarTab from "./components/CalendarTab.jsx";
@@ -114,8 +115,20 @@ export default function App() {
   }, []);
 
   // 12.5 규칙 5: 업데이트 첫 실행에도 app-foreground로 곧바로 v3 스냅샷을 다시 쓴다.
-  // TODO(P0-8): 일정 위젯에서 날짜로 앱 열기(기존 DeparturePlugin.openDate)는 일정 위젯과 함께 옮긴다.
   useEffect(() => connectSnapshotLifecycle(persistence.writer, document, window), []);
+
+  // S-29: 일정 위젯 행을 누르면 달력의 그 날짜로 간다. 시작 시 1회(처음 인텐트) + 앱이 떠 있을 때 새 인텐트.
+  useEffect(() => {
+    const go = (date) => {
+      const t = calendarTargetFor(date);
+      if (!t) return;
+      setTab(t.tab); setSelKey(t.selKey); setViewMonth(t.viewMonth);
+    };
+    let alive = true;
+    void scheduleWidgetBridge.openDate().then((d) => { if (alive && d) go(d); }, () => {});
+    const off = scheduleWidgetBridge.onDateOpened(go);
+    return () => { alive = false; off(); };
+  }, []);
 
   const readOnly = migration?.status === "failed";
   const commit = useCallback((fn) => {

@@ -32,6 +32,13 @@ internal object ScheduleWidgetModel {
         return "${p[1].toInt()}/${p[2].toInt()}"
     }
 
+    /** 위젯 행을 누를 때 오는 `ilmoa://day/<yyyy-MM-dd>`에서 날짜만 꺼낸다. 다른 스킴·호스트·잘못된 날짜·추가 경로는 null. */
+    fun dayFromUri(scheme: String?, host: String?, path: String?): String? {
+        if (scheme != "ilmoa" || host != "day" || path == null) return null
+        val date = path.removePrefix("/")
+        return try { Time.date(date); date } catch (_: Exception) { null }
+    }
+
     fun build(input: Any?, now: Long, tz: String, limit: Int = MAX_ROWS): Obj = try {
         val r = SnapshotReader.read(input, now, tz)
         val status = r.s("status")
