@@ -1,5 +1,7 @@
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getAuth } from "firebase-admin/auth";
+import { handleDeleteAccount } from "./account";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
 import { ApiError, handleExtractFromImage, handleExtractFromText, handleGetUsage, Deps } from "./handlers";
 import { SERVER_ERROR_STATUS, ServerError } from "./errors";
@@ -61,7 +63,8 @@ const roomDeps = (): RoomDeps => ({ db: getFirestore(), requireAppCheck: !inEmul
 function ctxOf(req: CallableRequest<unknown>): CallContext {
   // IP는 호출 요청의 원본 요청에서 읽는다(ROOM-2 규칙 5). 핸들러는 값만 받는다.
   const raw = req.rawRequest as { ip?: string } | undefined;
-  return { uid: req.auth?.uid, app: req.app ? { appId: req.app.appId } : null, ip: raw?.ip ?? null };
+  const authTime = req.auth?.token?.auth_time;
+  return { uid: req.auth?.uid, app: req.app ? { appId: req.app.appId } : null, ip: raw?.ip ?? null, authTime: typeof authTime === "number" ? authTime : null };
 }
 
 async function roomCall<T>(fn: () => Promise<T>): Promise<T> {
@@ -100,5 +103,10 @@ export const onMeetupWritten = onDocumentWritten({ document: "rooms/{roomId}/mee
 export const purgeClosedRooms = onSchedule({ schedule: "every 24 hours", region: opts.region, timeoutSeconds: 540 }, async () => {
   await handlePurgeClosedRooms(getFirestore(), new Date());
 });
+
+// ---------- 계정 삭제 (P0-7, AUTH-3). 서버가 모두 처리한다. 실패하면 Auth가 남아 있어 사용자가 다시 부를 수 있다(재인증 포함). ----------
+export const deleteAccount = onCall({ ...opts, timeoutSeconds: 540 }, (req) =>
+  roomCall(() => handleDeleteAccount({ db: getFirestore(), auth: getAuth() }, ctxOf(req), req.data)),
+);
 
 export const renameRoom =onCall(opts, (req) => roomCall(() => handleRenameRoom(roomDeps(), ctxOf(req), req.data)));

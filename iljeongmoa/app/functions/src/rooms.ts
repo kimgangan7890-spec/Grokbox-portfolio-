@@ -25,6 +25,8 @@ export interface CallContext {
   app?: { appId: string } | null;
   /** 호출 요청의 원본 요청에서 읽은 IP(래퍼가 채운다). */
   ip?: string | null;
+  /** 로그인 토큰의 auth_time(초). 최근 재인증 검사용(deleteAccount). 래퍼가 채운다. */
+  authTime?: number | null;
 }
 export interface RoomDeps {
   db: Firestore;

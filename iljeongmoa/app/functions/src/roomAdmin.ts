@@ -74,13 +74,8 @@ function planRemoval(db: Firestore, roomId: string, uid: string, room: FirebaseF
 }
 
 // ---------------------------------------------------------------- leaveRoom
-export async function handleLeaveRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
-  const uid = needUid(ctx.uid);
-  const d = asPlainObject(data, ["roomId"]);
-  const roomId = roomIdOf(d);
-  const { db } = deps;
-  const now = nowOf(deps);
-
+/** 나가기 본체(ID 검사는 호출자 몫). leaveRoom과 deleteAccount(account.ts)가 함께 쓴다. */
+export async function leaveCore(db: Firestore, roomId: string, uid: string, now: Date) {
   const out = await runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, member] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`))]);
@@ -109,6 +104,14 @@ export async function handleLeaveRoom(deps: RoomDeps, ctx: CallContext, data: un
     await deleteUserNotes(db, roomId, uid);
     if (out.closed) await purgeRoomShared(db, roomId, now);
   }
+  return out;
+}
+
+export async function handleLeaveRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
+  const uid = needUid(ctx.uid);
+  const d = asPlainObject(data, ["roomId"]);
+  const roomId = roomIdOf(d);
+  const out = await leaveCore(deps.db, roomId, uid, nowOf(deps));
   return { roomId, left: out.left, closed: out.closed };
 }
 
@@ -146,14 +149,8 @@ export async function handleRemoveMember(deps: RoomDeps, ctx: CallContext, data:
 }
 
 // ---------------------------------------------------------------- transferOwnership
-export async function handleTransferOwnership(deps: RoomDeps, ctx: CallContext, data: unknown) {
-  const uid = needUid(ctx.uid);
-  const d = asPlainObject(data, ["roomId", "toUid"]);
-  const roomId = roomIdOf(d);
-  const toUid = uidOf(d.toUid, "toUid");
-  const { db } = deps;
-  const now = nowOf(deps);
-
+/** 소유권 이전 본체. transferOwnership과 deleteAccount가 함께 쓴다. */
+export async function transferCore(db: Firestore, roomId: string, uid: string, toUid: string, now: Date) {
   return runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me, to] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`)), t.get(db.doc(`rooms/${roomId}/members/${toUid}`))]);
@@ -171,22 +168,23 @@ export async function handleTransferOwnership(deps: RoomDeps, ctx: CallContext, 
   });
 }
 
-// ---------------------------------------------------------------- closeRoom
-export async function handleCloseRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
+export async function handleTransferOwnership(deps: RoomDeps, ctx: CallContext, data: unknown) {
   const uid = needUid(ctx.uid);
-  const d = asPlainObject(data, ["roomId", "confirmName"]);
+  const d = asPlainObject(data, ["roomId", "toUid"]);
   const roomId = roomIdOf(d);
-  if (typeof d.confirmName !== "string") throw new ServerError("INVALID_ARGUMENT", "confirmName이 필요하다");
-  const confirm = d.confirmName.normalize("NFC").trim();
-  const { db } = deps;
-  const now = nowOf(deps);
+  const toUid = uidOf(d.toUid, "toUid");
+  return transferCore(deps.db, roomId, uid, toUid, nowOf(deps));
+}
 
+// ---------------------------------------------------------------- closeRoom
+/** 방 닫기 본체. confirm이 undefined면 확인 이름 검사를 하지 않는다(deleteAccount의 방장 방 닫기). 방장 검사는 항상 한다. */
+export async function closeCore(db: Firestore, roomId: string, uid: string, now: Date, confirm?: string) {
   const alreadyClosed = await runRoomTx(db, async (t) => {
     const roomRef = db.doc(`rooms/${roomId}`);
     const [room, me] = await Promise.all([t.get(roomRef), t.get(db.doc(`rooms/${roomId}/members/${uid}`))]);
     if (!room.exists || !me.exists || room.data()!.ownerUid !== uid || me.data()!.role !== "owner") throw denied("방장만 방을 닫을 수 있다");
     const r = room.data()!;
-    if (confirm !== r.name) throw new ServerError("INVALID_ARGUMENT", "방 이름이 다르다", { reason: "CONFIRM_NAME_MISMATCH" });
+    if (confirm !== undefined && confirm !== r.name) throw new ServerError("INVALID_ARGUMENT", "방 이름이 다르다", { reason: "CONFIRM_NAME_MISMATCH" });
     if (r.status === "closed") return true; // 멱등: 뒷정리만 다시
     // sharingCount 0: 공유 데이터가 모두 지워지므로 요약도 0(멤버 문서의 sharing.state는 보관 기간 동안 그대로 둔다).
     t.update(roomRef, { status: "closed", closedAt: now, sharingCount: 0, updatedAt: now });
@@ -195,6 +193,14 @@ export async function handleCloseRoom(deps: RoomDeps, ctx: CallContext, data: un
   // 상태가 closed로 커밋된 뒤라 joinRoom은 이미 거절된다. 아래는 멱등 뒷정리다.
   await purgeRoomShared(db, roomId, now);
   return { roomId, closed: true, alreadyClosed };
+}
+
+export async function handleCloseRoom(deps: RoomDeps, ctx: CallContext, data: unknown) {
+  const uid = needUid(ctx.uid);
+  const d = asPlainObject(data, ["roomId", "confirmName"]);
+  const roomId = roomIdOf(d);
+  if (typeof d.confirmName !== "string") throw new ServerError("INVALID_ARGUMENT", "confirmName이 필요하다");
+  return closeCore(deps.db, roomId, uid, nowOf(deps), d.confirmName.normalize("NFC").trim());
 }
 
 // ---------------------------------------------------------------- revokeInvite
