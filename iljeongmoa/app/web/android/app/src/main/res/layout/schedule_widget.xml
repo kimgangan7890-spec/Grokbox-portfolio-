@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/schedule_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:gravity="center_vertical" android:background="@color/schedule_widget_background">
+    <TextView android:id="@+id/schedule_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/schedule_widget_text" android:textSize="15sp" android:maxLines="2" android:visibility="gone" />
+    <LinearLayout android:id="@+id/schedule_row_1" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingBottom="4dp">
+        <TextView android:id="@+id/schedule_time_1" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_sub" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/schedule_title_1" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_text" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/schedule_row_2" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingBottom="4dp">
+        <TextView android:id="@+id/schedule_time_2" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_sub" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/schedule_title_2" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_text" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/schedule_row_3" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView android:id="@+id/schedule_time_3" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_sub" android:textSize="12sp" android:maxLines="1" />
+        <TextView android:id="@+id/schedule_title_3" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/schedule_widget_text" android:textSize="15sp" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

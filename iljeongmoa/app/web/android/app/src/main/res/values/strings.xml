@@ -3,5 +3,7 @@
     <string name="app_name">일정모아</string>
     <string name="title_activity_main">일정모아</string>
     <string name="package_name">com.ilmoa.app</string>
+    <string name="schedule_widget_name">일정모아 일정</string>
+    <string name="schedule_widget_description">다음 일정 1~3개를 보여 줘요</string>
     <string name="custom_url_scheme">com.ilmoa.app</string>
 </resources>

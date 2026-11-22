@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- updatePeriodMillis 는 OS 최소 30분. 정확 알람·WorkManager 는 쓰지 않는다(REMOVE-3). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2"
+    android:initialLayout="@layout/schedule_widget" android:updatePeriodMillis="1800000"
+    android:description="@string/schedule_widget_description"
+    android:resizeMode="none" android:widgetCategory="home_screen" />

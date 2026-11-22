@@ -18,5 +18,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // P0-0 L-2·L-3 (18.1): 예약된 출발 알람·알림·파일 정리, 홈 화면 출발 위젯을 지원 종료 화면으로 갱신.
         com.ilmoa.app.departure.DepartureCleanup.INSTANCE.run(getApplicationContext());
+        // P0-8 (12.6): 앱 열 때 일정 위젯을 현재 스냅샷 파일로 다시 그린다. 실패해도 앱은 계속 뜬다.
+        try { com.ilmoa.app.widget.ScheduleWidget.Companion.update(getApplicationContext()); } catch (Exception ignored) { }
     }
 }

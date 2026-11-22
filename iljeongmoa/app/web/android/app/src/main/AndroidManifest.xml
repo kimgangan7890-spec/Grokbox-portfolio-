@@ -76,6 +76,12 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/departure_widget_info" />
         </receiver>
 
+        <!-- P0-8 WIDGET-1 (12.6): 일정 위젯. snapshot.json 만 읽는다. 정확 알람 권한 없음(REMOVE-3). -->
+        <receiver android:name=".widget.ScheduleWidget" android:exported="false" android:label="@string/schedule_widget_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/schedule_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
