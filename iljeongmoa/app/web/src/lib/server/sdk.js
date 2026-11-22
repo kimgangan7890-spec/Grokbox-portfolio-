@@ -9,7 +9,7 @@ import { FirebaseAppCheck } from "@capacitor-firebase/app-check";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { CustomProvider, ReCaptchaV3Provider, initializeAppCheck } from "firebase/app-check";
 import { GoogleAuthProvider, connectAuthEmulator, getAuth, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from "firebase/auth";
-import { connectFirestoreEmulator, collection, doc, getDoc, getDocs, getFirestore, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { connectFirestoreEmulator, collection, doc, documentId, getDoc, getDocs, getFirestore, limit as qLimit, onSnapshot, orderBy as qOrderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from "firebase/functions";
 
 const APP_NAME = "teum";
@@ -36,6 +36,16 @@ export function createFirebaseBackends(config) {
     getIdToken: async (force) => (auth.currentUser ? auth.currentUser.getIdToken(force) : null),
   };
 
+  /** q: {where:[[field, op, value]], orderBy:[field, "asc"|"desc"], limit, idIn:[문서ID]}. idIn은 documentId() in(30개 이하). */
+  const buildQuery = (path, q = {}) => {
+    const cs = (q.where ?? []).map(([f, op, v]) => where(f, op, v));
+    if (q.idIn) cs.push(where(documentId(), "in", q.idIn));
+    if (q.orderBy) cs.push(qOrderBy(q.orderBy[0], q.orderBy[1] ?? "asc"));
+    if (q.limit != null) cs.push(qLimit(q.limit));
+    return query(collection(db, path), ...cs);
+  };
+  const rowsOf = (s) => s.docs.map((d) => ({ id: d.id, data: d.data() }));
+
   const snap = (s) => ({ exists: s.exists(), data: s.exists() ? s.data() : null });
   const firestoreBackend = {
     getDoc: async (path) => snap(await getDoc(doc(db, path))),
@@ -53,6 +63,13 @@ export function createFirebaseBackends(config) {
       await b.commit();
     },
     serverTimestamp,
+    /** Firestore Timestamp를 ms에서 만든다(규칙의 expiresAt == endAt + 90d는 밀리초까지 같아야 한다). */
+    timestamp: (ms) => Timestamp.fromMillis(ms),
+    /** 쿼리 한 번 읽기(약속 목록 등). 리스너가 아니다. */
+    queryDocs: async (path, q) => rowsOf(await getDocs(buildQuery(path, q))),
+    /** 쿼리 구독. cb(rows, {fromCache}) — 캐시 스냅샷도 그대로 넘긴다(걸러 내지 않는다). onError(오류, 이후 이벤트 없음). */
+    onSnapshotQuery: (path, q, cb, onError) =>
+      onSnapshot(buildQuery(path, q), (s) => cb(rowsOf(s), { fromCache: s.metadata.fromCache }), (e) => onError?.(e)),
     onSnapshot: (path, cb, onError) => onSnapshot(doc(db, path), (s) => cb(snap(s)), (e) => onError?.(e)),
     /** 컬렉션 구독(방 상세 freeBusy·members, SYNC-2). cb([{id, data}]) · onError(오류, 이후 이벤트 없음). 해제 함수를 돌려준다. */
     onSnapshotCollection: (path, cb, onError) =>

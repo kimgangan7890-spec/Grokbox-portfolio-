@@ -21,6 +21,7 @@ import { createMemoryStorage } from "../share/outbox.js";
 import { addDays, day0, ymd } from "../time.js";
 import { coverageOf, serializeBlocks } from "../share/projection.js";
 import { computeFreeTime, normalizeFilters, periodRange } from "../free/freeTime.js";
+import { buildMeetupCreate, buildMeetupEdit, buildNote, parseMeetups, visibleNotes } from "../meetups/meetupModel.js";
 
 // 진짜 SDK 배선이 깨지지 않았는지만 본다(에뮬레이터 모드는 연결 주소만 설정하고 네트워크를 쓰지 않는다).
 describe("SDK 배선(네트워크 없음)", () => {
@@ -226,4 +227,85 @@ describe("방 상세 리스너 왕복(firestore 에뮬레이터, 실제 규칙)"
     expect(server.firestore.activeListeners()).toBe(0);
     await authBackend.signOut();
   }, 30000);
+});
+
+// P0-5 2/5: 약속·도착 메모 왕복(실제 규칙). 방·멤버는 관리자 우회 헤더로 심고, 약속·메모 쓰기와 읽기는 전부 로그인한 사용자의 SDK로 한다.
+describe("약속·메모 왕복(firestore 에뮬레이터, 실제 규칙)", () => {
+  it.skipIf(!AUTH_HOST || !FS_HOST)("만들기→다른 멤버가 구독으로 받음, 같은 version 두 번 변경은 둘째가 충돌, 메모 왕복, limit 5·endAt 순, ID 조회, 해제 후 리스너 0", async () => {
+    const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
+    const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    const fs = server.firestore;
+    const stamp = Date.now();
+    const login = (name) => authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `${name}-${stamp}`, email: `${name}-${stamp}@example.com`, email_verified: true }));
+    const b = await login("mt-b");
+    await authBackend.signOut();
+    const a = await login("mt-a");
+    const roomId = `sdkmeetup${stamp.toString(36)}`;
+
+    const base = `http://${FS_HOST}/v1/projects/demo-teum/databases/(default)/documents`;
+    const admin = { "content-type": "application/json", authorization: "Bearer owner" };
+    const str = (v) => ({ stringValue: v });
+    const int = (n) => ({ integerValue: String(n) });
+    const put = async (path, fields) => { expect((await fetch(`${base}/${path}`, { method: "PATCH", headers: admin, body: JSON.stringify({ fields }) })).status).toBe(200); };
+    await put(`rooms/${roomId}`, { name: str("약속 테스트 방"), ownerUid: str(a.uid), status: str("active"), defaultVisibility: str("busy"), memberCount: int(2), sharingCount: int(0), maxMembers: int(30) });
+    await put(`rooms/${roomId}/members/${a.uid}`, { uid: str(a.uid), role: str("owner"), displayName: str("에이") });
+    await put(`rooms/${roomId}/members/${b.uid}`, { uid: str(b.uid), role: str("member"), displayName: str("비") });
+
+    const waitFor = async (pred, ms = 10000) => { const t0 = Date.now(); while (!pred()) { if (Date.now() - t0 > ms) throw new Error("구독 값이 오지 않았다"); await new Promise((r) => setTimeout(r, 50)); } };
+    const nowMin = Math.floor(Date.now() / 60000);
+    const make = (uid, id, off, over = {}) => {
+      const r = buildMeetupCreate({ input: { title: `모임 ${id}`, placeName: "카페", startMin: nowMin + off, endMin: nowMin + off + 60, ...over }, basis: { sharedCount: 0, memberCount: 2 }, targetUids: [a.uid, b.uid], uid, ts: fs.ts, serverTime: fs.serverTime() });
+      expect(r.ok).toBe(true);
+      return r.doc;
+    };
+
+    // A: 약속 만들기(실제 규칙 통과). 과거 1개 + 미래 6개 + 변경 확인용 m1.
+    await fs.createMeetup(roomId, "past", make(a.uid, "past", -600));
+    for (const [id, off] of [["f1", 100], ["f2", 200], ["f3", 300], ["f4", 400], ["f5", 500], ["f6", 600]]) await fs.createMeetup(roomId, id, make(a.uid, id, off));
+    // 같은 ID 재전송은 규칙이 거절하지만 내가 만든 같은 약속이라 성공으로 처리된다(11.6)
+    expect(await fs.createMeetup(roomId, "f1", make(a.uid, "f1", 100))).toEqual({ created: false });
+    const sameId = await fs.createMeetup(roomId, "f1", { ...make(a.uid, "f1", 100), title: "다른 제목" }); // 제목만 다른 재전송도 같은 약속(시간·작성자 같음)
+    expect(sameId).toEqual({ created: false });
+
+    // 읽기: limit 5 · endAt 순 · 과거 제외, 지난 약속은 따로, ID 조회
+    const up = await fs.listUpcomingMeetups(roomId, { nowMs: Date.now(), limit: 5 });
+    expect(up.map((m) => m.meetupId)).toEqual(["f1", "f2", "f3", "f4", "f5"]);
+    expect((await fs.listPastMeetups(roomId, { nowMs: Date.now() })).map((m) => m.meetupId)).toEqual(["past"]);
+    expect((await fs.getMeetupsByIds(roomId, ["f6", "past", "nope"])).map((m) => m.meetupId).sort()).toEqual(["f6", "past"]);
+    expect(fs.activeListeners()).toBe(0); // 단발 읽기는 리스너를 남기지 않는다
+
+    // 충돌: 같은 version(1→2)으로 두 번 바꾸면 둘째는 MEETUP_CONFLICT
+    const prev = parseMeetups([up[0]])[0];
+    const e1 = buildMeetupEdit(prev, { title: "먼저 바꿈" }, a.uid, { ts: fs.ts, serverTime: fs.serverTime() });
+    expect(await fs.updateMeetup(roomId, "f1", e1.doc)).toEqual({ updated: true });
+    const e2 = buildMeetupEdit(prev, { title: "늦게 바꿈" }, a.uid, { ts: fs.ts, serverTime: fs.serverTime() });
+    const err = await fs.updateMeetup(roomId, "f1", e2.doc).catch((e) => e);
+    expect(err).toMatchObject({ code: "MEETUP_CONFLICT", message: "다른 사람이 먼저 바꿨어요" });
+    expect(err.latest).toMatchObject({ title: "먼저 바꿈", version: 2 });
+
+    // B(다른 멤버): watchMeetups로 약속을 받고(변경 반영 포함), 메모를 쓰고 watchNotes로 읽는다.
+    await authBackend.signOut();
+    await login("mt-b");
+    let rows = []; let notes = [];
+    const offM = fs.watchMeetups(roomId, { nowMs: Date.now(), onDocs: (r) => { rows = r; }, onError: (e) => { throw e; } });
+    const offN = fs.watchNotes(roomId, "f1", { onDocs: (r) => { notes = r; }, onError: (e) => { throw e; } });
+    expect(fs.activeListeners()).toBe(2);
+    await waitFor(() => rows.length === 6);
+    expect(rows.map((m) => m.meetupId)).toEqual(["f1", "f2", "f3", "f4", "f5", "f6"]); // 과거 약속은 쿼리에서 빠진다
+    expect(rows[0]).toMatchObject({ title: "먼저 바꿈", version: 2 });
+    const meetup = parseMeetups(rows)[0];
+    const note = buildNote({ text: "10분 늦어요", etaText: "10:10", uid: b.uid, meetup, ts: fs.ts, serverTime: fs.serverTime() });
+    await fs.writeNote(roomId, "f1", b.uid, note.doc);
+    await waitFor(() => notes.length === 1);
+    expect(notes[0]).toMatchObject({ uid: b.uid, text: "10분 늦어요", etaText: "10:10" });
+    expect(Object.keys(notes[0]).sort()).toEqual(["etaText", "expiresAt", "text", "uid", "updatedAt"]);
+    expect(visibleNotes(notes, Date.now())).toHaveLength(1);
+    await fs.deleteNote(roomId, "f1", b.uid);
+    await waitFor(() => notes.length === 0);
+
+    offM(); offN();
+    expect(fs.activeListeners()).toBe(0);
+    await authBackend.signOut();
+  }, 60000);
 });

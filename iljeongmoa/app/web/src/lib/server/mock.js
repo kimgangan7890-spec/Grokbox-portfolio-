@@ -13,7 +13,7 @@ export function createMockBackends({ user = null } = {}) {
   const docs = new Map();
   const watchers = new Map();
   const log = { auth: [], firestore: [], functions: [], appCheck: [] };
-  const fail = { signIn: null, callable: null, batch: null, batchAfter: null }; // 다음 한 번만 던질 오류
+  const fail = { signIn: null, callable: null, batch: null, batchAfter: null, set: null, setAfter: null, update: null, updateAfter: null }; // 다음 한 번만 던질 오류
 
   const notify = () => listeners.forEach((cb) => cb(current));
   const collWatchers = new Set(); // 컬렉션 리스너(SYNC-2 계측: collWatchers.size)
@@ -21,7 +21,18 @@ export function createMockBackends({ user = null } = {}) {
   const emitDoc = (path) => {
     (watchers.get(path) ?? []).forEach((cb) => cb({ exists: docs.has(path), data: docs.get(path) ?? null }));
     const parent = path.split("/").slice(0, -1).join("/");
-    for (const w of [...collWatchers]) if (w.path === parent) w.cb(listColl(parent));
+    for (const w of [...collWatchers]) if (w.path === parent) (w.q ? w.cb(runQuery(parent, w.q), { fromCache: false }) : w.cb(listColl(parent)));
+  };
+  // 쿼리 흉내(where ==·>=·>·<=·<, orderBy, limit, idIn). Timestamp 모양(toMillis)은 ms로 비교한다. 인덱스·규칙은 흉내 내지 않는다.
+  const cmpVal = (x) => (x && typeof x.toMillis === "function" ? x.toMillis() : x);
+  const OPS = { "==": (a, b) => a === b, ">=": (a, b) => a >= b, ">": (a, b) => a > b, "<=": (a, b) => a <= b, "<": (a, b) => a < b };
+  const runQuery = (path, q = {}) => {
+    let rows = listColl(path);
+    for (const [f, op, v] of q.where ?? []) rows = rows.filter((r) => OPS[op](cmpVal(r.data?.[f]), cmpVal(v)));
+    if (q.idIn) rows = rows.filter((r) => q.idIn.includes(r.id));
+    if (q.orderBy) { const [f, dir = "asc"] = q.orderBy; rows.sort((a, b) => (cmpVal(a.data?.[f]) - cmpVal(b.data?.[f])) * (dir === "desc" ? -1 : 1)); }
+    if (q.limit != null) rows = rows.slice(0, q.limit);
+    return rows;
   };
   const take = (k) => { const e = fail[k]; fail[k] = null; if (e) throw e; };
 
@@ -36,11 +47,13 @@ export function createMockBackends({ user = null } = {}) {
   const firestoreBackend = {
     serverTimestamp: () => SERVER_TIMESTAMP,
     async getDoc(path) { log.firestore.push(["get", path]); return { exists: docs.has(path), data: docs.get(path) ?? null }; },
-    async setDoc(path, data) { log.firestore.push(["set", path, data]); docs.set(path, { ...data }); emitDoc(path); },
+    // failNext("set"|"update", 오류): 반영하지 않고 던진다(규칙 거절 흉내). "setAfter"|"updateAfter": 반영한 뒤 던진다(응답 유실, 11.6).
+    async setDoc(path, data) { log.firestore.push(["set", path, data]); take("set"); docs.set(path, { ...data }); emitDoc(path); take("setAfter"); },
     async updateDoc(path, data) {
       log.firestore.push(["update", path, data]);
+      take("update");
       if (!docs.has(path)) throw Object.assign(new Error("not-found"), { code: "firestore/not-found" });
-      docs.set(path, { ...docs.get(path), ...data }); emitDoc(path);
+      docs.set(path, { ...docs.get(path), ...data }); emitDoc(path); take("updateAfter");
     },
     /** 한 배치(전부 적용되거나 하나도 안 된다). failNext("batch", 오류)로 실패를 넣는다. 규칙은 흉내 내지 않는다. */
     async commitBatch(ops) {
@@ -59,6 +72,17 @@ export function createMockBackends({ user = null } = {}) {
       log.firestore.push(["list", path]);
       const depth = path.split("/").length + 1;
       return [...docs.entries()].filter(([k]) => k.startsWith(`${path}/`) && k.split("/").length === depth).map(([k, data]) => ({ id: k.split("/").pop(), data }));
+    },
+    /** Timestamp 모양의 값(toMillis·seconds). 실제 SDK의 Timestamp.fromMillis와 같은 쓰임. */
+    timestamp: (ms) => ({ seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6, toMillis: () => ms }),
+    /** 쿼리 한 번 읽기. */
+    async queryDocs(path, q) { log.firestore.push(["query", path, q]); return runQuery(path, q); },
+    /** 쿼리 구독(컬렉션 리스너와 같은 집합에 넣어 watchCount에 잡힌다). cb(rows, {fromCache}). */
+    onSnapshotQuery(path, q, cb, onError) {
+      const entry = { cb, onError, path, q };
+      collWatchers.add(entry);
+      cb(runQuery(path, q), { fromCache: false });
+      return () => { collWatchers.delete(entry); };
     },
     /** 컬렉션 구독. 붙으면 바로 현재 목록을 준다. 해제하면 더는 부르지 않는다. */
     onSnapshotCollection(path, cb, onError) {
@@ -100,6 +124,8 @@ export function createMockBackends({ user = null } = {}) {
     watchPaths: () => [...collWatchers].map((w) => w.path),
     /** 그 경로 컬렉션 리스너에 오류를 낸다(예: {code:"permission-denied"}). 오류가 난 리스너는 끝난다(SDK와 같다). */
     emitWatchError: (path, error) => { for (const w of [...collWatchers]) if (w.path === path) { collWatchers.delete(w); w.onError?.(error); } },
+    /** 그 경로의 쿼리 리스너에 캐시 스냅샷({fromCache:true})을 낸다(SDK가 오프라인에서 캐시로 먼저 주는 경우). */
+    emitCached: (path) => { for (const w of [...collWatchers]) if (w.path === path && w.q) w.cb(runQuery(path, w.q), { fromCache: true }); },
     failNext: (kind, error) => { fail[kind] = error; },
   };
 }

@@ -13,6 +13,13 @@ export const PRIORITY = Object.freeze({
 /** 같은 방에서 "공유 배치 한 번"으로 처리되는 종류. 하나가 실행되면 나머지도 같은 결과를 이미 담는다. */
 export const PUBLISH_KINDS = Object.freeze(["sharePublish", "titlePublish", "titleRevoke"]);
 
+/**
+ * 본문(payload)을 둘 수 있는 종류(11.4 "약속·메모 본문은 대기열에 남는다"). payload는 JSON으로 저장되는 입력 값이다
+ * (약속은 {title, placeName, description, startMin, endMin, ...}, 메모는 {text, etaText}). Timestamp 같은 SDK 값은 넣지 않고 실행 때 모델이 문서를 만든다.
+ * 공유 계열 항목에는 payload를 두지 않는다.
+ */
+export const PAYLOAD_KINDS = Object.freeze(["meetupCreate", "meetupUpdate", "meetupCancel", "noteWrite", "noteDelete"]);
+
 export function createMemoryStorage() {
   const m = new Map();
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
@@ -58,7 +65,7 @@ export function createOutbox({ storage = createMemoryStorage(), now = () => Date
     /**
      * 작업을 넣는다. 11.4 합치기 규칙을 적용한다. 돌려주는 값은 대기열 항목, 또는 무효화돼 넣지 않았으면 null(SYNC-4: 중지 대기 중인 방의 공유 갱신).
      */
-    enqueue({ kind, roomId, targetId = null }) {
+    enqueue({ kind, roomId, targetId = null, payload }) {
       if (!(kind in PRIORITY)) throw new RangeError(`알 수 없는 작업 종류: ${kind}`);
       const isPublish = PUBLISH_KINDS.includes(kind);
       if (isPublish && items.some((i) => i.roomId === roomId && i.kind === "shareStop")) return null;
@@ -73,6 +80,8 @@ export function createOutbox({ storage = createMemoryStorage(), now = () => Date
       if (mergeable) { const hit = items.find((i) => i.kind === kind && sameKey(i)); if (hit) return { ...hit }; }
       if (lastOnly) drop((i) => i.kind === kind && sameKey(i));
       const item = { kind, roomId, targetId, requestId: newId(), createdAt: now(), retries: 0, seq: ++seq };
+      // 약속·메모 본문(11.4)은 meetup·note 계열에만 남긴다. 공유 계열에는 본문을 두지 않는다(제목 미보관).
+      if (payload !== undefined && PAYLOAD_KINDS.includes(kind)) item.payload = JSON.parse(JSON.stringify(payload));
       items.push(item);
       persist();
       return { ...item };

@@ -83,3 +83,39 @@ describe("대기열(11.4)", () => {
     expect(last.kind).toBe("meetupUpdate");
   });
 });
+
+describe("대기열 본문(payload, 11.4)", () => {
+  it("meetup·note 계열에만 payload를 저장하고 공유 계열에는 두지 않는다", () => {
+    const { box } = make();
+    const c = box.enqueue({ kind: "meetupCreate", roomId: "r1", targetId: "m1", payload: { title: "모임", startMin: 1, endMin: 2 } });
+    expect(c.payload).toEqual({ title: "모임", startMin: 1, endMin: 2 });
+    const s = box.enqueue({ kind: "sharePublish", roomId: "r1", payload: { title: "비공개 제목" } });
+    expect("payload" in s).toBe(false);
+    expect(JSON.stringify(box.all().filter((i) => i.kind === "sharePublish"))).not.toContain("비공개 제목");
+    expect(box.enqueue({ kind: "titlePublish", roomId: "r1", payload: { title: "x" } }).payload).toBeUndefined();
+  });
+  it("payload는 저장소에 남아 다시 읽어도 같다(재시작 뒤 전송)", () => {
+    const { box, storage } = make();
+    box.enqueue({ kind: "noteWrite", roomId: "r1", targetId: "m1", payload: { text: "늦어요", etaText: "18:10" } });
+    const again = createOutbox({ storage });
+    again.load("u1");
+    expect(again.all()[0].payload).toEqual({ text: "늦어요", etaText: "18:10" });
+  });
+  it("lastOnly 종류는 마지막 payload만 남는다", () => {
+    const { box } = make();
+    box.enqueue({ kind: "noteWrite", roomId: "r1", targetId: "m1", payload: { text: "첫 번째" } });
+    box.enqueue({ kind: "noteWrite", roomId: "r1", targetId: "m1", payload: { text: "두 번째" } });
+    const all = box.all().filter((i) => i.kind === "noteWrite");
+    expect(all).toHaveLength(1);
+    expect(all[0].payload.text).toBe("두 번째");
+  });
+  it("noteDelete는 같은 약속의 noteWrite(payload 포함)를 지운다", () => {
+    const { box } = make();
+    box.enqueue({ kind: "noteWrite", roomId: "r1", targetId: "m1", payload: { text: "늦어요" } });
+    box.enqueue({ kind: "noteWrite", roomId: "r1", targetId: "m2", payload: { text: "다른 약속" } });
+    box.enqueue({ kind: "noteDelete", roomId: "r1", targetId: "m1" });
+    const left = box.all();
+    expect(left.map((i) => `${i.kind}:${i.targetId}`).sort()).toEqual(["noteDelete:m1", "noteWrite:m2"]);
+    expect(JSON.stringify(left)).not.toContain("늦어요");
+  });
+});
