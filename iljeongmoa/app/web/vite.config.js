@@ -18,5 +18,21 @@ export const LEGACY_EXCLUDED_TESTS = [
 export default defineConfig({
   base: "./",
   plugins: [react()],
+  // P0-9 z1: firebase SDK(sdk.js, createFirebaseServer가 동적 import)를 패키지별로 나눠 500kB 경고를 없앤다.
+  // 첫 화면(달력) 진입 번들에는 firebase가 정적으로 닿지 않는다(index.js의 await import("./sdk.js")).
+  // 상한(청크당 500kB)은 scripts/staticCheck.mjs의 chunkSizeProblems가 dist를 보고 지킨다.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const m = id.match(/node_modules\/(?:@firebase\/|firebase\/)([\w-]+)/);
+          if (!m) return undefined;
+          if (m[1] === "firestore") return "fb-firestore";
+          if (m[1] === "auth") return "fb-auth";
+          return "fb-core";
+        },
+      },
+    },
+  },
   test: { environment: "node", include: ["src/**/*.test.js", "scripts/**/*.test.js"], exclude: ["**/node_modules/**", ...LEGACY_EXCLUDED_TESTS] },
 });

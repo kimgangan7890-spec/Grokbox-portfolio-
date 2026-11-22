@@ -3,7 +3,7 @@ import path from "node:path";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph, appManifestPaths, checkAllManifests } from "./staticCheck.mjs";
+import { chunkSizeProblems, runStaticChecks, checkManifest, checkMainActivity, checkBundleText, bundleGraph, appManifestPaths, checkAllManifests } from "./staticCheck.mjs";
 
 const fixture = (name) => path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "debugManifest", name);
 
@@ -88,5 +88,30 @@ describe("13.6 정적 검사", () => {
     expect(checkBundleText('const a="지금 나가요 · 12:00 출발";')).toHaveLength(1);
     expect(checkBundleText('const a="출발 카운트다운은 더 이상 지원하지 않아요";')).toEqual([]);
     expect(checkBundleText('const a="에브리타임 시간표 읽기";')).toHaveLength(1);
+  });
+});
+
+describe("빌드 청크 상한(13.1, P0-9 z1)", () => {
+  const html = '<script type="module" crossorigin src="./assets/index-A.js"></script>';
+  const entry = (code) => ({ name: "index-A.js", bytes: code.length, code });
+  it("상한 이하이고 진입 번들이 firebase를 정적으로 안 부르면 통과(동적 import는 허용)", () => {
+    const files = [
+      entry('import{r}from"./web-B.js";const f=()=>import("./sdk-C.js");'),
+      { name: "web-B.js", bytes: 10, code: "" },
+      { name: "sdk-C.js", bytes: 10, code: 'import"./fb-firestore-D.js";' },
+      { name: "fb-firestore-D.js", bytes: 480000, code: "" },
+    ];
+    expect(chunkSizeProblems(files, html)).toEqual([]);
+  });
+  it("500kB 초과 청크를 잡는다", () => {
+    expect(chunkSizeProblems([entry(""), { name: "sdk-X.js", bytes: 772000, code: "" }], html).join()).toMatch(/sdk-X\.js/);
+  });
+  it("진입 청크가 fb-* 를 정적으로 부르면 잡는다", () => {
+    const files = [
+      entry('import{a}from"./web-B.js";'),
+      { name: "web-B.js", bytes: 10, code: 'export*from"./fb-core-D.js";' },
+      { name: "fb-core-D.js", bytes: 10, code: "" },
+    ];
+    expect(chunkSizeProblems(files, html).join()).toMatch(/fb-core-D\.js/);
   });
 });

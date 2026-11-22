@@ -133,6 +133,37 @@ export async function bundleGraph(webRoot) {
   return { inputs, code };
 }
 
+/** P0-9 z1(13.1): 빌드 청크 상한. 청크 하나가 이 크기(바이트, 1kB=1000)를 넘으면 안 된다. */
+export const MAX_CHUNK_BYTES = 500_000;
+
+/** files: [{name, bytes, code}] (dist/assets의 .js), indexHtml: dist/index.html 글자.
+ *  1) 청크 상한 2) 첫 화면 진입 청크가 정적 import로 firebase(fb-*·sdk) 청크를 끌어오지 않음(동적 import만 허용). */
+export function chunkSizeProblems(files, indexHtml, max = MAX_CHUNK_BYTES) {
+  const out = [];
+  for (const f of files) if (f.bytes > max) out.push(`청크 ${f.name}: ${f.bytes}B > 상한 ${max}B(13.1)`);
+  const entry = indexHtml.match(/<script[^>]*type="module"[^>]*src="[^"]*?([^"/]+\.js)"/)?.[1];
+  const seen = new Set(), stack = entry ? [entry] : [];
+  while (stack.length) {
+    const name = stack.pop();
+    if (seen.has(name)) continue;
+    seen.add(name);
+    if (/^(fb-|sdk-)/.test(name)) { out.push(`첫 화면 진입 번들이 ${name}을 정적으로 불러옴(13.1)`); continue; }
+    const code = files.find((f) => f.name === name)?.code ?? "";
+    for (const m of code.matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[^"'();]*?from\s*)?"\.\/([^"]+\.js)"/g)) stack.push(m[1]);
+  }
+  return out;
+}
+
+/** dist가 있으면 읽어 chunkSizeProblems로 검사. 없으면 null(빌드 전에는 건너뜀). */
+export async function checkBuiltChunks(webRoot) {
+  const dir = path.join(webRoot, "dist");
+  if (!existsSync(path.join(dir, "index.html"))) return null;
+  const files = [];
+  for (const name of await readdir(path.join(dir, "assets")))
+    if (name.endsWith(".js")) { const code = await readFile(path.join(dir, "assets", name), "utf8"); files.push({ name, bytes: Buffer.byteLength(code), code }); }
+  return chunkSizeProblems(files, await readFile(path.join(dir, "index.html"), "utf8"));
+}
+
 /** 앱 매니페스트(main)와 debug 변형 매니페스트(src/debug, 있으면). 디버그 빌드에만 권한을 얹는 우회를 막는다. */
 export function appManifestPaths(webRoot) {
   const src = path.join(webRoot, "android", "app", "src");
@@ -168,13 +199,15 @@ export async function runStaticChecks(webRoot = path.resolve(path.dirname(fileUR
   const sources = timeSrc.match(/export const INPUT_SOURCES\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/)?.[1];
   if (sources === undefined) failures.push("time.js: 새 입력 출처 목록(INPUT_SOURCES)을 찾지 못함(REMOVE-4)");
   else if (/["']eta["']/.test(sources)) failures.push("time.js: 새 입력 출처 목록에 eta(REMOVE-4)");
-  return { failures, inputs };
+  const built = await checkBuiltChunks(webRoot);
+  if (built) failures.push(...built);
+  return { failures, inputs, chunksChecked: built !== null };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? path.resolve(process.argv[2]) : undefined;
-  const { failures, inputs } = await runStaticChecks(root);
-  console.log(`13.6 정적 검사: 번들 모듈 ${inputs.length}개 확인`);
+  const { failures, inputs, chunksChecked } = await runStaticChecks(root);
+  console.log(`13.6 정적 검사: 번들 모듈 ${inputs.length}개 확인, 빌드 청크 ${chunksChecked ? "확인" : "dist 없음 → 건너뜀"}`);
   for (const f of failures) console.log(`실패 ${f}`);
   console.log(failures.length ? `실패 ${failures.length}건` : "통과");
   process.exitCode = failures.length ? 1 : 0;
