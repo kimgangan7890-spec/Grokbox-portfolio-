@@ -1,0 +1,62 @@
+<!doctype html>
+<!--
+  앱 밖 계정 삭제 요청 안내 페이지(PRD_v3 AUTH-3 규칙 5, 13.5). 정적 안내만 있다.
+  - 앱 번들·APK에 들어가지 않는다. 배포·hosting 설정은 아직 없다(DQ-25 도메인, P0-9에서 정한다).
+  - 아래 문장은 app/web/src/lib/account/deletionCopy.js와 같아야 한다(deletionPage.test.js가 검사).
+  - 외부 스크립트·추적 코드·Firebase 설정값을 넣지 않는다.
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>틈 계정 삭제 안내</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px; line-height: 1.6; color: #222; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  label { display: block; margin: 12px 0; }
+  input[type=email] { width: 100%; padding: 8px; box-sizing: border-box; }
+  button { padding: 10px 16px; }
+</style>
+</head>
+<body>
+<h1>틈 계정 삭제 안내</h1>
+
+<h2>앱에서 삭제하기</h2>
+<p>앱의 <strong>설정 → 계정·데이터 → 계정 삭제</strong>에서 바로 삭제할 수 있어요. 삭제하기 전에 Google 계정으로 본인 확인을 한 번 더 해요.</p>
+<p>방장인 방은 새 방장을 정하거나 방을 닫아야 삭제할 수 있어요. 나 혼자 있는 방은 함께 닫혀요.</p>
+
+<h2>삭제되는 것</h2>
+<ul>
+  <li>내 공유 바쁨 시간(freeBusy)과 공개한 일정 제목(titles)</li>
+  <li>내가 쓴 도착 메모</li>
+  <li>모든 방의 내 멤버 정보와 방 목록</li>
+  <li>내 계정 정보(표시 이름)와 비서 사용 횟수 기록</li>
+  <li>Google 로그인 연결(계정 자체)</li>
+</ul>
+
+<h2>남는 것</h2>
+<ul>
+  <li>내가 만든 약속은 방에 남고, 만든 사람은 "탈퇴한 멤버"로 보여요(방장이 바꾸거나 취소할 수 있어요)</li>
+  <li>시도 횟수 제한 기록(식별 정보 없음)은 1일 뒤 저절로 사라져요</li>
+  <li>삭제 진행 기록(이름·방 이름 없음)은 완료 후 30일 보관돼요</li><!-- TODO(DQ-10): 보관 기간 기본값 -->
+</ul>
+<p>삭제하면 되돌릴 수 없어요.</p>
+
+<h2>앱을 쓸 수 없다면</h2>
+<p>앱을 설치할 수 없거나 로그인할 수 없는 경우, 아래에서 삭제를 요청할 수 있어요. 제출하면 메일 앱이 미리 채워진 상태로 열리고, 직접 보내야 요청이 전달돼요. 이 페이지는 서버로 아무것도 전송하지 않아요. 요청은 본인 확인 후 처리돼요.</p>
+<!-- TODO(DQ-35): 운영 수신 주소로 교체. 지금 주소는 자리 표시용이고 실제 메일 수신은 준비되지 않았다. -->
+<form action="mailto:delete-request@example.invalid" method="get" enctype="text/plain">
+  <input type="hidden" name="subject" value="틈 계정 삭제 요청">
+  <label>Google 계정 이메일
+    <input type="email" name="body" required autocomplete="email" placeholder="name@example.com">
+  </label>
+  <label>
+    <input type="checkbox" required>
+    이 계정의 삭제를 요청하며, 삭제하면 되돌릴 수 없다는 것을 확인했어요.
+  </label>
+  <button type="submit">메일 앱으로 요청 작성</button>
+</form>
+</body>
+</html>
