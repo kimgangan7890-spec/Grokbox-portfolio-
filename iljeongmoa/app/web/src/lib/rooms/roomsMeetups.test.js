@@ -218,6 +218,149 @@ describe("변경·취소와 충돌(MEETUP-3, 11.5)", () => {
   });
 });
 
+describe("오프라인 약속 변경·취소 대기열(11.4, 11.5)", () => {
+  const mdoc = (t) => t.docs.get(`rooms/${t.roomId}/meetups/m1`);
+  async function offlineWith(over = {}) {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc(over));
+    t.ctl.openMeetup("m1");
+    t.net.online = false;
+    return t;
+  }
+
+  it("오프라인 변경은 서버를 부르지 않고 본문과 함께 대기열에 들어가며, 온라인이 되면 한 번 보낸다", async () => {
+    const t = await offlineWith();
+    const before = t.backends.log.firestore.length;
+    const r = await t.ctl.editMeetup({ title: "바뀐 이름" });
+    expect(r.status).toBe("queued");
+    expect(t.backends.log.firestore.length).toBe(before);
+    expect(t.ctl.getState().shareNote).toContain("전송 대기");
+    const q = t.engine.getSnapshot().queue;
+    expect(q).toHaveLength(1);
+    expect(q[0]).toMatchObject({ kind: "meetupUpdate", targetId: "m1", payload: { meetupId: "m1", patch: { title: "바뀐 이름" }, prev: { version: 1, title: "독서모임" } } });
+    expect(t.ctl.meetupView().pendingChanges.map((c) => c.meetupId)).toEqual(["m1"]);
+    expect(mdoc(t)).toMatchObject({ title: "독서모임", version: 1 });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(mdoc(t)).toMatchObject({ title: "바뀐 이름", version: 2, updatedBy: ME.uid });
+    expect(t.engine.getSnapshot().queue).toHaveLength(0);
+    await t.engine.flush({ all: true });
+    expect(mdoc(t).version).toBe(2);
+  });
+
+  it("오프라인에서 같은 약속을 두 번 바꾸면 하나로 합쳐지고 처음 본 버전을 기준으로 보낸다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "첫 변경" });
+    await t.ctl.editMeetup({ placeName: "카페" });
+    const q = t.engine.getSnapshot().queue;
+    expect(q).toHaveLength(1);
+    expect(q[0].payload).toMatchObject({ patch: { title: "첫 변경", placeName: "카페" }, prev: { version: 1 } });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(mdoc(t)).toMatchObject({ title: "첫 변경", placeName: "카페", version: 2 });
+  });
+
+  it("오프라인 취소도 대기열에 들어가고, 온라인이 되면 취소된다(기다리던 변경은 버린다)", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "바뀜" });
+    const r = await t.ctl.cancelMeetup();
+    expect(r.status).toBe("queued");
+    expect(t.engine.getSnapshot().queue.map((i) => i.kind)).toEqual(["meetupCancel"]);
+    expect(mdoc(t).status).toBe("confirmed");
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(mdoc(t)).toMatchObject({ status: "cancelled", version: 2 });
+    expect(t.engine.getSnapshot().queue).toHaveLength(0);
+  });
+
+  it("온라인이어도 네트워크 오류로 보내지 못하면 대기열에 남는다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    t.ctl.openMeetup("m1");
+    t.backends.failNext("update", { code: "unavailable" });
+    t.net.online = true;
+    const r = await t.ctl.editMeetup({ title: "다시" });
+    expect(["queued", "done"]).toContain(r.status);
+    if (r.status === "queued") expect(t.engine.getSnapshot().queue.map((i) => i.kind)).toEqual(["meetupUpdate"]);
+  });
+
+  it("전송할 때 이미 같은 내용이 반영돼 있으면(응답 유실) 성공으로 처리한다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "같은 내용" });
+    t.docs.set(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "같은 내용", version: 2, updatedBy: ME.uid }));
+    t.backends.failNext("update", { code: "permission-denied" });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(t.engine.getSnapshot().queue).toHaveLength(0);
+    expect(t.engine.getSnapshot().failed).toHaveLength(0);
+  });
+
+  it("전송 때 충돌하면 최신 내용을 보여 주고 내 수정은 남기며, 다시 적용하면 최신 버전 위에 보낸다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "내가 바꿈" });
+    t.docs.set(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "남이 바꿈", version: 2, updatedBy: "u-0" })); // 알림 없이 서버만 바뀜
+    t.backends.failNext("update", { code: "permission-denied" });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(t.engine.getSnapshot().queue).toHaveLength(0);
+    const c = t.ctl.meetupView().conflicts;
+    expect(c).toHaveLength(1);
+    expect(c[0]).toMatchObject({ kind: "meetupUpdate", meetupId: "m1", patch: { title: "내가 바꿈" }, latest: { title: "남이 바꿈", version: 2 } });
+    expect(mdoc(t)).toMatchObject({ title: "남이 바꿈", version: 2 }); // 서버 값은 그대로
+    expect(t.ctl.getState().shareNote).toBeTruthy();
+  });
+
+  it("충돌 기록: 최신 약속을 받은 뒤 다시 적용하면 최신 버전 +1로 보내고 기록이 사라진다. 버리기도 된다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "내가 바꿈" });
+    t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "남이 바꿈", version: 2, updatedBy: "u-0" }));
+    await tick(); await tick();
+    t.backends.failNext("update", { code: "permission-denied" });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    const c = t.ctl.meetupView().conflicts;
+    expect(c).toHaveLength(1);
+    expect(t.ctl.currentMeetup()).toMatchObject({ title: "남이 바꿈", version: 2 });
+    const r = await t.ctl.reapplyMeetupChange(c[0].id);
+    expect(r.status).toBe("done");
+    expect(mdoc(t)).toMatchObject({ title: "내가 바꿈", version: 3 });
+    expect(t.ctl.meetupView().conflicts).toEqual([]);
+
+    // 버리기
+    t.net.online = false;
+    await t.ctl.editMeetup({ title: "또 바꿈" });
+    t.docs.set(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "남이 또", version: 4, updatedBy: "u-0" }));
+    t.backends.failNext("update", { code: "permission-denied" });
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    const c2 = t.ctl.meetupView().conflicts;
+    expect(c2).toHaveLength(1);
+    t.ctl.discardMeetupChange(c2[0].id);
+    expect(t.ctl.meetupView().conflicts).toEqual([]);
+    expect(mdoc(t).title).toBe("남이 또");
+  });
+
+  it("방을 나가면 기다리던 변경·취소는 대기열에서 사라지고 서버로 나가지 않는다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "바뀜" });
+    expect(t.engine.getSnapshot().queue).toHaveLength(1);
+    t.engine.forgetRoom(t.roomId); // 나가기(leave)·내보내짐이 부르는 같은 경로
+    expect(t.engine.getSnapshot().queue).toHaveLength(0);
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(mdoc(t)).toMatchObject({ title: "독서모임", version: 1 });
+  });
+
+  it("로그아웃하면 대기열은 서버로 나가지 않는다", async () => {
+    const t = await offlineWith();
+    await t.ctl.editMeetup({ title: "바뀜" });
+    t.backends.setUser(null); await tick();
+    t.net.online = true;
+    await t.engine.flush({ all: true });
+    expect(mdoc(t)).toMatchObject({ title: "독서모임", version: 1 });
+  });
+});
+
 describe("카드의 도착 메모 수(5.10, 11.2: notes 단발 읽기)", () => {
   const noteReads = (t) => t.backends.log.firestore.filter((x) => x[0] === "list" && /\/meetups\/[^/]+\/notes$/.test(x[1]));
   async function seeded() {

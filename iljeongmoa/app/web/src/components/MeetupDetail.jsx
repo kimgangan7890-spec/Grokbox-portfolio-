@@ -58,7 +58,9 @@ export default function MeetupDetail({ s, a }) {
   const conflict = s.meetupDetail.conflict;
   const canWrite = !closed && !cancelled;
   const startEdit = () => setEdit({ title: m.title, placeName: m.placeName, description: m.description, startMin: Math.round(m.startAt / 60000), endMin: Math.round(m.endAt / 60000) });
-  const saveEdit = async () => { const r = await a.editMeetup(edit); if (r?.status === "done") setEdit(null); };
+  const saveEdit = async () => { const r = await a.editMeetup(edit); if (r?.status === "done" || r?.status === "queued") setEdit(null); };
+  const waiting = a.pendingMeetupChanges(d.roomId).filter((c) => c.meetupId === m.meetupId);
+  const conflicts = a.conflictedMeetupChanges(d.roomId).filter((c) => c.meetupId === m.meetupId);
   const saveNote = async () => { const r = await a.saveNote({ text, etaText: eta }); if (r && r.status !== "invalid" && r.status !== "failed") { setText(""); setEta(""); } };
   const onTime = (key) => (e) => { const min = inputToMin(e.target.value); if (min != null) setEdit({ ...edit, [key]: min }); };
 
@@ -83,6 +85,14 @@ export default function MeetupDetail({ s, a }) {
             {conflict.message} <button className="small" onClick={() => { a.dismissConflict(); startEdit(); }}>다시 바꾸기</button> <button className="small" onClick={() => a.dismissConflict()}>닫기</button>
           </p>
         )}
+        {waiting.length > 0 && <p className="note" data-testid="meetup-change-waiting">{waiting.some((c) => c.kind === "meetupCancel") ? "취소" : "변경"} 전송 대기 · 다른 멤버에게는 아직 보이지 않아요</p>}
+        {conflicts.map((c) => (
+          <p key={c.id} className="banner warn" role="alert" data-testid="meetup-change-conflict">
+            다른 사람이 먼저 바꿨어요. 최신 내용을 보여 드려요{c.latest ? ` (${c.latest.status === "cancelled" ? "취소됨" : c.latest.title})` : ""}. 내가 {c.kind === "meetupCancel" ? "취소하려던 것" : "바꾸려던 내용"}은 남겨 뒀어요
+            {c.patch ? ` — ${Object.values(c.patch).filter((v) => typeof v === "string" && v).join(", ")}` : ""}. 다시 바꿀까요?{" "}
+            <button className="small" onClick={() => a.reapplyMeetupChange(c.id)}>다시 적용</button> <button className="small" onClick={() => a.discardMeetupChange(c.id)}>버리기</button>
+          </p>
+        ))}
         {s.error && <p className="note err" role="alert">{s.error.message}</p>}
 
         {edit && (

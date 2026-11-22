@@ -300,8 +300,40 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     };
   }
 
-  /** 약속 변경·취소 공통. 권한이 없으면 서버를 부르지 않는다. build(m, fs) → { ok, doc } | { ok:false, problem }. */
-  async function changeMeetup(build, closeAfter = false) {
+  /** 충돌 화면: 최신 약속(파싱된 값)을 목록에 반영하고 "다시 바꿀까요?"를 띄운다(11.5). 목록은 리스너가 이미 반영했을 수 있다. */
+  function showConflict(roomId, latest) {
+    if (latest && state.detail?.roomId === roomId && !state.meetups.list.some((x) => x.meetupId === latest.meetupId && x.version >= latest.version)) {
+      set({ meetups: { ...state.meetups, list: [...state.meetups.list.filter((x) => x.meetupId !== latest.meetupId), latest].sort((a, b) => a.endAt - b.endAt) } });
+    }
+    set({ meetupDetail: state.meetupDetail ? { ...state.meetupDetail, conflict: { message: CONFLICT_PROMPT, base: MEETUP_CONFLICT_MESSAGE } } : null });
+  }
+  const prevOf = (m) => ({ title: m.title, placeName: m.placeName ?? "", description: m.description ?? "", startAt: m.startAt, endAt: m.endAt, version: m.version });
+  const MEETUP_WAIT_NOTE = "전송 대기 · 다른 멤버에게는 아직 보이지 않아요";
+
+  /**
+   * 변경·취소를 대기열에 넣는다(11.4: 오프라인·네트워크 실패). 기다리는 같은 약속의 변경은 하나로 합친다(처음 본 버전을 기준으로 유지).
+   * 전송 중 충돌이 나면 내 수정은 "보내지 못한 기록"(failed)에 남고, 최신 약속을 보여 준다.
+   */
+  async function queueChange(m, queue, roomId) {
+    const existing = state.share.queue.find((i) => i.roomId === roomId && i.kind === queue.kind && i.targetId === m.meetupId && i.payload);
+    const prev = existing?.payload.prev ?? prevOf(m);
+    const patch = queue.kind === "meetupUpdate" ? { ...(existing?.payload.patch ?? {}), ...queue.patch } : undefined;
+    let r; try { r = await engine.queueMeetup({ kind: queue.kind, roomId, targetId: m.meetupId, payload: { meetupId: m.meetupId, prev, ...(patch ? { patch } : {}) } }); } catch { r = { status: "failed", code: "UNKNOWN" }; }
+    if (state.detail?.roomId !== roomId) return { status: r.status === "done" ? "done" : "queued" };
+    if (r.status === "queued") { set({ shareNote: MEETUP_WAIT_NOTE, error: null }); return { status: "queued" }; }
+    if (r.status === "done") return { status: "done" };
+    if (r.code === "MEETUP_CONFLICT") { // 바로 보낸 경우: 직접 보낼 때와 같이 안내만 하고 기록은 남기지 않는다
+      const f = state.share.failed.find((x) => x.id === r.requestId);
+      showConflict(roomId, f?.latest ?? null);
+      engine.discardFailed(r.requestId);
+      return { status: "conflict" };
+    }
+    set({ error: shareError(r.code ?? "UNKNOWN") });
+    return { status: "failed" };
+  }
+
+  /** 약속 변경·취소 공통. 권한이 없으면 서버를 부르지 않는다. build(m, fs) → { ok, doc } | { ok:false, problem }. queue = { kind, patch } (오프라인 대기열용). */
+  async function changeMeetup(build, closeAfter = false, queue = null) {
     const d = state.detail; const m = api.currentMeetup();
     if (!d || !m) return undefined;
     if (!canEditMeetup(m, uid(), d.room)) return { status: "forbidden" };
@@ -309,23 +341,22 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const built = build(m, fs);
     if (!built.ok) { set({ error: { code: "INVALID_ARGUMENT", message: built.problem } }); return { status: "invalid", field: built.field }; }
     const roomId = d.roomId;
+    const finish = (r) => { if (r.status === "done" && closeAfter && state.meetupDetail?.meetupId === m.meetupId) set({ meetupDetail: null, notes: [] }); return r; };
+    if (queue && state.share.queue.some((i) => i.roomId === roomId && i.kind === "meetupCancel" && i.targetId === m.meetupId)) return { status: "queued" }; // 취소 대기 중
+    if (queue && !engine.isOnline()) return finish(await queueChange(m, queue, roomId)); // 오프라인: 서버를 부르지 않고 대기열에
     set({ busy: true, error: null });
     try {
       await fs.updateMeetup(roomId, m.meetupId, built.doc);
       set({ busy: false });
-      if (closeAfter && state.meetupDetail?.meetupId === m.meetupId) set({ meetupDetail: null, notes: [] });
-      return { status: "done" };
+      return finish({ status: "done" });
     } catch (e) {
       set({ busy: false });
       if (e?.code === "MEETUP_CONFLICT") { // 최신 약속은 리스너가 이미 반영한다. 안 받았으면 읽어 온 값을 넣는다(11.5)
-        const latest = parseMeetups([e.latest])[0] ?? null;
-        if (latest && state.detail?.roomId === roomId && !state.meetups.list.some((x) => x.meetupId === latest.meetupId && x.version >= latest.version)) {
-          set({ meetups: { ...state.meetups, list: [...state.meetups.list.filter((x) => x.meetupId !== latest.meetupId), latest].sort((a, b) => a.endAt - b.endAt) } });
-        }
-        set({ meetupDetail: state.meetupDetail ? { ...state.meetupDetail, conflict: { message: CONFLICT_PROMPT, base: MEETUP_CONFLICT_MESSAGE } } : null });
+        showConflict(roomId, parseMeetups([e.latest])[0] ?? null);
         return { status: "conflict" };
       }
-      set({ error: { code: isDeniedErr(e) ? "PERMISSION_DENIED" : "NETWORK", message: isDeniedErr(e) ? "변경하지 못했어요. 방이 닫혔거나 권한이 없어요." : "연결되면 다시 시도해 주세요." } });
+      if (queue && !isDeniedErr(e)) return finish(await queueChange(m, queue, roomId)); // 네트워크 실패: 대기열에 남기고 연결되면 보낸다
+      set({ error:{ code: isDeniedErr(e) ? "PERMISSION_DENIED" : "NETWORK", message: isDeniedErr(e) ? "변경하지 못했어요. 방이 닫혔거나 권한이 없어요." : "연결되면 다시 시도해 주세요." } });
       return { status: "failed" };
     }
   }
@@ -615,6 +646,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
         upcoming: live.filter((m) => m.status === "confirmed"), cancelled: live.filter((m) => m.status === "cancelled"),
         past: pastAll, connected, loaded, pastLoaded,
         pending: roomId ? api.pendingMeetups(roomId) : [], unsent: roomId ? api.unsentMeetups(roomId) : [],
+        pendingChanges: roomId ? api.pendingMeetupChanges(roomId) : [], conflicts: roomId ? api.conflictedMeetupChanges(roomId) : [],
         canCreate: !!d && d.room.status === "active",
       };
     },
@@ -712,8 +744,26 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     canEditMeetup: (m) => !!state.detail && canEditMeetup(m, uid(), state.detail.room),
 
     /** 변경(작성자·방장, DQ-16). 다른 사람이 먼저 바꿨으면 최신 약속을 보여 주고 "다시 바꿀까요?"(11.5). */
-    async editMeetup(patch) { return changeMeetup((m, fs) => buildMeetupEdit(m, patch, uid(), { ts: fs.ts, serverTime: fs.serverTime() })); },
-    async cancelMeetup() { return changeMeetup((m, fs) => ({ ok: true, doc: buildMeetupCancel(m, uid(), { serverTime: fs.serverTime() }) }), true); },
+    async editMeetup(patch) { return changeMeetup((m, fs) => buildMeetupEdit(m, patch, uid(), { ts: fs.ts, serverTime: fs.serverTime() }), false, { kind: "meetupUpdate", patch }); },
+    async cancelMeetup() { return changeMeetup((m, fs) => ({ ok: true, doc: buildMeetupCancel(m, uid(), { serverTime: fs.serverTime() }) }), true, { kind: "meetupCancel" }); },
+    /** 대기열에서 기다리는 내 약속 변경·취소(전송 대기). */
+    pendingMeetupChanges: (roomId) => state.share.queue.filter((i) => i.roomId === roomId && (i.kind === "meetupUpdate" || i.kind === "meetupCancel") && i.payload)
+      .map((i) => ({ requestId: i.requestId, kind: i.kind, meetupId: i.payload.meetupId, patch: i.payload.patch ?? null })),
+    /** 전송 때 충돌이 나서 보내지 못한 내 수정. 최신 약속(latest)과 내 수정(patch)을 함께 보여 주고, 다시 적용하거나 버린다. */
+    conflictedMeetupChanges: (roomId) => state.share.failed.filter((f) => f.roomId === roomId && (f.kind === "meetupUpdate" || f.kind === "meetupCancel") && f.code === "MEETUP_CONFLICT" && f.payload)
+      .map((f) => ({ id: f.id, kind: f.kind, meetupId: f.payload.meetupId, patch: f.payload.patch ?? null, latest: f.latest ?? null })),
+    /** 충돌한 내 수정을 최신 약속 위에 다시 적용한다(새 기준 버전으로 대기열에). 이미 취소된 약속이면 그냥 기록만 지운다. */
+    async reapplyMeetupChange(id) {
+      const d = state.detail; const f = d && api.conflictedMeetupChanges(d.roomId).find((x) => x.id === id);
+      if (!f) return undefined;
+      const m = [...state.meetups.list, ...state.meetups.past].find((x) => x.meetupId === f.meetupId) ?? f.latest;
+      if (!m || m.status === "cancelled" || !canEditMeetup(m, uid(), d.room)) { engine.discardFailed(id); return { status: "dropped" }; }
+      const payload = { meetupId: f.meetupId, prev: prevOf(m), ...(f.patch ? { patch: f.patch } : {}) };
+      const r = await engine.queueMeetup({ kind: f.kind, roomId: d.roomId, targetId: f.meetupId, payload });
+      engine.discardFailed(id); // 그 사이 또 충돌했으면 엔진이 새 기록(최신 약속 포함)을 이미 남겼다
+      return { status: r.status === "failed" && r.code === "MEETUP_CONFLICT" ? "conflict" : r.status };
+    },
+    discardMeetupChange(id) { engine.discardFailed(id); },
     nowMs: () => engine.nowDate().getTime(),
     /** 이 약속에 연결된 내 로컬 일정(없으면 null). 화면의 "내 일정에 있음/추가" 표시용. */
     linkedEvent: (meetupId) => getEvents().find((e) => e?.meetupLink?.meetupId === meetupId) ?? null,

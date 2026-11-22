@@ -10,9 +10,9 @@ import { createMemoryStorage, createOutbox, PUBLISH_KINDS } from "./outbox.js";
 import { DEFAULT_WEEKS, hashBlocks, projectShare, serializeBlocks } from "./projection.js";
 import { buildPreview, shareSignature } from "./preview.js";
 import { shareBadge } from "./status.js";
-import { buildMeetupCreate, buildNote } from "../meetups/meetupModel.js";
+import { buildMeetupCancel, buildMeetupCreate, buildMeetupEdit, buildNote, parseMeetup } from "../meetups/meetupModel.js";
 
-/** 약속·메모 계열(11.4): 본문(payload)은 대기열에 남고, 실행 때 모델이 문서를 만든다. 실행부는 create·noteWrite·noteDelete만 있다. */
+/** 약속·메모 계열(11.4): 본문(payload)은 대기열에 남고, 실행 때 모델이 문서를 만든다. 변경·취소(meetupUpdate·meetupCancel)는 payload에 {meetupId, prev(바꾸기 전 약속), patch}를 두고, 전송 때 prev.version + 1로 문서를 만든다. */
 export const MEETUP_KINDS = Object.freeze(["meetupCreate", "meetupUpdate", "meetupCancel", "noteWrite", "noteDelete"]);
 
 export const META_KEY = "ilmoa.v3.shareMeta";
@@ -32,6 +32,7 @@ export function describeShareCode(code) {
     case "PREVIEW_REQUIRED": return "공유 미리보기를 먼저 확인해 주세요.";
     case "NOT_SIGNED_IN": return "로그인한 뒤에 공유할 수 있어요.";
     case "ROOM_CLOSED": return "방이 닫혀서 보내지 못했어요.";
+    case "MEETUP_CONFLICT": return "다른 사람이 먼저 바꿨어요. 다시 바꿀까요?";
     default: return "문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
   }
 }
@@ -135,10 +136,10 @@ export function createShareEngine({
     if (notice) meta.notices.push({ id: `${roomId}:${now()}`, roomId, kind: "kicked", at: now() });
     persistMeta();
   }
-  function failFinal(item, code) {
+  function failFinal(item, code, extra = {}) {
     outbox.remove(item.requestId); notBefore.delete(item.requestId);
     // 약속 본문은 "보내지 못한 약속"을 보여 주고 내 일정에만 추가하는 데 쓰므로 함께 남긴다(11.4, 4.10 표).
-    meta.failed = [...meta.failed, { id: item.requestId, kind: item.kind, roomId: item.roomId, code, at: now(), targetId: item.targetId ?? null, ...(item.payload !== undefined ? { payload: item.payload } : {}) }].slice(-20);
+    meta.failed = [...meta.failed, { id: item.requestId, kind: item.kind, roomId: item.roomId, code, at: now(), targetId: item.targetId ?? null, ...(item.payload !== undefined ? { payload: item.payload } : {}), ...extra }].slice(-20);
     const m = room(item.roomId);
     // 처음 올리려던 것이 실패했으면 공유 상태를 꺼짐으로 되돌린다(4.5 실패 표).
     if (m && PUBLISH_KINDS.includes(item.kind) && m.state !== "on") { m.intent = "off"; m.forceNext = false; m.inflight = null; }
@@ -201,6 +202,18 @@ export function createShareEngine({
       const r = buildMeetupCreate({ input: p.input, basis: p.basis, targetUids: p.targetUids ?? [], uid, ts, serverTime: s.firestore.serverTime() });
       if (!r.ok) throw Object.assign(new Error(r.problem), { code: "invalid-argument" });
       await withTimeout(s.firestore.createMeetup(item.roomId, p.meetupId, r.doc));
+    } else if (item.kind === "meetupUpdate" || item.kind === "meetupCancel") {
+      // 대기열에서 기다린 변경·취소(11.4). 같은 내용이 이미 반영됐으면 어댑터의 sameMeetupWrite가 성공으로 본다.
+      const prev = p.prev;
+      if (!prev || !Number.isInteger(prev.version)) throw Object.assign(new Error("prev"), { code: "invalid-argument" });
+      let doc;
+      if (item.kind === "meetupCancel") doc = buildMeetupCancel(prev, uid, { serverTime: s.firestore.serverTime() });
+      else {
+        const r = buildMeetupEdit(prev, p.patch, uid, { ts, serverTime: s.firestore.serverTime() });
+        if (!r.ok) throw Object.assign(new Error(r.problem), { code: "invalid-argument" });
+        doc = r.doc;
+      }
+      await withTimeout(s.firestore.updateMeetup(item.roomId, p.meetupId, doc));
     } else if (item.kind === "noteWrite") {
       const r = buildNote({ text: p.text, etaText: p.etaText, uid, meetup: { status: "confirmed", endAt: p.endAt }, ts, serverTime: s.firestore.serverTime() });
       if (!r.ok) throw Object.assign(new Error(r.problem), { code: "invalid-argument" });
@@ -222,6 +235,11 @@ export function createShareEngine({
   }
 
   async function handleError(item, e, s, base) {
+    if (e?.code === "MEETUP_CONFLICT") { // 다른 사람이 먼저 바꿨다: 다시 시도하지 않는다. 내 수정(payload)과 최신 약속을 남겨 사용자가 고르게 한다(11.5).
+      const raw = e.latest; let latest = null;
+      try { latest = raw ? parseMeetup(raw, raw.meetupId ?? item.targetId) : null; } catch { latest = null; }
+      return failFinal(item, "MEETUP_CONFLICT", { latest });
+    }
     let kind = classifyShareError(e);
     if (kind === "denied" || kind === "gone") {
       // 권한 거절은 "멤버가 아님/방이 닫힘/세대 경합" 중 하나다. 서버 상태를 다시 읽어 구별한다(11.5).
@@ -298,6 +316,7 @@ export function createShareEngine({
     },
     setUser,
     nowDate,
+    isOnline: () => !!online(),
     badge: (roomId) => shareBadge({ meta: room(roomId), queue: outbox.forRoom(roomId), now: now() }),
     describe: describeShareCode,
 

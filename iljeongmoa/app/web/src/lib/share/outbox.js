@@ -73,6 +73,7 @@ export function createOutbox({ storage = createMemoryStorage(), now = () => Date
       const drop = (pred) => { items = items.filter((i) => !pred(i)); };
       if (kind === "shareStop") drop((i) => i.roomId === roomId && PUBLISH_KINDS.includes(i.kind));
       else if (kind === "titleRevoke") drop((i) => i.roomId === roomId && i.kind === "titlePublish");
+      else if (kind === "meetupCancel") drop((i) => sameKey(i) && i.kind === "meetupUpdate"); // 취소하면 기다리던 변경은 필요 없다
       else if (kind === "noteDelete") drop((i) => sameKey(i) && i.kind === "noteWrite");
       // 같은 방(또는 같은 대상)에 같은 종류가 이미 있으면 하나로 합친다. 내용은 실행 시점에 다시 만든다.
       const lastOnly = ["meetupUpdate", "meetupCancel", "noteWrite"].includes(kind);
