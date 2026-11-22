@@ -71,6 +71,7 @@
         <!-- P0-0 L-1 (REMOVE-3): 출발 알람·행동·재예약 리시버 3종을 뺐다. 이미 예약된 알람은 DepartureCleanup이 첫 실행 때 취소한다(L-2).
              L-3: 홈 화면에 놓인 위젯이 깨지지 않도록 같은 리시버 이름을 한 버전 유지하고 지원 종료 화면만 그린다.
              TODO(L-4, 사용자 확인 후): 다음 버전에서 이 리시버와 위젯 리소스를 지운다. -->
+        <!-- TODO(DQ-2): 아래 label에 앱 이름이 글자로 박혀 있다(문자열 리소스 아님). 이름 확정 때 함께 본다(L-4로 지우면 필요 없음). -->
         <receiver android:name=".departure.DepartureWidget" android:exported="false" android:label="일정모아 (지원 종료)">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/departure_widget_info" />

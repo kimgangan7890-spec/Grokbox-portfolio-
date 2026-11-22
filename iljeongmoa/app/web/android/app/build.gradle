@@ -11,6 +11,7 @@ android {
     namespace = "com.ilmoa.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
+        // TODO(DQ-2): 기본값은 패키지 유지. 바꾸면 Play에서 새 앱으로 취급된다(PRD_v3 18장). namespace·capacitor.config.json appId와 함께 결정한다.
         applicationId "com.ilmoa.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion

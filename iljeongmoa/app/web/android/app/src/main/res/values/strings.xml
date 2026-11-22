@@ -1,5 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <!-- TODO(DQ-2): 기본값은 표시 이름 "틈" + 패키지 com.ilmoa.app 유지. 지금은 기존 이름 그대로이며, 사용자 결정 뒤 app_name·title_activity_main·schedule_widget_name을 함께 바꾼다. -->
     <string name="app_name">일정모아</string>
     <string name="title_activity_main">일정모아</string>
     <string name="package_name">com.ilmoa.app</string>

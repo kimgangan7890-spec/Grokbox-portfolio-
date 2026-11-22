@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- TODO(DQ-2): 앱 이름이 확정되면 아래 두 문구의 "일정모아"만 바꾼다(PRD_v3 17장). -->
     <string name="wallpaper_name">일정모아 배경화면</string>
     <string name="wallpaper_description">이 배경화면은 일정모아 앱의 일정을 보여줍니다</string>
 </resources>
