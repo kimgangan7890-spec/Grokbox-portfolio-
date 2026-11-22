@@ -16,6 +16,7 @@ async function serverWithBackends(env) {
 afterEach(async () => {
   for (const a of getApps()) if (a.name === "teum") await deleteApp(a);
 });
+import { createAccountController } from "../account/accountController.js";
 import { createShareEngine } from "../share/shareEngine.js";
 import { createMemoryStorage } from "../share/outbox.js";
 import { addDays, day0, ymd } from "../time.js";
@@ -315,4 +316,50 @@ describe("약속·메모 왕복(firestore 에뮬레이터, 실제 규칙)", () =
     await expect(fs.listNotes(roomId, "f1")).rejects.toMatchObject({ code: "permission-denied" });
     await authBackend.signOut();
   }, 60000);
+});
+
+// AUTH-2 ②(PRD_v3 4.17·6.1, P0-7 4/6): 계정 A가 공유 중에 로그아웃하고 계정 B로 로그인해도, B의 어떤 방에도 freeBusy/{B}가 자동으로 생기지 않는다.
+// 같은 엔진으로 setUser(B) → flush({all:true}) → 앱 열 때 순서(onForeground)를 돌린다. 방은 관리자 우회 헤더로 미리 심는다.
+describe("계정 전환 왕복(firestore 에뮬레이터, 실제 규칙)", () => {
+  it.skipIf(!AUTH_HOST || !FS_HOST)("A가 공유 중 로그아웃하고 B로 로그인해도 B의 방에 freeBusy/B가 자동으로 생기지 않고 엔진 상태는 off다", async () => {
+    const aAt = AUTH_HOST.lastIndexOf(":"), fAt = FS_HOST.lastIndexOf(":");
+    const host = AUTH_HOST.slice(0, aAt), authPort = AUTH_HOST.slice(aAt + 1), fsPort = FS_HOST.slice(fAt + 1);
+    const { server, authBackend } = await serverWithBackends({ DEV: true, VITE_EMULATOR_HOST: host, VITE_EMULATOR_AUTH_PORT: authPort, VITE_EMULATOR_FIRESTORE_PORT: fsPort });
+    const stamp = Date.now();
+    const base = `http://${FS_HOST}/v1/projects/demo-teum/databases/(default)/documents`;
+    const admin = { "content-type": "application/json", authorization: "Bearer owner" };
+    const str = (v) => ({ stringValue: v });
+    const int = (n) => ({ integerValue: String(n) });
+    const put = async (path, fields) => { expect((await fetch(`${base}/${path}`, { method: "PATCH", headers: admin, body: JSON.stringify({ fields }) })).status).toBe(200); };
+    const room = async (roomId, ownerUid) => {
+      await put(`rooms/${roomId}`, { name: str("전환 테스트 방"), ownerUid: str(ownerUid), status: str("active"), defaultVisibility: str("busy"), memberCount: int(1), sharingCount: int(0), maxMembers: int(30) });
+      await put(`rooms/${roomId}/members/${ownerUid}`, { uid: str(ownerUid), role: str("owner"), displayName: str("나"), sharing: { mapValue: { fields: { state: str("off"), visibility: str("busy"), generation: int(0), publishedAt: { nullValue: null } } } } });
+    };
+    const a = await authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `switch-a-${stamp}`, email: `switch-a-${stamp}@example.com`, email_verified: true }));
+    const r1 = `sdkswa${stamp.toString(36)}`, r2 = `sdkswb${stamp.toString(36)}`;
+    await room(r1, a.uid);
+    const events = [{ id: "e1", title: "비공개 일정", source: "manual", date: ymd(addDays(day0(), 1)), start: "14:00", end: "15:00" }];
+    const storage = createMemoryStorage();
+    const engine = createShareEngine({ server, getEvents: () => events, storage });
+    engine.setUser({ uid: a.uid });
+    const preview = engine.preview({ roomId: r1, visibility: "busy", otherMemberCount: 0 });
+    expect((await engine.start({ roomId: r1, token: preview.token })).status).toBe("done");
+    expect(await server.firestore.getFreeBusy(r1, a.uid)).not.toBeNull();
+
+    // A 로그아웃(공유는 서버에 남는다) → B 로그인
+    const account = createAccountController({ server, engine, storage });
+    expect(account.noteLogin({ uid: a.uid }).switched).toBe(false);
+    expect((await account.logout({ mode: "send" })).status).toBe("done");
+    const b = await authBackend.signInWithGoogleIdToken(JSON.stringify({ sub: `switch-b-${stamp}`, email: `switch-b-${stamp}@example.com`, email_verified: true }));
+    await room(r2, b.uid); // B가 멤버인 방(공유는 off)
+    expect(account.noteLogin({ uid: b.uid }).switched).toBe(true);
+    engine.setUser({ uid: b.uid });
+    await engine.flush({ all: true });
+    await engine.onForeground(); // 앱 열 때 순서(11.3 ①②)
+    expect(engine.getSnapshot().rooms[r2]?.intent ?? "off").toBe("off");
+    expect(engine.getSnapshot().queue).toEqual([]);
+    expect((await fetch(`${base}/rooms/${r2}/freeBusy/${b.uid}`, { headers: admin })).status).toBe(404);
+    expect(await server.firestore.getFreeBusy(r2, b.uid)).toBeNull();
+    await authBackend.signOut();
+  }, 30000);
 });

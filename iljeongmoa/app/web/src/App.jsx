@@ -19,6 +19,7 @@ import { addLinkedEvent, acceptRemoteMeetup } from "./lib/meetups/meetupModel.js
 import { createRoomCache } from "./lib/meetups/roomCache.js";
 import { createMeetupSync, foregroundSequence } from "./lib/meetups/meetupRefresh.js";
 import { getSharedServer } from "./lib/server/shared.js";
+import { createAccountController } from "./lib/account/accountController.js";
 import MeetupNotices from "./components/MeetupNotices.jsx";
 import { isEventHidden, setEventHidden } from "./lib/wallpaperPrivacy.js";
 
@@ -49,6 +50,15 @@ export default function App() {
     hasAccount: () => roomCache.uid() != null || getAppShare().getSnapshot().uid != null,
     onNotice: (n) => setMeetupNotices((prev) => [...prev.filter((p) => !n.some((x) => x.eventId === p.eventId)), ...n]),
   });
+  // AUTH-2·S-22: 로그아웃·계정 전환 안내. 서버 모듈은 로그인했던 적이 있을 때만 부른다(AUTH-1).
+  const accountRef = useRef(null);
+  accountRef.current ??= createAccountController({ getServer: getSharedServer, engine: getAppShare(), meetupSync: syncRef.current, storage: globalThis.localStorage });
+  useEffect(() => {
+    const a = accountRef.current;
+    if (roomCache.uid() != null || getAppShare().getSnapshot().uid != null) void a.start();
+    return () => a.stop();
+  }, []);
+  const onSignedIn = useCallback((user) => { const a = accountRef.current; a.noteLogin(user); void a.start(); }, []);
   const [prefs, setPrefs] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const [tab, setTab] = useState(() => (startJoinCode ? "rooms" : ["add", "tasks", "settings", "rooms"].includes(hash().split("=")[0]) ? hash().split("=")[0] : "cal"));
@@ -201,8 +211,8 @@ export default function App() {
         {tab === "add" && <AddTab data={data} ctx={ctx} commit={commit} selKey={selKey} openSheet={openSheet} />}
         {tab === "tasks" && <TasksTab data={data} commit={commit} storageOk={storageOk} />}
         {tab === "rooms" && <RoomsTab initialJoinCode={startJoinCode} share={getAppShare()} getEvents={getEvents} applyTitleShare={applyTitleShare}
-          addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={syncRef.current} />}
-        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} />}
+          addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={syncRef.current} onSignedIn={onSignedIn} />}
+        {tab === "settings" && <SettingsTab data={data} commit={commit} getState={getState} account={accountRef.current} share={getAppShare()} />}
       </div>
 
       <nav className="tabs" role="tablist">
@@ -218,7 +228,7 @@ export default function App() {
       </nav>
 
       {sheet && (sheet.id ? sheetEv : true) && (
-        <EventSheet key={sheet.id || "new"} ev={sheetEv} dateKey={sheet.dateKey} data={data} ctx={ctx} commit={commit} onClose={closeSheet} />
+        <EventSheet key={sheet.id || "new"} ev={sheetEv} dateKey={sheet.dateKey} data={data} ctx={ctx} commit={commit} onClose={closeSheet} accountUid={getAppShare().getSnapshot().uid} />
       )}
     </>
   );

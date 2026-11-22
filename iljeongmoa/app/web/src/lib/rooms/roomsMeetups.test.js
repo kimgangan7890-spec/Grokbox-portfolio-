@@ -436,6 +436,38 @@ describe("카드의 도착 메모 수(5.10, 11.2: notes 단발 읽기)", () => {
     expect(t.backends.watchPaths().some((p) => p.endsWith("/notes"))).toBe(false);
   });
 
+  it("새로고침: 더 보기로 펼친 카드도 단발로 다시 읽고(리스너 아님), 접으면 앞쪽 카드만 읽는다", async () => {
+    const t = await boot();
+    for (let i = 1; i <= 5; i++) await t.put(`rooms/${t.roomId}/meetups/m${i}`, meetupDoc({ title: `약속m${i}`, startAt: ts(mn(11, 26 + i, 10) * 60000), endAt: ts(mn(11, 26 + i, 11) * 60000) }));
+    await t.ctl.openRoom(t.roomId); await tick(); await tick();
+    await t.ctl.expandUpcoming();
+    t.backends.log.firestore.length = 0;
+    const watches = t.backends.watchCount();
+    await t.ctl.refreshRoom();
+    expect(noteReads(t)).toHaveLength(5);
+    expect(t.backends.watchCount()).toBe(watches);
+    t.ctl.collapseUpcoming();
+    t.backends.log.firestore.length = 0;
+    await t.ctl.refreshRoom();
+    expect(noteReads(t)).toHaveLength(3);
+  });
+
+  it("펼칠 때 읽기가 실패한 카드는 읽음으로 기록하지 않아, 다시 펼치면 재시도한다", async () => {
+    const t = await boot();
+    for (let i = 1; i <= 5; i++) await t.put(`rooms/${t.roomId}/meetups/m${i}`, meetupDoc({ title: `약속m${i}`, startAt: ts(mn(11, 26 + i, 10) * 60000), endAt: ts(mn(11, 26 + i, 11) * 60000) }));
+    await t.ctl.openRoom(t.roomId); await tick(); await tick();
+    const real = t.server.firestore.listNotes;
+    t.server.firestore.listNotes = async (roomId, id) => { if (id === "m5") throw new Error("net"); return real(roomId, id); };
+    await t.ctl.expandUpcoming();
+    t.server.firestore.listNotes = real;
+    expect(t.ctl.getState().noteCounts.m4).toBe(0);
+    expect(t.ctl.getState().noteCounts.m5).toBeUndefined();
+    t.backends.log.firestore.length = 0;
+    await t.ctl.expandUpcoming(); // 접었다 다시 펼침: m5만 다시 읽는다
+    expect(noteReads(t)).toHaveLength(1);
+    expect(t.ctl.getState().noteCounts.m5).toBe(0);
+  });
+
   it("단발 읽기 뒤에도 목록·로그아웃에서는 리스너 0, 방 상태(메모 수)도 비워진다(배경 전환은 roomsListeners.test.js)", async () => {
     for (const leave of [(t) => t.ctl.back(), (t) => t.backends.setUser(null)]) {
       const t = await seeded();

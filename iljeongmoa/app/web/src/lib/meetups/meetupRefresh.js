@@ -38,9 +38,9 @@ export function createMeetupSync({
   const fire = () => { try { void Promise.resolve(trigger("room-meetups-refreshed")).catch(() => {}); } catch { /* 스냅샷 실패가 확인을 막지 않는다 */ } };
 
   /** 받은 약속(방 ID 붙은 목록)을 연결 일정에 반영한다. 바뀐 것이 있을 때만 commit(로컬 저장이 먼저). */
-  function applyToEvents(meetups) {
+  function applyToEvents(meetups, uid = null) {
     if (!commit || !meetups.length) return;
-    const opts = { tz: tz(), now: now() };
+    const opts = { tz: tz(), now: now(), uid }; // uid: 다른 계정의 연결 일정은 갱신하지 않는다(AUTH-2 규칙 5)
     if (!reconcileLinkedEvents(getEvents(), meetups, opts).changed) return;
     let notices = [];
     commit((s) => {
@@ -87,7 +87,7 @@ export function createMeetupSync({
     }
     for (const roomId of gone) cache.removeRoom(roomId);
     if (gone.length && roomIds.every((id) => gone.includes(id))) cache.clear();
-    applyToEvents(all);
+    applyToEvents(all, uid);
     // 전부 실패(오프라인 등)했거나 모든 방에서 빠졌으면 확인한 것으로 치지 않는다: 다음에 앞으로 올 때 다시 한다.
     if (!(ok === 0 && failed > 0) && (!roomIds.length || roomIds.length > gone.length)) cache.markChecked(uid);
     fire();
@@ -106,7 +106,7 @@ export function createMeetupSync({
       if (!uid) return;
       cache.adopt(uid);
       const changed = cache.setMeetups(uid, roomId, list);
-      applyToEvents((list ?? []).map((m) => ({ ...m, roomId })));
+      applyToEvents((list ?? []).map((m) => ({ ...m, roomId })), uid);
       if (changed) fire();
     },
     /** 방 목록을 새로 받았다. 목록에서 빠진 방의 약속은 캐시와 스냅샷에서 뺀다. */

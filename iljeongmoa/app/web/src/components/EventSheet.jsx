@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { DOW, SRC, fmtDay, normDate, uid } from "../lib/time.js";
 import { eventDraft, eventEditFields } from "../lib/eventEdit.js";
+import { isOtherAccountLink } from "../lib/meetups/meetupModel.js";
 import { isEventHidden, setEventHidden, pruneHiddenIds } from "../lib/wallpaperPrivacy.js";
 
 /**
  * 일정 시트. ev 가 있으면 수정, 없으면 직접 입력(새 일정).
  * 화면에 없는 필드(bring, bringDone 등)는 수정해도 그대로 보존한다.
  */
-export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) {
+export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose, accountUid = null }) {
+  const otherAccount = isOtherAccountLink(ev, accountUid); // AUTH-2 규칙 5
   const isNew = !ev;
   const [f, setF] = useState(() => eventDraft(ev, dateKey));
   const dirty = useRef(new Set());
@@ -73,6 +75,7 @@ export default function EventSheet({ ev, dateKey, data, ctx, commit, onClose }) 
         {ev?.meetupLink && (
           <p className="note" data-testid="event-meetup-link">
             약속에서 추가됨{ev.meetupLink.localEdited ? " · 내가 바꾼 일정" : ""}
+            {otherAccount && <> <span className="chip warn" data-testid="event-meetup-other-account">다른 계정의 약속</span> 지금 계정과 달라 갱신하지 않아요.</>}
             {ev.meetupLink.cancelled && <> <span className="chip warn" data-testid="event-meetup-cancelled">취소된 약속</span> 약속이 취소됐어요. 이 일정은 직접 삭제할 수 있어요.</>}
           </p>
         )}

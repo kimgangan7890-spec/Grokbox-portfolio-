@@ -452,6 +452,16 @@ export function createShareEngine({
     },
     /** 보내지 못한 기록 하나를 버린다("내 일정에만 추가"를 고른 뒤 등). */
     discardFailed(id) { meta.failed = meta.failed.filter((x) => x.id !== id); persistMeta(); emit(); },
+    /** 로그아웃에서 "버리고 로그아웃": 대기열과 보내지 못한 기록을 모두 비운다(AUTH-2). */
+    discardPending() { outbox.clear(); meta.failed = []; persistMeta(); emit(); },
+    /** 로그아웃 정리(AUTH-2 규칙 2): 같은 계정의 기록·대기열·타이머까지 메모리에서 비운다. 저장소 키 삭제는 호출한 쪽이 한다. 다시 로그인하면 멤버 문서로 reconcile한다. */
+    resetLocal() {
+      cancelWindow?.(); cancelRetry?.(); cancelWindow = null; cancelRetry = null; windowOpen = false;
+      tokens.clear(); notBefore.clear();
+      outbox.clear(); outbox.load(null);
+      meta = freshMeta(); uid = null;
+      emit();
+    },
     /** 방에서 나갔거나 방이 사라짐: 이 방의 기록·대기열을 버린다. */
     forgetRoom(roomId) { dropRoom(roomId, false); emit(); },
     dismissNotice(id) { meta.notices = meta.notices.filter((n) => n.id !== id); persistMeta(); emit(); },

@@ -22,7 +22,7 @@ const STOP_TEXT = "이 방에서 내 바쁜 시간과 공개 제목이 지워져
 const fmtDate = (iso) => { const t = Date.parse(iso); if (Number.isNaN(t)) return ""; const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
 
 /** server를 안 주면 앱이 방 탭을 처음 열 때 진짜 서버 연결(sdk)을 만든다(공유 엔진과 같은 연결). */
-export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null, meetupSync = null }) {
+export default function RoomsTab({ server = null, initialJoinCode = "", copy = null, share = null, getEvents = null, applyTitleShare = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null, meetupSync = null, onSignedIn = null }) {
   const [srv, setSrv] = useState(server);
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
@@ -34,13 +34,13 @@ export default function RoomsTab({ server = null, initialJoinCode = "", copy = n
   if (loadError) return <section><p className="banner warn" role="alert">서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.</p></section>;
   if (!srv) return <section><p className="empty">불러오는 중…</p></section>;
   const engine = share ?? (server ? undefined : getAppShare());
-  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={meetupSync} />;
+  return <RoomsController server={srv} initialJoinCode={initialJoinCode} copy={copy} share={engine} getEvents={getEvents ?? (server ? undefined : getAppEvents)} applyTitleShare={applyTitleShare} addMeetupEvent={addMeetupEvent} isMeetupHidden={isMeetupHidden} setMeetupHidden={setMeetupHidden} meetupSync={meetupSync} onSignedIn={onSignedIn} />;
 }
 
-function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare, addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync }) {
+function RoomsController({ server, initialJoinCode, copy, share, getEvents, applyTitleShare, addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync, onSignedIn }) {
   // App이 넘기는 콜백은 렌더마다 새로 만들어질 수 있어 ref로 읽는다(컨트롤러·리스너를 다시 만들지 않는다).
   const cb = useRef({});
-  cb.current = { addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync };
+  cb.current = { addMeetupEvent, isMeetupHidden, setMeetupHidden, meetupSync, onSignedIn };
   const ctl = useMemo(() => createRoomsController({
     server, initialJoinCode, share, getEvents, applyTitleShare,
     addMeetupEvent: addMeetupEvent ? (...x) => cb.current.addMeetupEvent?.(...x) : null,
@@ -51,6 +51,7 @@ function RoomsController({ server, initialJoinCode, copy, share, getEvents, appl
     onRoomsLoaded: meetupSync ? (...x) => cb.current.meetupSync?.onRoomsLoaded(...x) : null,
     onRoomGone: meetupSync ? (...x) => cb.current.meetupSync?.onRoomGone(...x) : null,
     onSignedOut: meetupSync ? (...x) => cb.current.meetupSync?.onSignedOut(...x) : null,
+    onSignedIn: onSignedIn ? (...x) => cb.current.onSignedIn?.(...x) : null, // 계정 전환 감지(AUTH-2)
   }), [server, initialJoinCode, share]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => ctl.start(), [ctl]);
   const state = useSyncExternalStore(ctl.subscribe, ctl.getState);
@@ -315,7 +316,7 @@ export function MeetupSection({ s, a, closed, defaultShowAllUpcoming = false }) 
         {shown.map((m) => <MeetupCard key={m.meetupId} m={m} a={a} s={s} closed={closed} />)}
       </ul>
       {v.upcoming.length > UPCOMING_MAX && (
-        <button className="link" aria-expanded={showAllUpcoming} data-testid="meetups-more" onClick={() => { if (!showAllUpcoming) a.expandUpcoming?.(); setShowAllUpcoming(!showAllUpcoming); }}>
+        <button className="link" aria-expanded={showAllUpcoming} data-testid="meetups-more" onClick={() => { if (!showAllUpcoming) a.expandUpcoming?.(); else a.collapseUpcoming?.(); setShowAllUpcoming(!showAllUpcoming); }}>
           {showAllUpcoming ? "다가오는 약속 접기" : `다가오는 약속 더 보기 (${v.upcoming.length - UPCOMING_MAX}개)`}
         </button>
       )}

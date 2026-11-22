@@ -79,7 +79,7 @@ export function documentVisibility(doc = globalThis.document) {
   };
 }
 
-export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, onRoomsLoaded = null, onRoomGone = null, onSignedOut = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
+export function createRoomsController({ server, initialJoinCode = "", share = null, getEvents = () => [], applyTitleShare = null, freeStorage = null, screenReader = false, visibility = null, onRoomMeetups = null, onRoomsLoaded = null, onRoomGone = null, onSignedOut = null, onSignedIn = null, addMeetupEvent = null, isMeetupHidden = null, setMeetupHidden = null }) {
   const vis = visibility ?? documentVisibility();
   const engine = share ?? createShareEngine({ server, getEvents });
   const fstore = freeStorage ?? defaultFreeStorage();
@@ -308,14 +308,15 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     set({ meetupDetail: state.meetupDetail ? { ...state.meetupDetail, conflict: { message: CONFLICT_PROMPT, base: MEETUP_CONFLICT_MESSAGE } } : null });
   }
   let countsRead = { roomId: null, ids: new Set() }; // 카드 메모 수를 이미 단발로 읽은 약속 id(방별)
+  let expandedRoom = null; // "다가오는 약속 더 보기"로 펼친 방. 새로고침 때 펼친 카드도 다시 읽는다
   async function readNoteCounts(roomId, ids) {
-    for (const id of ids) countsRead.ids.add(id);
     const got = await Promise.all(ids.map(async (id) => {
       try { return [id, visibleNotes(await server.firestore.listNotes(roomId, id), engine.nowDate().getTime()).length]; } catch { return null; }
     }));
     if (state.detail?.roomId !== roomId) return undefined; // 그 사이 방을 떠났다
     const counts = { ...state.noteCounts };
-    for (const g of got) if (g) counts[g[0]] = g[1];
+    // 읽기에 성공한 id만 "읽음"으로 기록한다. 실패한 카드는 다시 펼치면 재시도된다.
+    for (const g of got) if (g) { counts[g[0]] = g[1]; if (countsRead.roomId === roomId) countsRead.ids.add(g[0]); }
     set({ noteCounts: counts });
     return { status: "done" };
   }
@@ -384,6 +385,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       offVis = vis.subscribe(() => { if (vis.visible()) blockedRoom = null; syncListeners(); });
       offAuth = server.auth.onChange((user) => {
         if (!user) { loadSeq++; engine.setUser(null); onSignedOut?.(); set({ ...clearRoomState(), user: null, phase: "signedOut", rooms: [], screen: "list", confirm: null, error: null }); return; }
+        try { onSignedIn?.(user); } catch { /* 계정 안내 실패가 로그인을 막지 않는다 */ } // 계정 전환 감지(AUTH-2, 4.17)
         void startSession(user);
       });
       return () => api.stop();
@@ -422,6 +424,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     async openRoom(roomId) {
       blockedRoom = null;
       countsPending = roomId;
+      expandedRoom = null; // 방에 들어오면 카드는 접힌 상태로 시작한다
       const keepInvites = state.detail?.roomId === roomId ? state.invites : [];
       set({ ...clearRoomState(), screen: "detail", error: null, confirm: null, invites: keepInvites, free: freshFree(roomId, loadFreeSaved(roomId), screenReader) });
       await run("openRoom", () => loadDetail(roomId));
@@ -823,8 +826,13 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     async loadNoteCounts() {
       const d = state.detail; if (!d) return undefined;
       countsRead = { roomId: d.roomId, ids: new Set() }; // 방 진입·새로고침: 읽은 기록을 새로 시작한다
-      return readNoteCounts(d.roomId, api.meetupView().upcoming.slice(0, NOTE_COUNT_MAX).map((m) => m.meetupId));
+      const upcoming = api.meetupView().upcoming;
+      // 새로고침 때 더 보기로 펼쳐 둔 방이면 펼친 카드도 함께 단발로 다시 읽는다(리스너 아님, 5.10)
+      const shown = expandedRoom === d.roomId ? upcoming : upcoming.slice(0, NOTE_COUNT_MAX);
+      return readNoteCounts(d.roomId, shown.map((m) => m.meetupId));
     },
+    /** "다가오는 약속 접기": 새로고침이 앞쪽 카드만 읽게 한다. */
+    collapseUpcoming() { expandedRoom = null; },
     /**
      * "다가오는 약속 더 보기"로 펼칠 때: 아직 수를 읽지 않은 카드(NOTE_COUNT_MAX 뒤)만 단발 읽기로 받는다(리스너 아님).
      * 같은 방에서 접었다 다시 펼쳐도 이미 읽은 카드는 다시 읽지 않는다(방을 떠나거나 새로고침하면 초기화).
@@ -832,6 +840,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     async expandUpcoming() {
       const d = state.detail; if (!d) return undefined;
       if (countsRead.roomId !== d.roomId) countsRead = { roomId: d.roomId, ids: new Set() };
+      expandedRoom = d.roomId;
       const ids = api.meetupView().upcoming.slice(NOTE_COUNT_MAX).map((m) => m.meetupId).filter((id) => !countsRead.ids.has(id) && !(id in state.noteCounts));
       return readNoteCounts(d.roomId, ids);
     },

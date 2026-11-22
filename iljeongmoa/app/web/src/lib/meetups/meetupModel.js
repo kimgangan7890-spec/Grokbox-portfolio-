@@ -214,12 +214,16 @@ const remoteOf = (m) => ({ version: m.version, title: m.title, startAt: m.startA
  *    "needs-confirm" 카드를 위한 안내를 낸다(같은 version은 다시 알리지 않는다).
  * 돌려주는 값: {events, changed, notices:[{kind, eventId, meetupId, title}]}. 바뀐 일정이 없으면 events는 같은 배열.
  */
-export function reconcileLinkedEvents(events, meetups, { tz = deviceTimeZone(), now = Date.now() } = {}) {
+/** AUTH-2 규칙 5: 다른 계정으로 연결된 일정이다(지금 uid를 알고, 링크 uid가 다를 때). 이런 일정은 갱신하지 않는다. */
+export const isOtherAccountLink = (e, uid) => !!uid && typeof e?.meetupLink?.uid === "string" && e.meetupLink.uid !== uid;
+
+export function reconcileLinkedEvents(events, meetups, { tz = deviceTimeZone(), now = Date.now(), uid = null } = {}) {
   const list = Array.isArray(events) ? events : [];
   const byKey = new Map((meetups ?? []).filter(Boolean).map((m) => [`${m.roomId}/${m.meetupId}`, m]));
   const notices = [];
   const next = list.map((e) => {
     const link = e?.meetupLink;
+    if (isOtherAccountLink(e, uid)) return e; // 다른 계정의 약속: 갱신하지 않고 그대로 둔다
     const m = link ? byKey.get(`${link.roomId}/${link.meetupId}`) : null;
     if (!m) return e;
     if (m.status === "cancelled" || (m.cancelledAt != null && m.cancelledAt !== undefined)) {
