@@ -47,6 +47,18 @@ const meetupDoc = (over = {}) => ({
 });
 const at = (d, h) => ({ startAt: ts(mn(11, d, h) * 60000), endAt: ts(mn(11, d, h + 1) * 60000) });
 
+describe("카드의 도착 메모 수(x2)", () => {
+  it("약속 상세를 열지 않아도 방에 들어오면 카드에 수가 보인다(만료 메모 제외)", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-0`, { uid: "u-0", text: "늦어요", updatedAt: ts(NOW0), expiresAt: ts(NOW0 + 3600000) });
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-me`, { uid: "u-me", text: "지난", updatedAt: ts(NOW0 - 1000), expiresAt: ts(NOW0 - 1) });
+    await t.ctl.openRoom(t.roomId); await tick(); await tick();
+    expect(t.ctl.getState().meetupDetail).toBe(null);
+    expect(html(t.ctl)).toMatch(/data-testid="meetup-card-notes">도착 메모 (<!-- -->)?1</);
+  });
+});
+
 describe("위 구역 카드(5.10)", () => {
   it("빈 상태 문구", async () => {
     const t = await boot();

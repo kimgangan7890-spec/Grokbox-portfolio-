@@ -269,6 +269,11 @@ export function createFirestoreAdapter({ backend }) {
       }
       return out;
     },
+    /** 한 약속의 도착 메모 단발 읽기(리스너 아님, 카드의 메모 수용 5.10). 멤버만 읽을 수 있다. [{uid, ...메모}] */
+    async listNotes(roomId, meetupId) {
+      const rows = await backend.getDocs(`${roomPath(roomId)}/meetups/${idSeg(meetupId, "약속")}/notes`);
+      return rows.map((r) => ({ ...r.data, uid: r.id }));
+    },
     /** 지난 약속 단발 읽기("지난 약속 보기"). endAt < now, endAt 내림차순. */
     async listPastMeetups(roomId, { nowMs, nowTs, limit = 10 } = {}) {
       const rows = await backend.queryDocs(`${roomPath(roomId)}/meetups`, { where: [["endAt", "<", nowTs ?? backend.timestamp(nowMs)]], orderBy: ["endAt", "desc"], limit });

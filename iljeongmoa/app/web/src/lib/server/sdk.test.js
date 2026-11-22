@@ -301,11 +301,18 @@ describe("약속·메모 왕복(firestore 에뮬레이터, 실제 규칙)", () =
     expect(notes[0]).toMatchObject({ uid: b.uid, text: "10분 늦어요", etaText: "10:10" });
     expect(Object.keys(notes[0]).sort()).toEqual(["etaText", "expiresAt", "text", "uid", "updatedAt"]);
     expect(visibleNotes(notes, Date.now())).toHaveLength(1);
+    // 카드의 메모 수용 단발 읽기: 멤버는 읽고 리스너를 늘리지 않는다
+    expect((await fs.listNotes(roomId, "f1")).map((n) => n.uid)).toEqual([b.uid]);
+    expect(fs.activeListeners()).toBe(2);
     await fs.deleteNote(roomId, "f1", b.uid);
     await waitFor(() => notes.length === 0);
 
     offM(); offN();
     expect(fs.activeListeners()).toBe(0);
+    // 멤버가 아니면 읽을 수 없다(규칙)
+    await authBackend.signOut();
+    await login("mt-c");
+    await expect(fs.listNotes(roomId, "f1")).rejects.toMatchObject({ code: "permission-denied" });
     await authBackend.signOut();
   }, 60000);
 });

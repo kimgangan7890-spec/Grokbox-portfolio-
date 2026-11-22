@@ -306,6 +306,19 @@ describe("약속·메모 리스너 수명(11.2)", () => {
     expect(t.count()).toBe(5);
   });
 
+  it("카드의 메모 수 단발 읽기를 한 뒤에도 배경이면 0, 돌아와도 다시 읽지 않는다", async () => {
+    const t = await boot();
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());
+    await t.ctl.openRoom(t.roomId); await tick();
+    const reads = () => t.backends.log.firestore.filter((x) => x[0] === "list" && /\/notes$/.test(x[1])).length;
+    expect(reads()).toBe(1);
+    t.vis.set(false);
+    expect(t.count()).toBe(0); expect(t.server.firestore.activeListeners()).toBe(0);
+    t.vis.set(true); await tick();
+    expect(t.count()).toBe(5);
+    expect(reads()).toBe(1);
+  });
+
   it("약속 상세를 연 채 배경으로 가면 0, 돌아오면 6개", async () => {
     const t = await boot();
     await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc());

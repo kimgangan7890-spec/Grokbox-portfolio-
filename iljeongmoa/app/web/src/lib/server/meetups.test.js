@@ -138,6 +138,14 @@ describe("약속 읽기(어댑터, mock)", () => {
     const { fs } = seeded();
     expect((await fs.listPastMeetups("r1", { nowMs: NOW })).map((r) => r.meetupId)).toEqual(["p"]);
   });
+  it("listNotes: 한 약속의 메모를 단발로 읽고(리스너 0), 약속 ID 형식을 검사한다", async () => {
+    const { fs, b } = seeded();
+    b.docs.set("rooms/r1/meetups/a/notes/u1", { text: "곧 도착" });
+    expect(await fs.listNotes("r1", "a")).toEqual([{ text: "곧 도착", uid: "u1" }]);
+    expect(await fs.listNotes("r1", "b")).toEqual([]);
+    expect(fs.activeListeners()).toBe(0);
+    await expect(fs.listNotes("r1", "../x")).rejects.toThrow();
+  });
   it("getMeetupsByIds: 30개씩 나눠 in 쿼리(35개 → 2회), 중복 제거", async () => {
     const { fs, b } = seeded();
     const ids = Array.from({ length: 35 }, (_, i) => `id${i}`);

@@ -218,6 +218,51 @@ describe("변경·취소와 충돌(MEETUP-3, 11.5)", () => {
   });
 });
 
+describe("카드의 도착 메모 수(5.10, 11.2: notes 단발 읽기)", () => {
+  const noteReads = (t) => t.backends.log.firestore.filter((x) => x[0] === "list" && /\/meetups\/[^/]+\/notes$/.test(x[1]));
+  async function seeded() {
+    const t = await boot();
+    for (const [id, d] of [["m1", 27], ["m2", 28]]) await t.put(`rooms/${t.roomId}/meetups/${id}`, meetupDoc({ title: `약속${id}`, startAt: ts(mn(11, d, 10) * 60000), endAt: ts(mn(11, d, 11) * 60000) }));
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-0`, { uid: "u-0", text: "늦어요", updatedAt: ts(NOW0), expiresAt: ts(NOW0 + 3600000) });
+    await t.put(`rooms/${t.roomId}/meetups/m1/notes/u-me`, { uid: "u-me", text: "지난 메모", updatedAt: ts(NOW0 - 1000), expiresAt: ts(NOW0 - 1) }); // 만료: 세지 않는다
+    t.backends.log.firestore.length = 0;
+    await t.ctl.openRoom(t.roomId); await tick(); await tick(); // 방에 다시 들어온다
+    return t;
+  }
+
+  it("상세를 열지 않아도 카드에 수가 보이고(만료 제외), notes 리스너는 없다", async () => {
+    const t = await seeded();
+    expect(t.ctl.getState().noteCounts).toEqual({ m1: 1, m2: 0 });
+    expect(t.backends.watchPaths().some((p) => p.endsWith("/notes"))).toBe(false);
+    expect(t.ctl.getState().meetupDetail).toBe(null);
+    expect(noteReads(t)).toHaveLength(2);
+  });
+
+  it("읽기는 방 진입·새로고침 때만: 재렌더·리스너 갱신·같은 방 상태 변화에는 다시 읽지 않는다", async () => {
+    const t = await seeded();
+    expect(noteReads(t)).toHaveLength(2);
+    t.ctl.getState(); t.ctl.meetupView(); t.ctl.meetupView();
+    await t.put(`rooms/${t.roomId}/meetups/m3`, meetupDoc({ title: "약속m3", startAt: ts(mn(11, 29, 10) * 60000), endAt: ts(mn(11, 29, 11) * 60000) })); // 리스너 갱신
+    await t.put(`rooms/${t.roomId}/meetups/m1`, meetupDoc({ title: "바뀜", version: 2, startAt: ts(mn(11, 27, 10) * 60000), endAt: ts(mn(11, 27, 11) * 60000) }));
+    t.ctl.setFreeView("list"); t.ctl.reconnect(); await tick(); await tick();
+    expect(noteReads(t)).toHaveLength(2);
+    expect(t.ctl.getState().noteCounts.m3).toBeUndefined(); // 새 약속은 새로고침 전까지 수가 없다
+    await t.ctl.refreshRoom();
+    expect(noteReads(t)).toHaveLength(5); // 보이는 약속 3개를 한 번씩 더
+    expect(t.ctl.getState().noteCounts).toEqual({ m1: 1, m2: 0, m3: 0 });
+  });
+
+  it("단발 읽기 뒤에도 목록·로그아웃에서는 리스너 0, 방 상태(메모 수)도 비워진다(배경 전환은 roomsListeners.test.js)", async () => {
+    for (const leave of [(t) => t.ctl.back(), (t) => t.backends.setUser(null)]) {
+      const t = await seeded();
+      expect(t.backends.watchCount()).toBe(5);
+      leave(t); await tick();
+      expect(t.backends.watchCount()).toBe(0); expect(t.server.firestore.activeListeners()).toBe(0);
+      expect(t.ctl.getState().noteCounts).toEqual({});
+    }
+  });
+});
+
 describe("도착 메모(4.14, NOTE-1·2)", () => {
   it("메모 문서에는 uid·text·etaText·updatedAt·expiresAt뿐이고 위치·이름이 없다. expiresAt = 약속 끝 + 12시간", async () => {
     const t = await boot();

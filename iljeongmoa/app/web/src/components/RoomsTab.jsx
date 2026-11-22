@@ -304,7 +304,7 @@ export function MeetupSection({ s, a, closed, defaultShowAllUpcoming = false }) 
   const hasAny = shown.length || v.pending.length || v.unsent.length;
   return (
     <div data-testid="meetup-section">
-      <h2>다음 약속</h2>
+      <h2>다음 약속 <button className="small" data-testid="room-refresh" onClick={() => a.refreshRoom()}>새로고침</button></h2>
       {!v.connected && (
         <p className="banner warn" role="status" data-testid="meetups-offline">
           실시간 연결이 끊겼어요 · <button className="small" onClick={() => a.reconnect()}>다시 연결</button>

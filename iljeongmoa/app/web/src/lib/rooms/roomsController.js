@@ -25,6 +25,7 @@ const NAME_MESSAGE = "이름은 줄바꿈 없이 1~20자로 입력해 주세요.
 export const FREE_KEY_PREFIX = "ilmoa.v3.roomFilter."; // FREE-3 (PRD 이름 ilmoa.v3.roomFilter.<roomId>): 필터 값은 방별로 로컬 저장(서버 저장 안 함)
 const MIN_LENGTH_STEPS = Object.freeze([15, 30, 60, 90, 120, 180, 240, 360, 480]);
 const HALF_HOUR_MS = 1800000;
+const NOTE_COUNT_MAX = 3; // 카드에 처음 보이는 다가오는 약속 수(RoomsTab UPCOMING_MAX와 같다)
 
 /** 저장소 접근 실패(사생활 모드 등)는 메모리 값으로 버틴다. */
 function defaultFreeStorage() {
@@ -92,7 +93,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     meetupSheet: null,       // S-15 약속 확정 시트 { requestId, input, targetUids, basis, warnings, needConfirm, pending, error }
     meetupDetail: null,      // S-16 약속 상세 { meetupId, conflict }
     notes: [],               // 열린 약속 상세의 도착 메모(원본 문서 목록, 화면은 visibleNotes로 거른다)
-    noteCounts: {},          // 이번 실행에서 약속 상세를 열어 받은 약속의 메모 수 { [meetupId]: n }. 카드는 받은 적 있는 약속에만 수를 보인다(11.2: 카드마다 notes 리스너를 붙이지 않는다)
+    noteCounts: {},          // 카드의 도착 메모 수 { [meetupId]: n }. 방 진입·새로고침 때 단발 읽기로 받고, 열린 약속 상세의 리스너가 그 약속 수를 갱신한다(11.2: 카드마다 notes 리스너를 붙이지 않는다)
     addPrompt: null,        // 확정 직후 "내 일정에도 추가할까요?" { meetup, choice: "add"|"skip" }
     invites: [],             // 방장의 활성 초대. 서버 목록(listInvites)이 기준이고, 이 화면에서 방금 만든 것만 원문 코드(code·codeDisplay)가 붙어 있다(서버는 코드를 다시 주지 않는다)
     join: { code: initialJoinCode, preview: null },
@@ -112,6 +113,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
   // ---- 방 상세 리스너(SYNC-2, 11.2). 방 상세가 열려 있고 앱 화면이 보일 때만 freeBusy·members를 구독한다.
   // 목록·로그아웃·배경·화면 꺼짐이면 해제한다. 같은 방은 한 벌(어댑터가 참조 계수). 상태가 바뀔 때마다 "붙어야 하는 방"을 다시 계산한다.
   let watchedRoom = null;
+  let countsPending = null; // 방에 들어온 뒤 카드의 메모 수를 아직 읽지 않은 방(openRoom이 정하고, 첫 약속 목록에서 읽는다)
   let blockedRoom = null;
   let offWatch = [];
   const wantedRoom = () => (state.phase === "ready" && state.detail && state.screen !== "list" && state.detail.roomId !== blockedRoom && vis.visible() ? state.detail.roomId : null);
@@ -168,10 +170,12 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
     const nowMs = engine.nowDate().getTime(); // 다가오는 약속 쿼리의 now는 붙일 때 고정한다(끝난 약속은 화면에서 옮긴다, 11.7)
     offWatch = [
       fs.watchTitles(roomId, { onDocs: (titles) => { if (live()) setFree({ titles }); }, onError }),
-      fs.watchMeetups(roomId, { nowMs, onDocs: (rows) => {
+      fs.watchMeetups(roomId, { nowMs, onDocs: (rows, meta) => {
         if (!live()) return;
         const list = parseMeetups(rows);
         set({ meetups: { ...state.meetups, list, connected: true, loaded: true } });
+        // 메모 수 읽기는 방에 들어와 서버가 준 첫 목록에서 한 번만(x2). 캐시 스냅샷은 목록에만 반영한다.
+        if (countsPending === roomId && !meta?.fromCache) { countsPending = null; void api.loadNoteCounts(); }
         onRoomMeetups?.(roomId, list, { uid: uid() });
       }, onError }),
       fs.watchFreeBusy(roomId, { onDocs: (docs) => { if (live()) api.setFreeBusyDocs(docs); }, onError }),
@@ -375,6 +379,7 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
 
     async openRoom(roomId) {
       blockedRoom = null;
+      countsPending = roomId;
       const keepInvites = state.detail?.roomId === roomId ? state.invites : [];
       set({ ...clearRoomState(), screen: "detail", error: null, confirm: null, invites: keepInvites, free: freshFree(roomId, loadFreeSaved(roomId), screenReader) });
       await run("openRoom", () => loadDetail(roomId));
@@ -750,6 +755,25 @@ export function createRoomsController({ server, initialJoinCode = "", share = nu
       if (r.status === "failed") set({ error: shareError(r.code ?? "UNKNOWN") });
       return r;
     },
+    /**
+     * 카드에 보이는 약속(다가오는 확정 약속 앞쪽 NOTE_COUNT_MAX개)의 도착 메모 수를 notes 단발 읽기로 받는다(리스너 아님, 5.10·11.2).
+     * 방에 들어갈 때(첫 약속 목록)와 새로고침(refreshRoom)에서만 부른다. 만료 메모는 세지 않는다. 한 약속이 실패하면 그 약속만 수를 보이지 않는다.
+     */
+    async loadNoteCounts() {
+      const d = state.detail; if (!d) return undefined;
+      const roomId = d.roomId;
+      const ids = api.meetupView().upcoming.slice(0, NOTE_COUNT_MAX).map((m) => m.meetupId);
+      const got = await Promise.all(ids.map(async (id) => {
+        try { return [id, visibleNotes(await server.firestore.listNotes(roomId, id), engine.nowDate().getTime()).length]; } catch { return null; }
+      }));
+      if (state.detail?.roomId !== roomId) return undefined; // 그 사이 방을 떠났다
+      const counts = { ...state.noteCounts };
+      for (const g of got) if (g) counts[g[0]] = g[1];
+      set({ noteCounts: counts });
+      return { status: "done" };
+    },
+    /** 방 새로고침: 방 정보를 다시 읽고 카드의 메모 수도 다시 읽는다. */
+    async refreshRoom() { await reloadDetail(); return api.loadNoteCounts(); },
     /** "지난 약속 보기": 단발 읽기(리스너 없음, 열린 점 13). */
     async loadPastMeetups() {
       const d = state.detail; if (!d) return undefined;
