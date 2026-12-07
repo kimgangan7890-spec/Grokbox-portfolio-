@@ -1,5 +1,30 @@
 # AC Circuit Master
 
+**An AC circuit simulator and tutor that runs entirely in the browser.** Drag resistors, inductors and capacitors onto a canvas and a complex-number modified-nodal-analysis solver recalculates phasors, current flow, waveforms and Bode plots live — no SPICE, no backend, and no API key needed for the simulator.
+
+| | |
+|---|---|
+| **Editor** | R / L / C, AC and DC sources, ground and junction nodes. Click to place, drag to move, click two terminals to wire, rotate 90°, type values in engineering notation (`4.7k`, `100n`), pan / zoom / pinch, magnetic terminal snapping, full undo-redo. |
+| **Solver** | Complex **modified nodal analysis (MNA)** written from scratch in TypeScript: single-frequency AC steady state plus a frequency sweep for Bode plots. Peak-amplitude phasors; singular circuits and floating nodes are reported with an explanation instead of crashing. |
+| **Visualization** | Phasor diagram with rotor animation and real-axis projection; charge particles flowing through components and along wires, reversing with the AC cycle; multi-channel `v(t)` waveforms; Bode magnitude/phase. Built-in examples: RC low-pass, series RLC resonance, RL high-pass. |
+| **Practice** | Deterministic problem generation (series RLC / resonance / RC / RL, chosen difficulty, 1–10 problems), step-by-step strategies, instant ±2% grading with engineering-notation parsing, and a side-by-side error analysis of common mistakes. |
+| **Learn** | Fundamentals tab with 13 chapters; a **concept map drawn as a circuit schematic** (prerequisite arrows, junction dots, a real-component field guide); formula calculator (reactance, impedance, resonance, Q, bandwidth, power); a math-review tab that ties a rotating phasor to its time-domain waveform; clickable glossary terms. |
+| **Optional AI** | Only free-form problems that don't fit the RLC template use an LLM — Gemini with the user's own key, stored in this browser's `localStorage` and called directly from the page. No server is involved, so nothing is sent to the author. |
+| **Stack** | React 18 · TypeScript · Vite 5 · Zustand · KaTeX · PWA (manifest + service worker, offline after first load). Static build ≈75 KB gzipped. |
+
+```bash
+npm install
+npm run dev      # http://localhost:5173  (Node.js 18+)
+npm run build    # type-check + production build
+```
+
+Status: Phase-1 MVP complete (editor, simulation, visualization, problem practice, math review, concept map). Korean usage guide: [`USAGE.md`](USAGE.md) · deployment: [`DEPLOY.md`](DEPLOY.md) · feature notes: [`docs/`](docs/)
+
+---
+
+<details>
+<summary><b>한국어 문서 (Korean README)</b> — 클릭해서 펼치기</summary>
+
 AC 회로 학습 시뮬레이터. PRD `AC_Circuit_Learning_App_PRD_v2.md` 기반.
 
 > **현재 상태: MVP 2차 (에디터 + 시뮬레이션 + 시각화 + 지능형 문제풀이 + 수학복습)**
@@ -116,3 +141,5 @@ src/
 - 전류 방향 기준: 각 소자의 단자 0 → 단자 1. 전원은 + 단자에서 나오는 전류가 +.
 - 접지(GND) 소자가 없으면 기준 전위가 없어 계산 불가 — 경고 표시.
 - 떠 있는 노드/열리지 않은 루프는 특이 행렬 → "회로를 풀 수 없습니다" 경고.
+
+</details>
