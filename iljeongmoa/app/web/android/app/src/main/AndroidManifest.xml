@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+
+    <!-- P0-0 L-1 (PRD_v3 17.4, REMOVE-3·13.6): 정확 알람 권한과 출발 재예약용 부팅 수신 권한을 뺐다.
+         TODO(DQ-17): POST_NOTIFICATIONS는 약속 알림(푸시) 결정 전까지 그대로 둔다. 지금 이 권한을 쓰는 코드는 출발 런타임(사용 안 함)뿐이다.
+         TODO(P0-6): RECORD_AUDIO·RecognitionService <queries>는 음성 입력(AI-3) 단계에서 추가한다. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- WP-7 ② (가) 다른 앱에서 .ilmoa-design 파일 열기/공유 받기. 내용 검사 전에는 아무것도 저장하지 않는다.
+                 TODO(확인 필요): 메신저에서 받은 사용자 정의 확장자 파일이 바로 열리는지. 안 되면 보관함 → 가져오기(나). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.ilmoa-design" />
+                <data android:pathPattern=".*\\..*\\.ilmoa-design" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.ilmoa.design" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.ilmoa.design" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+            </intent-filter>
+            <!-- P0-0 L-1 (REMOVE-1): 다른 앱 공유 시트에서 글 받기(text/plain SEND) 필터를 뺐다. 위 디자인 파일 필터(WP-7)만 남긴다. -->
+
+        </activity>
+
+        <service
+            android:name=".wallpaper.IlmoaWallpaperService"
+            android:label="@string/wallpaper_name"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/ilmoa_wallpaper" />
+        </service>
+
+        <!-- P0-0 L-1 (REMOVE-3): 출발 알람·행동·재예약 리시버 3종을 뺐다. 이미 예약된 알람은 DepartureCleanup이 첫 실행 때 취소한다(L-2).
+             L-3: 홈 화면에 놓인 위젯이 깨지지 않도록 같은 리시버 이름을 한 버전 유지하고 지원 종료 화면만 그린다.
+             TODO(L-4, 사용자 확인 후): 다음 버전에서 이 리시버와 위젯 리소스를 지운다. -->
+        <!-- TODO(DQ-2): 아래 label에 앱 이름이 글자로 박혀 있다(문자열 리소스 아님). 이름 확정 때 함께 본다(L-4로 지우면 필요 없음). -->
+        <receiver android:name=".departure.DepartureWidget" android:exported="false" android:label="일정모아 (지원 종료)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/departure_widget_info" />
+        </receiver>
+
+        <!-- P0-8 WIDGET-1 (12.6): 일정 위젯. snapshot.json 만 읽는다. 정확 알람 권한 없음(REMOVE-3). -->
+        <receiver android:name=".widget.ScheduleWidget" android:exported="false" android:label="@string/schedule_widget_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/schedule_widget_info" />
+        </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

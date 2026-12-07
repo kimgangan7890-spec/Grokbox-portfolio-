@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/departure_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:gravity="center_vertical" android:background="@color/departure_background">
+    <TextView android:id="@+id/departure_header" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/departure_text" android:textSize="14sp" android:maxLines="2" />
+    <Chronometer android:id="@+id/departure_countdown" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/departure_text" android:textSize="28sp" android:visibility="gone" />
+    <TextView android:id="@+id/departure_message" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/departure_text" android:textSize="17sp" android:maxLines="3" />
+    <TextView android:id="@+id/departure_footer" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/departure_text" android:textSize="12sp" android:maxLines="2" />
+</LinearLayout>

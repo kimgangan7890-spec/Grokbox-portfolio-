@@ -1,0 +1,1464 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>일정모아</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@500;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<style>
+/* Layout: Claude Code 다크 톤의 다이어리. 위는 월 달력(날짜마다 24시간 고리), 아래는 고른 날의 세로 시간표 / 원형 생활계획표가 주인공. 테두리는 최소, 면의 밝기 차로 층을 나눔. 아래 고정 탭바 */
+:root{
+  --bg:#262624; --card:#30302E; --raised:#3A3A37; --line:#41403C; --track:#3A3936;
+  --ink:#F0EEE6; --muted:#A6A39A; --faint:#75736C;
+  --accent:#D97757; --accent-ink:#1F1E1D; --accent-soft:#3A2F2A; --warn:#E5625E; --warn-soft:#3C2B29;
+  --src-kakao:#E3C15A; --src-mail:#8AB4F8; --src-eta:#E07A9B; --src-assistant:#B49CF0; --src-other:#A6A39A; --src-manual:#7CC4B8; --src-plan:#A5D38C;
+  --f-display:"Hahmlet","Noto Serif KR",serif;
+  --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){
+  --bg:#FAF9F5; --card:#FFFFFF; --raised:#F0EEE6; --line:#E5E2D9; --track:#ECE9E0;
+  --ink:#1F1E1D; --muted:#6B6962; --faint:#A19E95;
+  --accent:#C6613F; --accent-ink:#FFFFFF; --accent-soft:#F6E8E1; --warn:#C24141; --warn-soft:#F8E3E0;
+  --src-kakao:#9A7A00; --src-mail:#2F6BD1; --src-eta:#C2456B; --src-assistant:#6C4FC6; --src-other:#6B6962; --src-manual:#1F8576; --src-plan:#3F7F2A;
+  color-scheme:light}}
+:root[data-theme="light"]{
+  --bg:#FAF9F5; --card:#FFFFFF; --raised:#F0EEE6; --line:#E5E2D9; --track:#ECE9E0;
+  --ink:#1F1E1D; --muted:#6B6962; --faint:#A19E95;
+  --accent:#C6613F; --accent-ink:#FFFFFF; --accent-soft:#F6E8E1; --warn:#C24141; --warn-soft:#F8E3E0;
+  --src-kakao:#9A7A00; --src-mail:#2F6BD1; --src-eta:#C2456B; --src-assistant:#6C4FC6; --src-other:#6B6962; --src-manual:#1F8576; --src-plan:#3F7F2A;
+  color-scheme:light}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--f-body);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 100px}
+h1{font-family:var(--f-display);font-weight:700;font-size:24px;margin:0;letter-spacing:-.02em}
+h2{font-size:12px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin:28px 0 10px}
+h3{font-family:var(--f-display);font-weight:500;font-size:20px;margin:0;letter-spacing:-.01em}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:18px}
+.muted{color:var(--muted)}
+.banner{background:var(--card);border-radius:14px;padding:12px 14px;font-size:14px;margin:0 0 10px;color:var(--muted)}
+.banner b{color:var(--ink)}
+.banner.warn{background:var(--warn-soft);color:var(--ink)}
+.depart{display:flex;flex-direction:column;gap:6px;background:var(--accent-soft);color:var(--ink)}
+.depart.warn{background:var(--warn-soft)}
+.depart .big{font-family:var(--f-mono);font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--accent);line-height:1.1}
+.depart.warn .big{color:var(--warn)}
+
+/* 월 달력 */
+.month-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px}
+.month-head b{font-family:var(--f-display);font-weight:500;font-size:19px}
+.month-head button{border:0;background:none;color:var(--muted);font-size:22px;padding:2px 12px;line-height:1}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0}
+.dow{font-size:11px;text-align:center;color:var(--faint);padding:2px 0 6px;letter-spacing:.04em}
+.dow.sun{color:var(--src-eta)}
+.cell{appearance:none;border:0;background:none;border-radius:12px;padding:5px 0 7px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--ink);font:inherit;min-width:0}
+.cell.blank{cursor:default}
+.cell .n{font-size:12.5px;font-variant-numeric:tabular-nums;line-height:20px;min-width:20px;text-align:center;color:var(--muted)}
+.cell.today .n{background:var(--accent);color:var(--accent-ink);border-radius:999px;font-weight:600}
+.cell.sel{background:var(--raised)}
+.cell.sel .n{color:var(--ink)}
+.cell svg{width:30px;height:30px;display:block}
+.cell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* 하루 보기 */
+.day-card{margin-top:18px;background:var(--card);border-radius:20px;padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+.day-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--bg);border-radius:999px;padding:3px}
+.seg button{border:0;border-radius:999px;padding:5px 16px;background:none;color:var(--muted);font-weight:600;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--ink)}
+.allday{display:flex;flex-wrap:wrap;gap:6px}
+.vt{position:relative;margin-left:46px}
+.vt .hr{position:absolute;left:-46px;right:0;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:10.5px;color:var(--faint)}
+.vt .hr span{position:absolute;top:-8px;left:0;width:38px;text-align:right;background:var(--card);padding-right:4px}
+.vt .blk{position:absolute;box-sizing:border-box;border-radius:8px;padding:4px 8px;font-size:12.5px;line-height:1.3;overflow:hidden;cursor:pointer;border-left:3px solid currentColor;background:var(--raised)}
+.vt .blk b{display:block;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.vt .blk small{color:var(--muted);font-family:var(--f-mono);font-size:11px}
+.vt .go{position:absolute;box-sizing:border-box;border-radius:8px;font-size:10.5px;color:var(--muted);padding:2px 8px;font-family:var(--f-mono);background:repeating-linear-gradient(135deg,transparent 0 5px,var(--track) 5px 8px)}
+.vt .now{position:absolute;left:-4px;right:0;border-top:1.5px solid var(--warn)}
+.vt .now::before{content:"";position:absolute;left:0;top:-4.5px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.clock-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media (min-width:600px){.clock-wrap{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.clock{width:100%;max-width:340px;margin:0 auto 10px;display:block}
+.seg-sm{display:flex;width:max-content;margin:0 auto 12px}
+.seg-sm button{padding:4px 14px;font-size:12.5px}
+.dial-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.dial-pair .clock{margin:0}
+.clock.past{opacity:.38}
+@media (prefers-reduced-motion: no-preference){.clock.past{transition:opacity .2s}}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.legend li{display:flex;gap:10px;align-items:baseline;cursor:pointer}
+.legend .dt,.vt .blk .dt{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:2px}
+.vt .blk .dt{font-size:11.5px}
+textarea.detail-in{min-height:64px}
+.legend .t{font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums;min-width:84px}
+.legend .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;align-self:center}
+.todo{background:var(--bg);border-radius:14px;padding:14px}
+.todo h4{margin:0 0 10px;font-family:var(--f-display);font-weight:500;font-size:15px}
+.todo ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.todo li{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.todo li input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--accent)}
+.todo li.done .tx{text-decoration:line-through;color:var(--faint)}
+.todo .sug{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+.todo .tag{font-size:11px;color:var(--warn);font-weight:600;margin-right:5px}
+.todo form{display:flex;gap:6px;margin-top:12px}
+.todo form input{background:var(--card)}
+.todo form button{flex:none;white-space:nowrap}
+.todo li .tx{flex:1;min-width:0}
+.todo li .del{flex:none;background:none;color:var(--faint);padding:0 4px;font-size:16px;line-height:1.3}
+.todo-v{margin-top:4px}
+.drop{border:1.5px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.thumb{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.thumb img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--bg)}
+.month-head .today-btn{font-size:12.5px;padding:3px 10px;background:var(--raised);border-radius:999px;color:var(--ink);margin-left:8px;vertical-align:2px}
+
+/* 공통 컨트롤 */
+.chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--raised);color:currentColor;line-height:1.6}
+.src-kakao{color:var(--src-kakao)}.src-mail{color:var(--src-mail)}.src-eta{color:var(--src-eta)}
+.src-assistant{color:var(--src-assistant)}.src-other{color:var(--src-other)}.src-manual{color:var(--src-manual)}.src-plan{color:var(--src-plan)}
+.chip.clash,.chip.warn{color:var(--warn);background:var(--warn-soft)}
+.chip.ex{color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;margin:0}
+button,.btn{font:inherit;font-size:14px;font-weight:500;border-radius:10px;border:0;background:var(--raised);color:var(--ink);padding:9px 15px;cursor:pointer;text-decoration:none;display:inline-block;line-height:1.4}
+button.primary,.btn.primary{background:var(--accent);color:var(--accent-ink);font-weight:600}
+button.danger{color:var(--warn);background:var(--warn-soft)}
+button.small,.btn.small{padding:6px 11px;font-size:13px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.link{background:none;padding:0;color:var(--accent);text-decoration:underline}
+.panel{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:5px;min-width:0}
+input,select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%;box-sizing:border-box;min-width:0}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+textarea{min-height:110px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>label{flex:1 1 110px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--muted);margin:0}
+.note.err{color:var(--warn)}
+.pending{display:flex;flex-direction:column;gap:10px}
+.pcard{border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--card)}
+.pcard.unsure{box-shadow:inset 0 0 0 1px var(--warn)}
+.why{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.chat{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.msg{max-width:86%;padding:10px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:6px}
+.msg.ai{align-self:flex-start;background:var(--card);border-bottom-left-radius:6px}
+.msg.ai.thinking{color:var(--muted)}
+.suggest{display:flex;gap:6px;flex-wrap:wrap}
+.suggest button{font-size:13px;padding:7px 12px;border-radius:999px;background:var(--card)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));z-index:5}
+nav.tabs .in{display:flex;max-width:640px;width:100%}
+nav.tabs button{flex:1;border-radius:0;background:none;padding:13px 2px;color:var(--faint);font-weight:600;font-size:13.5px}
+nav.tabs button[aria-selected="true"]{color:var(--ink)}
+nav.tabs button[aria-selected="true"]::after{content:"";display:block;width:4px;height:4px;border-radius:50%;background:var(--accent);margin:4px auto 0}
+.badge{display:inline-block;min-width:17px;padding:0 5px;border-radius:999px;background:var(--warn);color:var(--bg);font-size:10.5px;line-height:17px;margin-left:3px;vertical-align:1px}
+.sheet-bg{position:fixed;inset:0;background:rgba(5,6,10,.6);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--card);width:100%;max-width:640px;border-radius:22px 22px 0 0;box-sizing:border-box;padding:20px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;max-height:90%;overflow-y:auto}
+.sheet input,.sheet select{background:var(--bg)}
+@media (prefers-reduced-motion: no-preference){
+  .cell,.seg button,button{transition:background .15s,color .15s}
+  .clock .arc{animation:sweep .7s ease-out both}
+  @keyframes sweep{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <h1>일정모아</h1>
+    <span class="muted" id="todayLabel" style="font-size:13px"></span>
+  </div>
+
+  <!-- 달력 -->
+  <section id="tab-cal" role="tabpanel">
+    <div id="calBanners"></div>
+    <div class="month-head">
+      <button class="small" id="prevM" aria-label="이전 달">‹</button>
+      <span><b id="monthLabel"></b><button class="today-btn" id="todayBtn">오늘</button></span>
+      <button class="small" id="nextM" aria-label="다음 달">›</button>
+    </div>
+    <div class="grid" id="monthGrid"></div>
+
+    <div class="day-card">
+      <div class="day-top">
+        <h3 id="dayTitle"></h3>
+        <div class="seg" role="group" aria-label="보기 방식">
+          <button id="vVert" aria-pressed="true">세로</button>
+          <button id="vRing" aria-pressed="false">원형</button>
+        </div>
+      </div>
+      <div id="dayBody"></div>
+    </div>
+  </section>
+
+  <!-- 추가 -->
+  <section id="tab-add" role="tabpanel" hidden>
+    <p class="banner warn" id="aiOff" hidden>Claude 연결을 기다리는 중이에요. claude.ai 안에서 열어야 일정 뽑기가 켜져요. 직접 입력은 지금도 돼요.</p>
+
+    <h2>업무 메일 확인</h2>
+    <div class="panel">
+      <p class="note">받은편지함의 최근 메일 중 아직 안 본 것만 읽고, 새로 생긴 일정·할 일·챙길 것을 정리해요.</p>
+      <div class="actions">
+        <button class="primary" id="mailBtn">새 메일 확인</button>
+        <span class="note" id="mailLast"></span>
+      </div>
+      <p class="note" id="mailNote"></p>
+    </div>
+
+    <h2>카톡·메시지 붙여넣기</h2>
+    <div class="panel">
+      <div class="row">
+        <label for="srcSel">어디서 왔나요
+          <select id="srcSel">
+            <option value="kakao">카톡</option>
+            <option value="mail">메일</option>
+            <option value="other">기타 메신저</option>
+          </select>
+        </label>
+        <label for="recvDate">받은 날
+          <input type="date" id="recvDate">
+        </label>
+      </div>
+      <label for="msgText">대화 내용
+        <textarea id="msgText" placeholder="카톡 대화를 길게 눌러 복사한 뒤 붙여넣으세요. 여러 메시지를 한꺼번에 넣어도 돼요."></textarea>
+      </label>
+      <div class="actions">
+        <button class="primary" id="extractBtn">일정 뽑기</button>
+        <button id="extractStop" hidden>멈추기</button>
+        <button id="manualBtn">직접 입력</button>
+      </div>
+      <p class="note" id="extractNote"></p>
+    </div>
+
+    <h2>계획을 빈 시간에 배치</h2>
+    <div class="panel">
+      <p class="note">따로 짜 둔 계획(준비 단계, 사업계획서 작업 목록 등)을 넣으면, 이미 있는 일정과 이동 시간을 피해서 시간별로 나눠 넣어 드려요.</p>
+      <label for="planName">프로젝트 이름
+        <input id="planName" placeholder="예: SK 준비, SDG 사업계획">
+      </label>
+      <label for="planFile">계획 파일 (.md, .txt)
+        <input type="file" id="planFile" accept=".md,.txt,.markdown,.csv,text/plain,text/markdown">
+      </label>
+      <label for="planText">또는 계획 붙여넣기
+        <textarea id="planText" placeholder="할 일 목록, 단계, 마감일 등을 그대로 붙여넣으세요."></textarea>
+      </label>
+      <div class="row">
+        <label for="planFrom">시작일<input type="date" id="planFrom"></label>
+        <label for="planUntil">마감일<input type="date" id="planUntil"></label>
+      </div>
+      <div class="row">
+        <label for="planWs">하루 작업 시작<input type="time" id="planWs" value="09:00"></label>
+        <label for="planWe">하루 작업 끝<input type="time" id="planWe" value="23:00"></label>
+        <label for="planBlock">한 번에 최대(분)<input type="number" id="planBlock" min="30" max="240" step="30" value="90"></label>
+      </div>
+      <div class="actions">
+        <button class="primary" id="planBtn">빈 시간에 배치</button>
+        <button id="planStop" hidden>멈추기</button>
+      </div>
+      <p class="note" id="planNote"></p>
+    </div>
+
+    <h2>확인 대기 <span id="pendCount"></span></h2>
+    <div class="pending" id="pending"></div>
+
+    <h2>에타 시간표 가져오기</h2>
+    <div class="panel">
+      <div class="drop" id="etaDrop">
+        <label for="etaFile">시간표 스크린샷 고르기
+          <input type="file" id="etaFile" accept="image/*">
+        </label>
+        <div class="thumb" id="etaThumb" hidden><img id="etaImg" alt="고른 시간표 미리보기"><span id="etaFname"></span><button class="small" id="etaClear" type="button">빼기</button></div>
+      </div>
+      <label for="etaText">사진 고르기가 안 되면: 스크린샷을 여기에 붙여넣거나, 시간표를 글로 적어 주세요
+        <textarea id="etaText" style="min-height:80px" placeholder="이 칸을 길게 눌러 이미지 붙여넣기, 또는&#10;월 9:00-10:30 회로이론 공학관301&#10;수 13:00-15:00 전자기학"></textarea>
+      </label>
+      <div class="row">
+        <label for="semFrom">반복 시작<input type="date" id="semFrom"></label>
+        <label for="semUntil">종강일<input type="date" id="semUntil"></label>
+      </div>
+      <label for="etaTravel">집에서 학교까지 이동 시간(분) — 넣으면 그날 첫 수업에 출발 시각·알림이 붙어요
+        <input type="number" id="etaTravel" min="0" max="600" step="5" placeholder="예: 40 (비우면 출발 계산 안 함)">
+      </label>
+      <div class="actions"><button class="primary" id="etaBtn">시간표 읽기</button></div>
+      <p class="note" id="etaNote">읽은 수업은 ‘확인 대기’에 매주 반복 일정으로 올라와요.</p>
+    </div>
+  </section>
+
+  <!-- 비서 -->
+  <section id="tab-chat" role="tabpanel" hidden>
+    <p class="banner warn" id="aiOff2" hidden>Claude 연결을 기다리는 중이에요. claude.ai 안에서 열어야 비서가 켜져요.</p>
+    <p class="note" style="margin-bottom:12px">오늘부터 30일치 일정과 할 일을 보고 답해요. 새 약속은 ‘확인 대기’에 올라가고, 등록은 직접 눌러야 해요.</p>
+    <div class="chat" id="chat"></div>
+    <div class="suggest" id="suggest">
+      <button data-q="오늘 남은 시간이랑 해야 할 일 정리해줘">오늘 정리</button>
+      <button data-q="이번 주에 비는 저녁 시간 알려줘">이번 주 비는 저녁</button>
+      <button data-q="다가오는 약속에 챙길 거 빠진 거 없어?">챙길 것 점검</button>
+    </div>
+    <div class="panel" style="margin-top:12px">
+      <label for="chatIn">비서에게
+        <textarea id="chatIn" style="min-height:64px" placeholder="예: 금요일 7시에 친구 약속 잡아도 돼?"></textarea>
+      </label>
+      <div class="actions">
+        <button class="primary" id="chatSend">보내기</button>
+        <button id="chatStop" hidden>멈추기</button>
+        <button id="chatClear">대화 지우기</button>
+      </div>
+      <p class="note" id="chatNote"></p>
+    </div>
+  </section>
+
+  <!-- 설정 -->
+  <section id="tab-set" role="tabpanel" hidden>
+    <h2>출발 시각 계산</h2>
+    <div class="panel">
+      <label for="homeAddr">집 주소 (출발지)
+        <input id="homeAddr" placeholder="예: 대전 서구 도안동로 88">
+      </label>
+      <label for="bufMin">여유 시간 (분)
+        <input type="number" id="bufMin" min="0" max="120" step="5">
+      </label>
+      <p class="note">출발 시각 = 약속 시각 − 이동 시간 − 여유 시간. 이동 시간은 Claude가 대중교통 기준으로 대략 추정하니, 카카오맵 길찾기로 확인하고 일정에서 고쳐 주세요.</p>
+      <p class="note">집 주소는 이 휴대폰에만 저장되고, 일정 뽑기·비서 질문 때 이동 시간 추정용으로 함께 보내져요.</p>
+    </div>
+
+    <h2>휴대폰 캘린더·알림 연동</h2>
+    <div class="panel">
+      <p class="note">일정을 Google 캘린더에 자동으로 넣고, 고치거나 지우면 캘린더도 같이 바꿔요. 이동 시간이 있는 일정에는 <b>출발 시각에 울리는 알림</b>이 붙어요. 휴대폰 캘린더 앱(구글·삼성·아이폰 캘린더에 Google 계정 추가)에서 보이고 울려요.</p>
+      <label style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input type="checkbox" id="gcalOn" style="width:20px;height:20px;flex:none;accent-color:var(--accent)"> Google 캘린더에 자동 반영</label>
+      <div class="actions"><button id="gcalAll">지금 전체 보내기</button><span class="note" id="gcalCount"></span></div>
+      <p class="note" id="gcalNote"></p>
+      <p class="note">알림을 알람처럼 크게 울리게 하려면 캘린더 앱 설정 → 알림에서 소리·중요도를 높여 주세요. 지난 일정은 다시 울리지 않고, 일정모아에서 지운 일정은 캘린더에서도 지워져요.</p>
+    </div>
+
+    <h2>휴대폰 알람</h2>
+    <div class="panel">
+      <p class="note">출발이 24시간 안으로 다가오면 ‘알람 맞추기’ 버튼이 켜져요. 누르면 시계 앱이 출발 시각이 채워진 채로 열려요(안드로이드).</p>
+      <p class="note">웹페이지는 휴대폰 알람을 직접 지울 수 없어요. 일회성 알람이라 울린 뒤엔 꺼진 상태로 남으니, 가끔 시계 앱에서 지난 알람을 정리해 주세요. 이 앱 안의 출발 안내는 약속 시각이 지나면 자동으로 사라져요.</p>
+    </div>
+
+    <h2>이 기기에 저장된 데이터</h2>
+    <div class="panel">
+      <p class="note">일정·할 일은 이 휴대폰 브라우저에만 저장돼요. Claude로 보내지는 건 메일 확인, 일정 뽑기, 시간표 읽기, 비서 질문 때 그 내용뿐이에요.</p>
+      <div class="actions"><button id="backupBtn">백업 복사</button><span class="note" id="backupNote"></span></div>
+      <label for="restoreText">백업 붙여넣기
+        <textarea id="restoreText" placeholder="백업 복사로 얻은 내용을 붙여넣으세요"></textarea>
+      </label>
+      <div class="actions">
+        <button id="restoreBtn">백업으로 덮어쓰기</button>
+        <button id="wipeBtn" class="danger">모든 데이터 지우기</button>
+      </div>
+      <p class="note" id="dataNote"></p>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs" role="tablist">
+  <div class="in">
+    <button role="tab" id="t-cal" aria-selected="true" data-tab="cal">달력</button>
+    <button role="tab" id="t-add" aria-selected="false" data-tab="add">추가<span class="badge" id="addBadge" hidden></span></button>
+    <button role="tab" id="t-chat" aria-selected="false" data-tab="chat">비서</button>
+    <button role="tab" id="t-set" aria-selected="false" data-tab="set">설정</button>
+  </div>
+</nav>
+
+<div class="sheet-bg" id="sheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" id="sheet"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const KEY = "ilmoa.v2";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const today0 = () => { const t = new Date(); t.setHours(0,0,0,0); return t; };
+const nowMin = () => { const n = new Date(); return n.getHours()*60 + n.getMinutes(); };
+const DOW = "일월화수목금토";
+const SRC = {kakao:"카톡", mail:"메일", eta:"에타", assistant:"비서", other:"기타", manual:"직접", plan:"계획"};
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const normTime = v => {
+  if (v == null) return null;
+  const m = String(v).trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  return (h < 24 && mi < 60) ? `${pad(h)}:${pad(mi)}` : null;
+};
+const normDate = v => (typeof v === "string" && DATE_RE.test(v) && !isNaN(parseYmd(v))) ? v : null;
+const normMin = v => { if (v === null || v === undefined || v === "") return null; const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= 600 ? n : null; };
+const mins = t => { const [h,m] = t.split(":").map(Number); return h*60 + m; };
+const hhmm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${pad(Math.floor(m/60))}:${pad(m%60)}`; };
+const fmtDay = key => { const d = parseYmd(key); return `${d.getMonth()+1}월 ${d.getDate()}일`; };
+const fmtDur = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m/60), r = m%60; return h ? (r ? `${h}시간 ${r}분` : `${h}시간`) : `${r}분`; };
+const splitList = s => String(s || "").split(/[,，\n]/).map(x => x.trim()).filter(Boolean).slice(0, 10);
+
+/* ---------- 저장 (이 브라우저 전용) ---------- */
+const DEFAULT_MAILQ = "in:inbox newer_than:3d -category:promotions -category:social";
+let state = {events: [], pending: [], todos: [], mailSeen: [], lastMail: null, settings: {home: "", buffer: 20}, gcalTrash: []};
+let storageOk = true;
+function load(){
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      for (const k of ["events", "pending", "todos", "mailSeen"]) state[k] = Array.isArray(s[k]) ? s[k] : [];
+      state.lastMail = s.lastMail || null;
+      state.settings = Object.assign({home: "", buffer: 20}, s.settings || {});
+      state.gcalTrash = Array.isArray(s.gcalTrash) ? s.gcalTrash : [];
+    }
+  } catch (e) { storageOk = false; }
+}
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; }
+  catch (e) { storageOk = false; }
+}
+const buffer = () => normMin(state.settings.buffer) ?? 20;
+
+const allEvents = () => state.events;
+const allTodos = () => state.todos;
+
+/* ---------- 날짜 펼치기·계산 ---------- */
+function occursOn(ev, key){
+  if (ev.recur) { const r = ev.recur; return r.dow === parseYmd(key).getDay() && key >= r.from && key <= r.until && !(r.skip || []).includes(key); }
+  return ev.date === key;
+}
+function dayList(key, list = allEvents()){
+  return list.filter(ev => occursOn(ev, key)).sort((a, b) => (a.start || "").localeCompare(b.start || ""));
+}
+function span(ev){
+  if (!ev.start) return null;
+  const s = mins(ev.start);
+  let e = ev.end ? mins(ev.end) : s + 60;
+  if (e <= s) e = Math.min(1440, s + 60);
+  return [s, Math.min(e, 1440)];
+}
+/* key(그날)를 주면, 바로 앞 일정이 60분 안에 끝나는 경우(연강 등)는 이미 밖에 있으니 출발 계산을 하지 않는다 */
+function chained(ev, key){
+  if (!key || !ev.start) return false;
+  const s = mins(ev.start);
+  return dayList(key).some(o => {
+    if (o === ev || !o.start) return false;
+    const [os, oe] = span(o);
+    return os < s && oe <= s && s - oe <= 60;
+  });
+}
+function departMin(ev, key){
+  if (!ev.start || ev.travelMin == null) return null;
+  if (chained(ev, key)) return null;
+  return mins(ev.start) - ev.travelMin - buffer();
+}
+function clashSet(list){
+  const hit = new Set(), timed = list.filter(ev => ev.start);
+  for (let i = 0; i < timed.length; i++) for (let j = i+1; j < timed.length; j++) {
+    const [as, ae] = span(timed[i]), [bs, be] = span(timed[j]);
+    if (as < be && bs < ae) { hit.add(timed[i]); hit.add(timed[j]); }
+  }
+  return hit;
+}
+function freeTime(key, list){
+  const isToday = key === ymd(today0());
+  const from = isToday ? nowMin() : 8*60, to = 24*60;
+  if (from >= to) return {free: 0, from, to};
+  const iv = [];
+  for (const ev of list) {
+    const sp = span(ev); if (!sp) continue;
+    const dm = departMin(ev, key);
+    iv.push([dm != null ? Math.max(0, dm) : sp[0], sp[1]]);
+  }
+  iv.sort((a, b) => a[0] - b[0]);
+  // 바쁜 구간을 합친 뒤, 그 사이의 빈 구간을 모은다
+  const gaps = [];
+  let cur = from;
+  for (const [s0, e0] of iv) {
+    const s = Math.max(s0, from), e = Math.min(e0, to);
+    if (e <= s) continue;
+    if (s > cur) gaps.push([cur, s]);
+    cur = Math.max(cur, e);
+  }
+  if (cur < to) gaps.push([cur, to]);
+  return {free: gaps.reduce((n, [s, e]) => n + e - s, 0), gaps, from, to};
+}
+const kakaoRoute = loc => `https://map.kakao.com/?sName=${encodeURIComponent(state.settings.home)}&eName=${encodeURIComponent(loc)}`;
+function alarmHref(depMinute, title){
+  const h = Math.floor(depMinute/60), m = depMinute % 60;
+  return `intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR=${h};i.android.intent.extra.alarm.MINUTES=${m};S.android.intent.extra.alarm.MESSAGE=${encodeURIComponent("출발: " + title)};B.android.intent.extra.alarm.SKIP_UI=false;end`;
+}
+/* 앞으로 24시간 안의 출발 (약속 시각이 지나면 목록에서 빠짐) */
+function upcomingDepartures(){
+  const now = new Date(), out = [];
+  for (let i = 0; i < 2; i++) {
+    const day = addDays(today0(), i), key = ymd(day);
+    for (const ev of dayList(key)) {
+      const dm = departMin(ev, key); if (dm == null) continue;
+      const start = new Date(day); start.setMinutes(mins(ev.start));
+      const dep = new Date(day); dep.setMinutes(dm);
+      if (start > now && dep - now < 24*3600e3) out.push({ev, key, dep, dm: ((dm % 1440) + 1440) % 1440, late: dep <= now});
+    }
+  }
+  return out.sort((a, b) => a.dep - b.dep);
+}
+
+/* ---------- 원형 시계 SVG ---------- */
+function pt(c, r, m){ const a = (m/1440)*2*Math.PI - Math.PI/2; return [c + r*Math.cos(a), c + r*Math.sin(a)]; }
+function arcD(c, r, s, e){
+  if (e - s >= 1440) e = s + 1439.5;
+  const [x1, y1] = pt(c, r, s), [x2, y2] = pt(c, r, e);
+  return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${e - s > 720 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
+function miniRing(list){
+  let s = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="11" fill="none" stroke="var(--track)" stroke-width="4"/>`;
+  for (const ev of list) { const sp = span(ev); if (sp) s += `<path d="${arcD(16, 11, sp[0], sp[1])}" fill="none" stroke="var(--src-${ev.source || "other"})" stroke-width="4"/>`; }
+  return s + `</svg>`;
+}
+/* 시계 하나를 그린다. [r0, r1) 분 구간을 한 바퀴로 본다: 24시간이면 0–1440, 오전 0–720, 오후 720–1440 */
+function dial(key, list, r0, r1, opt = {}){
+  const SPAN = r1 - r0, twelve = SPAN === 720;
+  const C = 170, R = 158, RA = twelve ? 108 : 112, W = twelve ? 40 : 34, RF = RA - W/2 - 10;
+  const fs = twelve ? 1.55 : 1;                      // 나란히 두 개일 때 작아지는 만큼 글자를 키운다
+  const P = (r, m) => { const a = ((m - r0) / SPAN) * 2 * Math.PI - Math.PI/2; return [C + r*Math.cos(a), C + r*Math.sin(a)]; };
+  const A = (r, s0, e0) => {
+    let s = Math.max(s0, r0), e = Math.min(e0, r1);
+    if (e <= s) return null;
+    if (e - s >= SPAN) e = s + SPAN - 0.5;
+    const [x1, y1] = P(r, s), [x2, y2] = P(r, e);
+    return {d: `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${e - s > SPAN/2 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`, len: (r * (e - s) / SPAN * 2 * Math.PI).toFixed(1)};
+  };
+  const isToday = key === ymd(today0()), nm = nowMin();
+  const past = isToday && nm >= r1;                    // 오늘 이미 지나간 반나절
+  const live = isToday && nm >= r0 && nm < r1;
+  let s = `<svg class="clock${twelve ? " half" : ""}${past ? " past" : ""}${live ? " live" : ""}" viewBox="0 0 340 340" role="img" aria-label="${esc(fmtDay(key))} ${esc(opt.name || "24시간")} 생활계획표">`;
+  s += `<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="var(--${live ? "accent" : "line"})" stroke-width="${live ? 2 : 1}"/>`;
+  s += `<circle cx="${C}" cy="${C}" r="${RA}" fill="none" stroke="var(--track)" stroke-width="${W}"/>`;
+  for (const ev of list) {
+    const sp = span(ev); if (!sp) continue;
+    const dm = departMin(ev, key), src = `var(--src-${ev.source || "other"})`;
+    const g = dm != null ? A(RA, Math.max(0, dm), sp[0]) : null;
+    if (g) s += `<path d="${g.d}" fill="none" stroke="${src}" stroke-opacity=".3" stroke-width="${W}" stroke-dasharray="3 3"/>`;
+    const a = A(RA, sp[0], sp[1]);
+    if (a) s += `<path class="arc" style="--len:${a.len}" stroke-dasharray="${a.len}" d="${a.d}" fill="none" stroke="${src}" stroke-width="${W}"/>`;
+  }
+  const marks = SPAN / 60;
+  for (let i = 0; i < marks; i++) {
+    const m = r0 + i*60, h = m / 60;
+    const major = twelve ? i % 3 === 0 : h % 6 === 0;
+    const label = twelve ? (h % 12 || 12) : h;
+    const [x1, y1] = P(R, m), [x2, y2] = P(R - (major ? 10 : 5), m), [tx, ty] = P(R - (twelve ? 28 : 22), m);
+    s += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="var(--${major ? "muted" : "faint"})" stroke-width="${major ? 1.5 : 1}"/>`;
+    s += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="${((major ? 13.5 : 11) * fs).toFixed(1)}" fill="var(--${major ? "ink" : "faint"})" font-family="IBM Plex Mono, monospace">${label}</text>`;
+  }
+  // 안쪽 가는 고리: 남은 빈 시간 (이 시계 구간 안의 것만)
+  const ft = freeTime(key, list);
+  let free = 0;
+  for (const [a0, b0] of ft.gaps) {
+    const a = Math.max(a0, r0), b = Math.min(b0, r1);
+    if (b - a < 5) continue;
+    free += b - a;
+    s += `<path d="${A(RF, a, b).d}" fill="none" stroke="var(--accent)" stroke-width="${twelve ? 4 : 3}" stroke-linecap="round"/>`;
+  }
+  if (live) {
+    const [hx, hy] = P(R + 2, nm), [ix, iy] = P(RF + 6, nm);
+    s += `<line x1="${ix.toFixed(1)}" y1="${iy.toFixed(1)}" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="var(--ink)" stroke-width="${twelve ? 3 : 2}" stroke-linecap="round"/>`;
+    s += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="${twelve ? 5 : 3.5}" fill="var(--ink)"/>`;
+  }
+  if (twelve) {
+    s += `<text x="${C}" y="${C - 26}" text-anchor="middle" font-size="24" font-weight="700" fill="var(--${live ? "accent" : "muted"})" font-family="Hahmlet, serif">${esc(opt.name)}</text>`;
+    s += `<text x="${C}" y="${C + 16}" text-anchor="middle" font-size="34" font-weight="700" fill="var(--ink)" font-family="Hahmlet, serif">${past ? "지남" : fmtDur(free)}</text>`;
+    s += `<text x="${C}" y="${C + 46}" text-anchor="middle" font-size="16" fill="var(--muted)">${past ? "" : "빈 시간"}</text>`;
+  } else {
+    s += `<text x="${C}" y="${C - 18}" text-anchor="middle" font-size="11.5" fill="var(--muted)">${isToday ? "자정까지 빈 시간" : "8시–자정 빈 시간"}</text>`;
+    s += `<text x="${C}" y="${C + 10}" text-anchor="middle" font-size="26" font-weight="700" fill="var(--ink)" font-family="Hahmlet, serif">${fmtDur(free)}</text>`;
+    s += `<text x="${C}" y="${C + 32}" text-anchor="middle" font-size="11" fill="var(--accent)">― 주황 고리가 빈 시간</text>`;
+  }
+  return s + `</svg>`;
+}
+let ringMode = (() => { try { return localStorage.getItem("ilmoa.ring") || "24"; } catch (e) { return "24"; } })();
+function bigClock(key, list){
+  const sw = `<div class="seg seg-sm" role="group" aria-label="시계 단위">
+    <button data-ring="24" aria-pressed="${ringMode === "24"}">24시간</button>
+    <button data-ring="12" aria-pressed="${ringMode === "12"}">오전 · 오후</button></div>`;
+  if (ringMode === "12") return sw + `<div class="dial-pair">${dial(key, list, 0, 720, {name: "오전"})}${dial(key, list, 720, 1440, {name: "오후"})}</div>`;
+  return sw + dial(key, list, 0, 1440);
+}
+
+/* ---------- 달력 탭 ---------- */
+let viewMonth = (() => { const t = today0(); return new Date(t.getFullYear(), t.getMonth(), 1); })();
+let selKey = ymd(today0());
+let dayMode = (() => { try { return localStorage.getItem("ilmoa.mode") || "vert"; } catch (e) { return "vert"; } })();
+
+function renderBanners(){
+  let b = "";
+  if (!storageOk) b += `<p class="banner warn">이 브라우저에 저장할 수 없는 상태예요(비공개 창 등). 새로고침하면 일정이 사라질 수 있어요.</p>`;
+  if (!state.events.length) b += `<p class="banner">아직 일정이 없어요. ‘추가’ 탭에서 메일을 확인하거나 카톡 대화를 붙여넣어 보세요.</p>`;
+  const deps = upcomingDepartures();
+  if (deps.length) {
+    const d = deps[0], ev = d.ev;
+    b += `<div class="banner depart${d.late ? " warn" : ""}">
+      <div>${d.late ? "<b>지금 출발해야 해요</b>" : "다음 출발"} · ${d.key === ymd(today0()) ? "오늘" : "내일"} ${esc(ev.start)} ${esc(ev.title)}${ev.example ? " (예시)" : ""}</div>
+      <div class="big">${hhmm(d.dm)} 출발</div>
+      <div class="note">이동 약 ${ev.travelMin}분 + 여유 ${buffer()}분${ev.location ? " · " + esc(ev.location) : ""}</div>
+      <div class="actions">
+        ${ev.example ? "" : `<a class="btn small primary" href="${esc(alarmHref(d.dm, ev.title))}">알람 맞추기 ${hhmm(d.dm)}</a>`}
+        ${ev.location && state.settings.home ? `<a class="btn small" href="${esc(kakaoRoute(ev.location))}" target="_blank" rel="noopener">카카오맵 길찾기</a>` : ""}
+      </div>
+      ${ev.example ? "" : `<p class="note">버튼이 반응하지 않으면 시계 앱에서 ${hhmm(d.dm)}로 직접 맞춰 주세요.</p>`}
+    </div>`;
+  }
+  if (state.pending.length) b += `<p class="banner warn">확인 대기 ${state.pending.length}건이 있어요. <button class="link" data-goto="add">확인하러 가기</button></p>`;
+  $("#calBanners").innerHTML = b;
+}
+function renderMonth(){
+  const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+  $("#monthLabel").textContent = `${y}년 ${m+1}월`;
+  const first = new Date(y, m, 1), days = new Date(y, m+1, 0).getDate(), tKey = ymd(today0());
+  const list = allEvents();
+  let h = [..."일월화수목금토"].map((d, i) => `<div class="dow${i === 0 ? " sun" : ""}">${d}</div>`).join("");
+  for (let i = 0; i < first.getDay(); i++) h += `<div class="cell blank"></div>`;
+  for (let d = 1; d <= days; d++) {
+    const key = ymd(new Date(y, m, d));
+    const dl = dayList(key, list);
+    h += `<button class="cell${key === tKey ? " today" : ""}${key === selKey ? " sel" : ""}" data-key="${key}" aria-label="${m+1}월 ${d}일, 일정 ${dl.length}개"><span class="n">${d}</span>${miniRing(dl)}</button>`;
+  }
+  $("#monthGrid").innerHTML = h;
+}
+function todoItemsFor(key){
+  const tKey = ymd(today0());
+  const items = [];
+  for (const t of allTodos()) {
+    if (t.due === key || (!t.due && key === tKey) || (t.due && t.due < tKey && key === tKey && !t.done))
+      items.push({kind: "todo", t});
+  }
+  for (const ev of dayList(key)) for (const b of (ev.bring || [])) items.push({kind: "bring", ev, b});
+  return items;
+}
+function todoBox(key){
+  const items = todoItemsFor(key);
+  return `<div class="todo"><h4>또 다른 해야 할 것</h4>
+    <ul>${items.map(it => it.kind === "todo"
+      ? `<li class="${it.t.done ? "done" : ""}"><input type="checkbox" data-todo="${esc(it.t.id)}" ${it.t.done ? "checked" : ""} ${it.t.example ? "disabled" : ""} aria-label="${esc(it.t.text)} 완료"><span class="tx">${it.t.due && it.t.due < key ? `<span class="tag">밀림</span>` : ""}${esc(it.t.text)}${it.t.example ? ` <span class="chip ex">예시</span>` : ""}${it.t.suggestion ? `<span class="sug">${esc(it.t.suggestion)}</span>` : ""}</span>${it.t.example ? "" : `<button class="del" data-deltodo="${esc(it.t.id)}" aria-label="${esc(it.t.text)} 지우기">×</button>`}</li>`
+      : `<li class="${(it.ev.bringDone || []).includes(it.b) ? "done" : ""}"><input type="checkbox" data-bring="${esc(it.ev.id)}" data-item="${esc(it.b)}" ${(it.ev.bringDone || []).includes(it.b) ? "checked" : ""} ${it.ev.example ? "disabled" : ""} aria-label="${esc(it.b)} 챙김"><span class="tx"><span class="tag">챙기기</span>${esc(it.b)}<span class="sug">${esc(it.ev.start || "")} ${esc(it.ev.title)}</span></span></li>`
+    ).join("") || `<li class="muted">할 일이 없어요.</li>`}</ul>
+    <form id="todoForm"><input id="todoIn" placeholder="할 일 추가" aria-label="할 일 추가"><button class="small primary" type="submit">추가</button></form>
+  </div>`;
+}
+function renderDay(){
+  const key = selKey, d = parseYmd(key), tKey = ymd(today0());
+  const rel = key === tKey ? " · 오늘" : key === ymd(addDays(today0(), 1)) ? " · 내일" : "";
+  $("#dayTitle").textContent = `${fmtDay(key)} ${DOW[d.getDay()]}요일${rel}`;
+  $("#vVert").setAttribute("aria-pressed", String(dayMode === "vert"));
+  $("#vRing").setAttribute("aria-pressed", String(dayMode === "ring"));
+  const list = dayList(key);
+  const clash = clashSet(list);
+  const allday = list.filter(ev => !ev.start);
+  let h = "";
+  if (allday.length) h += `<div class="allday">${allday.map(ev => `<button class="small" data-ev="${esc(ev.id)}">${esc(ev.title)} · 종일</button>`).join("")}</div>`;
+
+  if (dayMode === "vert") {
+    const timed = list.filter(ev => ev.start);
+    if (!timed.length && !allday.length) h += `<p class="empty">일정이 없어요. ‘추가’ 탭에서 넣을 수 있어요.</p>`;
+    if (timed.length || key === tKey) {
+      let lo = 8*60, hi = 22*60;
+      for (const ev of timed) { const [s, e] = span(ev); const dm = departMin(ev, key); lo = Math.min(lo, dm != null ? Math.max(0, dm) : s); hi = Math.max(hi, e); }
+      const h0 = Math.floor(lo/60), h1 = Math.min(24, Math.ceil(hi/60)), PX = 46;
+      const y = m => (m - h0*60) / 60 * PX;
+      // 겹치는 일정은 칸을 나눠 나란히
+      const lanes = [], laneOf = new Map();
+      for (const ev of timed) { const [s, e] = span(ev); let i = lanes.findIndex(end => end <= s); if (i < 0) { i = lanes.length; lanes.push(0); } lanes[i] = e; laneOf.set(ev, i); }
+      const n = Math.max(1, lanes.length), w = 100 / n;
+      let v = `<div class="vt" style="height:${(h1 - h0) * PX}px">`;
+      for (let hr = h0; hr <= h1; hr++) v += `<div class="hr" style="top:${(hr - h0) * PX}px"><span>${pad(hr % 24 === 0 && hr ? 24 : hr)}:00</span></div>`;
+      for (const ev of timed) {
+        const [s, e] = span(ev), dm = departMin(ev, key), L = laneOf.get(ev);
+        const left = `calc(${L * w}% + 4px)`, width = `calc(${w}% - 8px)`;
+        if (dm != null) v += `<div class="go" style="top:${y(Math.max(dm, h0*60))}px;height:${Math.max(16, y(s) - y(Math.max(dm, h0*60)))}px;left:${left};width:${width}">${hhmm(dm)} 출발</div>`;
+        v += `<div class="blk src-${esc(ev.source)}" data-ev="${esc(ev.id)}" tabindex="0" style="top:${y(s)}px;height:${Math.max(26, y(e) - y(s) - 2)}px;left:${left};width:${width}">
+          <b>${esc(ev.title)}</b><small>${esc(ev.start)}${ev.end ? "–" + esc(ev.end) : ""}</small>${ev.location ? ` <small>${esc(ev.location)}</small>` : ""}${clash.has(ev) ? ` <span class="chip clash">겹침</span>` : ""}${ev.detail ? `<span class="dt">${esc(ev.detail)}</span>` : ""}</div>`;
+      }
+      if (key === tKey) { const nm = nowMin(); if (nm >= h0*60 && nm <= h1*60) v += `<div class="now" style="top:${y(nm)}px"></div>`; }
+      h += v + `</div>`;
+    }
+    h += `<div class="todo-v">${todoBox(key)}</div>`;
+  } else {
+    h += `<div class="clock-wrap"><div>${bigClock(key, list)}
+      <ul class="legend">${list.filter(ev => ev.start).map(ev => {
+        const dm = departMin(ev, key);
+        return `<li class="src-${esc(ev.source)}" data-ev="${esc(ev.id)}"><span class="dot"></span><span class="t" style="color:var(--ink)">${esc(ev.start)}${ev.end ? "–" + esc(ev.end) : ""}</span><span style="color:var(--ink)">${esc(ev.title)}${dm != null ? ` <span class="muted">(${hhmm(dm)} 출발)</span>` : ""}${clash.has(ev) ? ` <span class="chip clash">겹침</span>` : ""}${ev.detail ? `<span class="dt">${esc(ev.detail)}</span>` : ""}</span></li>`;
+      }).join("") || `<li class="muted">시간이 정해진 일정이 없어요.</li>`}</ul></div>
+      ${todoBox(key)}</div>`;
+  }
+  $("#dayBody").innerHTML = h;
+}
+function renderCal(){ renderBanners(); renderMonth(); renderDay(); }
+$("#prevM").onclick = () => { viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1); renderMonth(); };
+$("#todayBtn").onclick = () => { const t = today0(); viewMonth = new Date(t.getFullYear(), t.getMonth(), 1); selKey = ymd(t); renderMonth(); renderDay(); };
+$("#nextM").onclick = () => { viewMonth = new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1); renderMonth(); };
+$("#monthGrid").addEventListener("click", e => { const c = e.target.closest(".cell[data-key]"); if (!c) return; selKey = c.dataset.key; renderMonth(); renderDay(); });
+const setMode = m => { dayMode = m; try { localStorage.setItem("ilmoa.mode", m); } catch (e) {} renderDay(); };
+$("#vVert").onclick = () => setMode("vert");
+$("#vRing").onclick = () => setMode("ring");
+$("#dayBody").addEventListener("click", e => {
+  const r = e.target.closest("[data-ring]");
+  if (r) { ringMode = r.dataset.ring; try { localStorage.setItem("ilmoa.ring", ringMode); } catch (err) {} renderDay(); return; }
+  const del = e.target.closest("[data-deltodo]");
+  if (del) { state.todos = state.todos.filter(x => x.id !== del.dataset.deltodo); save(); renderDay(); return; }
+  const t = e.target.closest("[data-ev]"); if (t) openEditor(t.dataset.ev, selKey);
+});
+$("#dayBody").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-ev]")) { e.preventDefault(); openEditor(e.target.dataset.ev, selKey); } });
+$("#dayBody").addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.todo) { const t = state.todos.find(x => x.id === el.dataset.todo); if (t) { t.done = el.checked; save(); renderDay(); } }
+  if (el.dataset.bring) {
+    const ev = state.events.find(x => x.id === el.dataset.bring); if (!ev) return;
+    const set = new Set(ev.bringDone || []); el.checked ? set.add(el.dataset.item) : set.delete(el.dataset.item);
+    ev.bringDone = [...set]; save(); renderDay();
+  }
+});
+$("#dayBody").addEventListener("submit", e => {
+  if (e.target.id !== "todoForm") return;
+  e.preventDefault();
+  const text = $("#todoIn").value.trim(); if (!text) return;
+  state.todos.push({id: uid(), text, due: selKey, suggestion: null, source: "manual", done: false});
+  save(); renderDay();
+});
+$("#calBanners").addEventListener("click", e => { const b = e.target.closest("[data-goto]"); if (b) showTab(b.dataset.goto); });
+
+/* ---------- 일정 수정 시트 ---------- */
+let lastFocus = null;
+function closeSheet(){ $("#sheetBg").hidden = true; $("#sheet").innerHTML = ""; lastFocus?.focus?.(); }
+$("#sheetBg").addEventListener("click", e => { if (e.target.id === "sheetBg") closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheetBg").hidden) closeSheet(); });
+function openEditor(id, dateKey){
+  lastFocus = document.activeElement;
+  const ev = allEvents().find(x => x.id === id);
+  if (!ev) return;
+  const sheet = $("#sheet");
+  if (ev.example) {
+    sheet.innerHTML = `<h3 id="sheetTitle">${esc(ev.title)}</h3><p class="note">예시 일정이라 수정할 수 없어요. 첫 일정을 등록하면 예시는 사라져요.</p><div class="actions"><button id="sClose">닫기</button></div>`;
+  } else {
+    const dm = departMin(ev, dateKey);
+    sheet.innerHTML = `<h3 id="sheetTitle">일정 수정</h3>
+      <label for="eTitle">제목<input id="eTitle" value="${esc(ev.title)}"></label>
+      ${ev.recur ? `<p class="note">매주 ${DOW[ev.recur.dow]}요일 · ${esc(ev.recur.from)} ~ ${esc(ev.recur.until)}</p>`
+                 : `<label for="eDate">날짜<input type="date" id="eDate" value="${esc(ev.date)}"></label>`}
+      <div class="row">
+        <label for="eStart">시작<input type="time" id="eStart" value="${esc(ev.start || "")}"></label>
+        <label for="eEnd">끝<input type="time" id="eEnd" value="${esc(ev.end || "")}"></label>
+      </div>
+      <label for="eLoc">장소·주소<input id="eLoc" value="${esc(ev.location || "")}"></label>
+      <div class="row">
+        <label for="eTravel">이동 시간(분)<input type="number" id="eTravel" min="0" max="600" value="${ev.travelMin ?? ""}" placeholder="비우면 출발 계산 안 함"></label>
+        ${ev.location && state.settings.home ? `<a class="btn small" href="${esc(kakaoRoute(ev.location))}" target="_blank" rel="noopener">카카오맵으로 확인</a>` : ""}
+      </div>
+      ${dm != null ? `<p class="note">출발 ${hhmm(dm)} (이동 ${ev.travelMin}분 + 여유 ${buffer()}분)</p>` : ""}
+      <label for="eBring">챙길 것 (쉼표로 구분)<input id="eBring" value="${esc((ev.bring || []).join(", "))}"></label>
+      <label for="eDetail">무슨 일정인지<textarea id="eDetail" class="detail-in" placeholder="누구와, 무엇을, 왜 하는지">${esc(ev.detail || "")}</textarea></label>
+      <label for="eNote">메모<input id="eNote" value="${esc(ev.note || "")}"></label>
+      <p class="note">출처: ${esc(SRC[ev.source] || "기타")}${state.settings.gcal ? ` · 캘린더 ${ev.gcal?.id ? (ev.gcal.sig === gcalSig(ev) ? "반영됨" : "반영 대기") : "아직 안 보냄"}` : ""}</p>
+      <p class="note err" id="eErr"></p>
+      <div class="actions">
+        <button class="primary" id="sSave">저장</button>
+        ${ev.recur ? `<button id="sSkip">${fmtDay(dateKey)}만 빼기</button>` : ""}
+        <button class="danger" id="sDel">${ev.recur ? "반복 전체 삭제" : "삭제"}</button>
+        <button id="sClose">닫기</button>
+      </div>`;
+    $("#sSave").onclick = () => {
+      const title = $("#eTitle").value.trim();
+      const date = ev.recur ? null : normDate($("#eDate").value);
+      if (!title) { $("#eErr").textContent = "제목을 입력하세요."; return; }
+      if (!ev.recur && !date) { $("#eErr").textContent = "날짜를 고르세요."; return; }
+      Object.assign(ev, {title, start: normTime($("#eStart").value), end: normTime($("#eEnd").value),
+        location: $("#eLoc").value.trim() || null, note: $("#eNote").value.trim() || null,
+        detail: $("#eDetail").value.trim() || null,
+        travelMin: normMin($("#eTravel").value), bring: splitList($("#eBring").value)});
+      ev.bringDone = (ev.bringDone || []).filter(b => ev.bring.includes(b));
+      if (date) ev.date = date;
+      save(); closeSheet(); renderAll(); gcalSync();
+    };
+    if (ev.recur) $("#sSkip").onclick = () => { ev.recur.skip = [...(ev.recur.skip || []), dateKey]; save(); closeSheet(); renderAll(); gcalSync(); };
+    let armed = false;
+    $("#sDel").onclick = () => {
+      if (!armed) { armed = true; $("#sDel").textContent = "한 번 더 누르면 삭제"; return; }
+      if (ev.gcal?.id) state.gcalTrash.push(ev.gcal.id);
+      state.events = state.events.filter(x => x.id !== id); save(); closeSheet(); renderAll(); gcalSync();
+    };
+  }
+  $("#sClose").onclick = closeSheet;
+  $("#sheetBg").hidden = false;
+  sheet.querySelector("input,button")?.focus();
+}
+
+/* ---------- Claude·Gmail 연결 ---------- */
+let sampleFn = null, mcpApi = null, imgOK = false, toolsOK = false, aiReady = false;
+const errCopy = code => ({
+  not_granted: "Claude 사용을 허용하지 않아서 이번에는 쓸 수 없어요. 페이지를 다시 열면 다시 물어봐요.",
+  sampling_disabled: "이 계정에서는 Claude 호출을 쓸 수 없어요.",
+  rate_limited: "요청이 많거나 사용 한도에 닿았어요. 잠시 뒤 다시 눌러 주세요.",
+  session_expired: "claude.ai에 다시 로그인해 주세요.",
+  invalid_json: "결과를 읽지 못했어요. 한 번 더 눌러 주세요.",
+  refused: "이 내용으로는 처리하지 못했어요. 내용을 조금 바꿔 보세요.",
+  empty_completion: "답이 비어 있었어요. 내용을 줄여서 다시 해 보세요.",
+  prompt_too_large: "내용이 너무 길어요. 나눠서 넣어 주세요.",
+  images_unavailable: "이 화면에서는 이미지를 보낼 수 없어요.",
+  image_rejected: "이 이미지는 읽을 수 없어요. PNG나 JPG 스크린샷으로 다시 골라 주세요.",
+}[code] || "연결 문제로 실패했어요. 다시 눌러 주세요.");
+const mailErrCopy = code => ({
+  needs_reauth: "Gmail 연결이 만료됐어요. claude.ai 설정 → 커넥터에서 Gmail을 다시 연결해 주세요.",
+  server_not_connected: "Gmail 커넥터가 없어요. claude.ai 설정 → 커넥터에서 Gmail을 추가해 주세요.",
+  selection_required: "Gmail 커넥터가 여러 개예요. claude.ai에서 쓸 것을 골라 주세요.",
+  not_in_manifest: "Gmail 읽기를 허용하지 않았어요. 페이지를 다시 열고 눌러 허용해 주세요.",
+  approval_required: "Gmail 읽기에 승인이 필요해요. 다시 눌러 허용해 주세요.",
+  blocked_by_policy: "조직 정책으로 Gmail 읽기가 막혀 있어요.",
+  server_unavailable: "Gmail이 잠시 응답하지 않아요. 조금 뒤 다시 눌러 주세요.",
+  not_granted: "이 화면에서는 Gmail을 읽을 수 없어요. claude.ai 안에서 열어 주세요.",
+  capability_disabled: "이 화면에서는 Gmail을 읽을 수 없어요. claude.ai 안에서 열어 주세요.",
+  tool_error: "Gmail이 요청을 처리하지 못했어요.",
+}[code] || "Gmail을 읽다가 문제가 생겼어요. 다시 눌러 주세요.");
+function updateAI(){
+  $("#aiOff").hidden = aiReady;
+  $("#aiOff2").hidden = aiReady;
+  $("#extractBtn").disabled = !aiReady;
+  $("#planBtn").disabled = !aiReady;
+  $("#chatSend").disabled = !aiReady;
+  $("#mailBtn").disabled = !(aiReady && mcpApi);
+  $("#etaBtn").disabled = !aiReady;
+  if (aiReady && !imgOK) $("#etaNote").textContent = "이 화면에서는 사진을 Claude에 보낼 수 없어요. 대신 아래 칸에 시간표를 글로 적어 주면 읽어 드려요.";
+  renderGcal();
+  if (aiReady && !mcpApi) $("#mailNote").textContent = "이 화면에서는 Gmail을 읽을 수 없어요. claude.ai 안에서 열어 주세요.";
+}
+(async () => {
+  const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  [sampleFn, mcpApi] = await Promise.all([use("sample"), use("mcp")]);
+  aiReady = !!sampleFn;
+  if (sampleFn) { try { const l = await sampleFn.limits(); imgOK = !!l.images; toolsOK = !!l.tools; } catch (e) {} }
+  updateAI();
+})();
+
+/* ---------- 추출 공통 ---------- */
+function cleanItem(raw, source, recv){
+  const it = cleanItemRaw(raw, source);
+  it.received = normDate(raw?.received) || recv || null;
+  // 받은 날보다 앞선 날짜는 기준 날짜를 잘못 잡았을 가능성이 크다
+  if (it.date && it.received && it.date < it.received) it.unsure = true;
+  return it;
+}
+function cleanItemRaw(raw, source){
+  return {id: uid(), kind: "event", source,
+    title: String(raw?.title || "").trim().slice(0, 80),
+    date: normDate(raw?.date), start: normTime(raw?.start), end: normTime(raw?.end),
+    location: raw?.location ? String(raw.location).trim().slice(0, 120) : null,
+    note: raw?.note ? String(raw.note).trim().slice(0, 160) : null,
+    detail: raw?.detail ? String(raw.detail).trim().slice(0, 400) : null,
+    unsure: !!raw?.unsure,
+    travelMin: normMin(raw?.travel_min ?? raw?.travelMin),
+    bring: Array.isArray(raw?.bring) ? raw.bring.map(x => String(x).trim()).filter(Boolean).slice(0, 8) : []};
+}
+function cleanTodo(raw, source){
+  const text = String(raw?.text || "").trim().slice(0, 120);
+  return text ? {id: uid(), text, due: normDate(raw?.due), suggestion: raw?.suggestion ? String(raw.suggestion).trim().slice(0, 160) : null, source, done: false} : null;
+}
+function extractPrompt(kindLabel, recv, body){
+  const home = (state.settings.home || "").trim();
+  const t = today0();
+  const base = recv
+    ? `기준 날짜: 받은 날은 ${recv} (${DOW[parseYmd(recv).getDay()]}요일)이다.`
+    : `기준 날짜: 각 메일 스레드 머리의 '받은 날'이 그 메일의 기준 날짜다. 오늘(${ymd(t)}, ${DOW[t.getDay()]}요일)이 아니라 메일마다 받은 날을 기준으로 계산하라.`;
+  return `사용자에게 온 ${kindLabel}을(를) 읽고 일정과 할 일을 정리해 JSON으로 답하라.
+${base} "내일", "모레", "다음 주 화요일", "이번 주말" 같은 표현은 그 기준 날짜로 실제 날짜를 계산한다. 연도가 없으면 기준 날짜 이후 가장 가까운 날짜로 본다. 본문에 날짜가 적혀 있으면 그 날짜를 그대로 쓴다.
+각 일정과 할 일에 "received"로 기준이 된 받은 날(YYYY-MM-DD)을 적는다.
+사용자 집 주소: ${home || "(모름)"}
+규칙:
+- events: 사용자가 실제로 가거나 참석하거나 지켜야 하는 약속·회의·마감·시험·행사. 취소된 것, 후보만 오가는 것은 뺀다. 시간이 미정이면 start를 null. 마감은 마감 시각을 start로.
+- detail: 이 일정이 무슨 일정인지 1~2문장 설명. 누가(보낸 사람·함께하는 사람), 무엇을, 왜 하는지, 사용자가 해야 할 역할을 원문 맥락에서 적는다. 원문에 없는 내용은 지어내지 않는다.
+- location: 주소가 있으면 주소를 그대로, 없으면 장소 이름.
+- travel_min: 집 주소와 장소가 둘 다 있고 직접 가야 하는 일정이면 대중교통 기준 대략 이동 분(정수). 온라인·모르면 null.
+- bring: 그 일정에 챙겨야 할 물건·서류. 내용에 언급된 것과, 일정 성격상 빠뜨리기 쉬운 것(예: 발표면 노트북·자료, 시험이면 신분증)을 합쳐 최대 5개. 없으면 [].
+- todos: 일정은 아니지만 사용자가 해야 할 일(답장, 자료 준비, 신청, 제출 등). text는 짧게, due는 기한 날짜 또는 null, suggestion은 어떻게 하면 좋을지 한 문장.
+- 광고·뉴스레터·자동 알림(보안 알림, 영수증, 배송 등)은 무시한다.
+출력은 JSON 객체 하나만:
+{"events":[{"title":"","detail":"무슨 일정인지 1~2문장","date":"YYYY-MM-DD","start":"HH:MM"|null,"end":"HH:MM"|null,"location":""|null,"note":"근거 원문 한 구절","unsure":false,"travel_min":30|null,"bring":[],"received":"YYYY-MM-DD"}],"todos":[{"text":"","due":"YYYY-MM-DD"|null,"suggestion":"","received":"YYYY-MM-DD"}]}
+없으면 {"events":[],"todos":[]}.
+
+--- 내용 ---
+${body}`;
+}
+function absorb(out, source, recv){
+  const evs = Array.isArray(out) ? out : (Array.isArray(out?.events) ? out.events : []);
+  const tds = Array.isArray(out?.todos) ? out.todos : [];
+  const items = evs.map(x => cleanItem(x, source, recv)).filter(x => x.title);
+  const todos = tds.map(x => cleanTodo(x, source)).filter(Boolean);
+  state.pending.unshift(...items);
+  state.todos.push(...todos);
+  save(); renderAll();
+  return {n: items.length, t: todos.length};
+}
+const resultText = r => (r.n || r.t) ? `일정 ${r.n}건은 확인 대기에, 할 일 ${r.t}건은 할 일 목록에 올렸어요.` : "새로 생긴 일정이나 할 일이 없어요.";
+
+/* ---------- 업무 메일 ---------- */
+function renderMailLast(){
+  $("#mailLast").textContent = state.lastMail ? `마지막 확인 ${new Date(state.lastMail).toLocaleString("ko-KR", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"})}` : "";
+}
+$("#mailBtn").onclick = async () => {
+  const note = $("#mailNote"), btn = $("#mailBtn");
+  btn.disabled = true; note.className = "note"; note.textContent = "받은편지함을 보는 중이에요… (처음 한 번은 Gmail·Claude 사용 허용을 물어봐요)";
+  let stage = "mail";
+  try {
+    const list = await mcpApi.callTool("Gmail", "search_threads", {query: DEFAULT_MAILQ, pageSize: 15, view: "THREAD_VIEW_MINIMAL"}, {cache: false});
+    const threads = Array.isArray(list?.payload?.threads) ? list.payload.threads : [];
+    const fresh = threads.filter(t => t && typeof t.id === "string" && !state.mailSeen.includes(t.id)).slice(0, 6);
+    if (!fresh.length) { note.textContent = "새로 읽을 메일이 없어요."; state.lastMail = Date.now(); save(); renderMailLast(); return; }
+    const parts = [];
+    for (const t of fresh) {
+      note.textContent = `메일 읽는 중… (${parts.length + 1}/${fresh.length})`;
+      const r = await mcpApi.callTool("Gmail", "get_thread", {threadId: t.id, messageFormat: "PLAIN_TEXT"}, {cache: false});
+      const json = JSON.stringify(r?.payload ?? "", (k, v) => (k === "html_body" || k === "htmlBody" || k === "attachments" || k === "viewUrl" || k === "view_url") ? undefined : v);
+      // 스레드의 마지막 메일이 온 날을 그 메일의 기준 날짜로 쓴다
+      const msgs = Array.isArray(t.messages) ? t.messages : [];
+      const sent = new Date(msgs.length ? msgs[msgs.length - 1].date : NaN);
+      const sentLabel = isNaN(sent) ? "알 수 없음" : `${ymd(sent)} (${DOW[sent.getDay()]}요일) ${pad(sent.getHours())}:${pad(sent.getMinutes())}`;
+      parts.push(`### 메일 스레드 ${parts.length + 1} — 받은 날: ${sentLabel}\n${json.slice(0, 5000)}`);
+    }
+    stage = "ai";
+    note.textContent = `메일 ${fresh.length}통을 정리하는 중이에요…`;
+    const out = await sampleFn.json(extractPrompt("업무 메일", null, parts.join("\n\n")));
+    const r = absorb(out, "mail");
+    state.mailSeen = [...state.mailSeen, ...fresh.map(t => t.id)].slice(-400);
+    state.lastMail = Date.now(); save(); renderMailLast();
+    note.textContent = `메일 ${fresh.length}통 확인. ` + resultText(r);
+  } catch (e) {
+    note.className = "note err";
+    note.textContent = stage === "mail" ? mailErrCopy(e?.code) : errCopy(e?.code);
+  } finally { btn.disabled = !(aiReady && mcpApi); }
+};
+
+/* ---------- 확인 대기함 ---------- */
+function renderPending(){
+  const n = state.pending.length;
+  $("#pendCount").textContent = n ? `${n}건` : "";
+  $("#addBadge").hidden = !n; $("#addBadge").textContent = n;
+  if (!n) { $("#pending").innerHTML = `<p class="empty">뽑은 일정이 여기 올라와요. 확인하고 ‘등록’을 눌러야 달력에 들어가요.</p>`; return; }
+  $("#pending").innerHTML = state.pending.map(p => {
+    const id = esc(p.id), f = k => `data-pid="${id}" data-k="${k}"`;
+    return `<div class="pcard${p.unsure ? " unsure" : ""}">
+      <div class="meta"><span class="chip src-${esc(p.source)}">${esc(SRC[p.source] || "기타")}</span>${p.received ? `<span>받은 날 ${esc(p.received)}</span>` : ""}${p.unsure ? `<span class="chip warn">해석 애매 · 날짜 확인</span>` : ""}${p.date && p.date < ymd(today0()) ? `<span class="chip warn">이미 지난 날짜</span>` : ""}</div>
+      <label for="p-${id}-t">제목<input id="p-${id}-t" ${f("title")} value="${esc(p.title)}"></label>
+      ${p.recur
+        ? `<div class="row"><label for="p-${id}-w">요일<select id="p-${id}-w" ${f("dow")}>${[1,2,3,4,5,6,0].map(d => `<option value="${d}"${p.recur.dow === d ? " selected" : ""}>${DOW[d]}</option>`).join("")}</select></label><p class="note">매주 · ${esc(p.recur.from)} ~ ${esc(p.recur.until)}</p></div>`
+        : `<label for="p-${id}-d">날짜<input type="date" id="p-${id}-d" ${f("date")} value="${esc(p.date || "")}"></label>`}
+      <div class="row">
+        <label for="p-${id}-s">시작<input type="time" id="p-${id}-s" ${f("start")} value="${esc(p.start || "")}"></label>
+        <label for="p-${id}-e">끝<input type="time" id="p-${id}-e" ${f("end")} value="${esc(p.end || "")}"></label>
+      </div>
+      <label for="p-${id}-x">무슨 일정인지<textarea id="p-${id}-x" class="detail-in" ${f("detail")} placeholder="누구와, 무엇을, 왜 하는지 적어 두면 나중에 헷갈리지 않아요">${esc(p.detail || "")}</textarea></label>
+      <label for="p-${id}-l">장소·주소<input id="p-${id}-l" ${f("location")} value="${esc(p.location || "")}"></label>
+      ${p.recur ? `<label for="p-${id}-m">집에서 이동 시간(분) · 앞 수업과 이어지면 출발 계산 안 함<input type="number" min="0" max="600" id="p-${id}-m" ${f("travelMin")} value="${p.travelMin ?? ""}"></label>` : `<div class="row">
+        <label for="p-${id}-m">이동 시간(분, 추정)<input type="number" min="0" max="600" id="p-${id}-m" ${f("travelMin")} value="${p.travelMin ?? ""}"></label>
+        ${p.location && state.settings.home ? `<a class="btn small" href="${esc(kakaoRoute(p.location))}" target="_blank" rel="noopener">카카오맵으로 확인</a>` : ""}
+      </div>
+      <label for="p-${id}-b">챙길 것 (쉼표로 구분)<input id="p-${id}-b" ${f("bring")} value="${esc((p.bring || []).join(", "))}"></label>
+      ${p.bring?.length ? `<div class="why">이거 빠지지 않았나요? ${p.bring.map(esc).join(", ")}</div>` : ""}`}
+      ${p.note ? `<div class="why">근거: ${esc(p.note)}</div>` : ""}
+      <p class="note err" id="p-${id}-err"></p>
+      <div class="actions"><button class="primary" data-ok="${id}">등록</button><button data-drop="${id}">버리기</button></div></div>`;
+  }).join("");
+}
+$("#pending").addEventListener("input", e => {
+  const el = e.target, p = state.pending.find(x => x.id === el.dataset.pid);
+  if (!p) return;
+  const k = el.dataset.k, v = el.value;
+  if (k === "dow") p.recur.dow = +v;
+  else if (k === "start" || k === "end") p[k] = normTime(v);
+  else if (k === "date") p.date = normDate(v);
+  else if (k === "travelMin") p.travelMin = normMin(v);
+  else if (k === "bring") p.bring = splitList(v);
+  else p[k] = v;
+  save();
+});
+$("#pending").addEventListener("click", e => {
+  const ok = e.target.closest("[data-ok]"), drop = e.target.closest("[data-drop]");
+  if (drop) { state.pending = state.pending.filter(x => x.id !== drop.dataset.drop); save(); renderAll(); return; }
+  if (!ok) return;
+  const p = state.pending.find(x => x.id === ok.dataset.ok);
+  if (!p) { renderPending(); return; }
+  const err = document.getElementById(`p-${p.id}-err`);
+  const title = (p.title || "").trim();
+  if (!title) { err.textContent = "제목을 입력하세요."; return; }
+  if (!p.recur && !p.date) { err.textContent = "날짜를 고르세요."; return; }
+  const ev = {id: uid(), title, detail: (p.detail || "").trim() || null, start: p.start, end: p.end, location: (p.location || "").trim() || null,
+    note: p.note || null, source: p.source, travelMin: p.travelMin ?? null, bring: p.bring || [], bringDone: []};
+  if (p.recur) ev.recur = {dow: p.recur.dow, from: p.recur.from, until: p.recur.until, skip: []};
+  else ev.date = p.date;
+  state.events.push(ev);
+  state.pending = state.pending.filter(x => x.id !== p.id);
+  save(); renderAll(); gcalSync();
+});
+$("#manualBtn").onclick = () => {
+  state.pending.unshift({id: uid(), kind: "event", source: "manual", title: "", detail: "", date: selKey, start: null, end: null, location: null, note: null, unsure: false, travelMin: null, bring: []});
+  save(); renderPending();
+  $("#pending input")?.focus();
+};
+
+/* ---------- 카톡·메시지 붙여넣기 ---------- */
+let extractCtl = null;
+$("#recvDate").value = ymd(today0());
+$("#extractStop").onclick = () => extractCtl?.abort();
+$("#extractBtn").onclick = async () => {
+  const text = $("#msgText").value.trim(), note = $("#extractNote");
+  if (!text) { note.className = "note err"; note.textContent = "내용을 붙여넣어 주세요."; return; }
+  const recv = normDate($("#recvDate").value) || ymd(today0());
+  const src = $("#srcSel").value;
+  extractCtl = new AbortController();
+  $("#extractBtn").disabled = true; $("#extractStop").hidden = false;
+  note.className = "note"; note.textContent = "읽는 중이에요… (처음 한 번은 Claude 사용 허용을 물어봐요)";
+  try {
+    const out = await sampleFn.json(extractPrompt(src === "kakao" ? "카톡 대화" : src === "mail" ? "메일" : "메신저 대화", recv, text.slice(0, 12000)), {signal: extractCtl.signal});
+    const r = absorb(out, src, recv);
+    note.textContent = resultText(r);
+    if (r.n || r.t) $("#msgText").value = "";
+  } catch (e) {
+    if (e?.code === "cancelled") note.textContent = "멈췄어요.";
+    else { note.className = "note err"; note.textContent = errCopy(e?.code); }
+  } finally { $("#extractBtn").disabled = !aiReady; $("#extractStop").hidden = true; }
+};
+
+/* ---------- 계획을 빈 시간에 배치 ---------- */
+(() => { const t = today0(); $("#planFrom").value = ymd(t); $("#planUntil").value = ymd(addDays(t, 13)); })();
+$("#planFile").addEventListener("change", e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 300000) { $("#planNote").className = "note err"; $("#planNote").textContent = "파일이 너무 커요. 계획 부분만 붙여넣어 주세요."; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    $("#planText").value = String(r.result || "");
+    if (!$("#planName").value.trim()) $("#planName").value = f.name.replace(/\.[^.]+$/, "");
+    $("#planNote").className = "note"; $("#planNote").textContent = `${f.name}을(를) 불러왔어요. 기간을 확인하고 배치하세요.`;
+  };
+  r.onerror = () => { $("#planNote").className = "note err"; $("#planNote").textContent = "파일을 읽지 못했어요. 내용을 복사해서 붙여넣어 주세요."; };
+  r.readAsText(f);
+});
+const endLabel = m => m >= 1440 ? "24:00" : hhmm(m);
+function busyText(from, until){
+  const lines = [];
+  for (let d = parseYmd(from); ymd(d) <= until; d = addDays(d, 1)) {
+    const key = ymd(d);
+    const l = dayList(key).filter(ev => ev.start).map(ev => {
+      const [s, e] = span(ev), dm = departMin(ev, key);
+      return `${hhmm(dm != null ? Math.max(0, dm) : s)}-${endLabel(e)} ${ev.title}`;
+    });
+    lines.push(`${key}(${DOW[d.getDay()]}): ${l.join(", ") || "비어 있음"}`);
+  }
+  return lines.join("\n");
+}
+function overlapsExisting(date, start, end){
+  if (!start) return false;
+  const s = mins(start), e = end ? mins(end) : s + 60;
+  return dayList(date).some(ev => {
+    const sp = span(ev); if (!sp) return false;
+    const dm = departMin(ev, date), bs = dm != null ? Math.max(0, dm) : sp[0];
+    return s < sp[1] && bs < e;
+  });
+}
+let planCtl = null;
+$("#planStop").onclick = () => planCtl?.abort();
+$("#planBtn").onclick = async () => {
+  const note = $("#planNote"), text = $("#planText").value.trim();
+  const name = $("#planName").value.trim() || "계획";
+  const from = normDate($("#planFrom").value), until = normDate($("#planUntil").value);
+  const ws = normTime($("#planWs").value) || "09:00", we = normTime($("#planWe").value) || "23:00";
+  const block = Math.min(240, Math.max(30, normMin($("#planBlock").value) || 90));
+  note.className = "note err";
+  if (!text) { note.textContent = "계획 파일을 고르거나 내용을 붙여넣어 주세요."; return; }
+  if (!from || !until || from > until) { note.textContent = "시작일과 마감일을 확인해 주세요."; return; }
+  if ((parseYmd(until) - parseYmd(from)) / 864e5 > 30) { note.textContent = "한 번에 31일까지만 배치할 수 있어요. 기간을 나눠 주세요."; return; }
+  if (ws >= we) { note.textContent = "하루 작업 시작이 끝보다 빨라야 해요."; return; }
+  const t = today0();
+  const prompt = `사용자가 짠 계획을 빈 시간에 시간 단위로 배치하라.
+프로젝트: ${name}
+오늘: ${ymd(t)} (${DOW[t.getDay()]}요일)${from === ymd(t) ? `, 지금 ${hhmm(nowMin())} — 오늘은 이 시각 이후만 쓴다` : ""}
+기간: ${from} ~ ${until}
+하루 작업 가능 시간: ${ws}~${we}. 한 블록은 ${block}분 이하.
+이미 있는 일정 (이동·여유 시간 포함, 이 시간과 겹치면 안 된다):
+${busyText(from, until)}
+규칙:
+- 기존 일정과 겹치지 않게 하고, 앞뒤로 10분 이상 띄운다.
+- 계획의 순서와 선후 관계를 지키고, 계획에 적힌 마감이 있으면 그 전에 끝낸다.
+- 하루에 몰지 말고 기간에 고르게 나눈다. 하루 작업은 합쳐서 4시간을 넘기지 않는다.
+- 계획에 없는 일을 지어내지 않는다. 큰 항목은 여러 블록으로 나눠도 된다.
+- title은 "[${name}] 할 일" 형식으로 짧게. detail에는 그 시간에 구체적으로 무엇을 해서 어떤 결과물을 내는지 1~2문장, note에는 계획의 어느 항목인지 적는다.
+출력은 JSON 객체 하나만:
+{"blocks":[{"title":"","detail":"","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","note":""}],"skipped":["시간이 모자라 못 넣은 항목"]}
+
+--- 계획 ---
+${text.slice(0, 20000)}`;
+  planCtl = new AbortController();
+  $("#planBtn").disabled = true; $("#planStop").hidden = false;
+  note.className = "note"; note.textContent = "빈 시간을 찾아 배치하는 중이에요… 1분쯤 걸릴 수 있어요.";
+  try {
+    const out = await sampleFn.json(prompt, {signal: planCtl.signal, modelTier: "complex"});
+    const blocks = Array.isArray(out?.blocks) ? out.blocks : (Array.isArray(out) ? out : []);
+    const items = blocks.map(b => {
+      const it = cleanItemRaw(b, "plan");
+      it.received = null; it.travelMin = null;
+      if (!it.date || it.date < from || it.date > until || !it.start) it.unsure = true;
+      else if (overlapsExisting(it.date, it.start, it.end)) { it.unsure = true; it.note = `기존 일정과 겹쳐요. ${it.note || ""}`.trim(); }
+      return it;
+    }).filter(x => x.title);
+    const skipped = Array.isArray(out?.skipped) ? out.skipped.map(String).filter(Boolean) : [];
+    if (!items.length) note.textContent = "배치할 블록을 만들지 못했어요. 기간을 늘리거나 계획을 더 구체적으로 적어 주세요.";
+    else {
+      state.pending.unshift(...items); save(); renderAll();
+      note.textContent = `${items.length}개 블록을 확인 대기에 올렸어요. 확인하고 등록하세요.` + (skipped.length ? ` 시간이 모자라 못 넣은 것: ${skipped.slice(0, 5).join(", ")}` : "");
+    }
+  } catch (e) {
+    if (e?.code === "cancelled") note.textContent = "멈췄어요.";
+    else { note.className = "note err"; note.textContent = errCopy(e?.code); }
+  } finally { $("#planBtn").disabled = !aiReady; $("#planStop").hidden = true; }
+};
+
+/* ---------- 에타 시간표 ---------- */
+(() => {
+  const t = today0(), m = t.getMonth() + 1;
+  $("#semFrom").value = ymd(t);
+  const end = m >= 8 ? new Date(t.getFullYear(), 11, 20) : m <= 2 ? new Date(t.getFullYear(), 1, 28) : new Date(t.getFullYear(), 5, 20);
+  $("#semUntil").value = ymd(end);
+})();
+let etaPick = null, etaUrl = null;
+function setEtaPick(file){
+  if (etaUrl) { URL.revokeObjectURL(etaUrl); etaUrl = null; }
+  etaPick = file || null;
+  $("#etaThumb").hidden = !etaPick;
+  const note = $("#etaNote");
+  if (!etaPick) { $("#etaImg").removeAttribute("src"); if (!file) $("#etaFile").value = ""; return; }
+  etaUrl = URL.createObjectURL(etaPick);
+  $("#etaImg").src = etaUrl;
+  $("#etaFname").textContent = `${etaPick.name || "붙여넣은 이미지"} · ${Math.max(1, Math.round(etaPick.size / 1024))}KB`;
+  note.className = "note";
+  note.textContent = imgOK || !aiReady ? "사진을 골랐어요. ‘시간표 읽기’를 누르세요." : "이 화면에서는 사진을 보낼 수 없어요. 시간표를 글로 적어 주세요.";
+}
+const imageOf = list => [...(list || [])].find(f => f && /^image\//.test(f.type)) || null;
+$("#etaFile").addEventListener("change", e => {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  if (!/^image\//.test(f.type) && !/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name || "")) { $("#etaNote").className = "note err"; $("#etaNote").textContent = "이미지 파일만 고를 수 있어요."; e.target.value = ""; return; }
+  setEtaPick(f);
+});
+$("#etaClear").onclick = () => setEtaPick(null);
+$("#etaText").addEventListener("paste", e => {
+  const f = imageOf(e.clipboardData?.files);
+  if (f) { e.preventDefault(); setEtaPick(f); }
+});
+const etaDrop = $("#etaDrop");
+etaDrop.addEventListener("dragover", e => { e.preventDefault(); etaDrop.classList.add("over"); });
+etaDrop.addEventListener("dragleave", () => etaDrop.classList.remove("over"));
+etaDrop.addEventListener("drop", e => {
+  e.preventDefault(); etaDrop.classList.remove("over");
+  const f = imageOf(e.dataTransfer?.files);
+  if (f) setEtaPick(f);
+});
+/* 어떤 형식(HEIC 등)이든 브라우저가 열 수 있으면 JPEG로 바꿔 보낸다. 안 되면 원본 그대로 */
+function toJpeg(file){
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file), img = new Image();
+    const done = b => { URL.revokeObjectURL(url); resolve(b || file); };
+    img.onload = () => {
+      try {
+        const sc = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(done, "image/jpeg", 0.92);
+      } catch (e) { done(null); }
+    };
+    img.onerror = () => done(null);
+    img.src = url;
+  });
+}
+$("#etaBtn").onclick = async () => {
+  const note = $("#etaNote"), text = $("#etaText").value.trim();
+  const from = normDate($("#semFrom").value), until = normDate($("#semUntil").value);
+  note.className = "note err";
+  if (!aiReady) { note.textContent = "Claude 연결을 기다리는 중이에요. claude.ai 안에서 열어 주세요."; return; }
+  if (!etaPick && !text) { note.textContent = "시간표 스크린샷을 고르거나 붙여넣어 주세요. 사진이 안 되면 시간표를 글로 적어도 돼요."; return; }
+  if (etaPick && !imgOK && !text) { note.textContent = "이 화면에서는 사진을 Claude에 보낼 수 없어요. 아래 칸에 시간표를 글로 적어 주세요."; return; }
+  if (!from || !until || from > until) { note.textContent = "반복 시작일과 종강일을 확인해 주세요."; return; }
+  const useImg = !!(etaPick && imgOK);
+  const schoolMin = normMin($("#etaTravel").value);
+  state.settings.schoolMin = schoolMin; save();
+  const fmt = `원소 형식: {"title": 과목명, "dow": 요일 숫자(일=0, 월=1, 화=2, 수=3, 목=4, 금=5, 토=6), "start": "HH:MM", "end": "HH:MM", "location": 강의실 또는 null, "unsure": 시간이나 글자가 확실하지 않으면 true}
+같은 과목이 여러 요일에 있으면 요일마다 따로 적는다.`;
+  const prompt = useImg
+    ? `이 이미지는 대학 시간표(에브리타임 등) 스크린샷이다. 각 수업 블록을 읽어 JSON 배열 하나로만 답하라.
+${fmt} 시간은 왼쪽 시간축과 블록의 위아래 위치로 판단한다(블록이 칸 중간에서 시작하면 30분 단위로 본다).${text ? `\n사용자가 덧붙인 설명:\n${text.slice(0, 2000)}` : ""}`
+    : `아래는 사용자가 글로 적은 대학 시간표다. 각 수업을 읽어 JSON 배열 하나로만 답하라.
+${fmt} "1교시"처럼 교시만 있으면 1교시=09:00부터 한 교시 1시간으로 보고 unsure를 true로 한다.
+
+--- 시간표 ---
+${text.slice(0, 8000)}`;
+  $("#etaBtn").disabled = true;
+  note.className = "note"; note.textContent = useImg ? "시간표를 읽는 중이에요… 30초쯤 걸릴 수 있어요." : "시간표를 정리하는 중이에요…";
+  try {
+    const opts = {};
+    if (useImg) opts.images = await toJpeg(etaPick);
+    const raw = await sampleFn.json(prompt, opts);
+    const arr = Array.isArray(raw) ? raw : (Array.isArray(raw?.classes) ? raw.classes : Array.isArray(raw?.events) ? raw.events : []);
+    const items = arr.map(x => {
+      const it = cleanItem(x, "eta"), dow = Number(x?.dow);
+      if (!Number.isInteger(dow) || dow < 0 || dow > 6) return null;
+      it.date = null; it.travelMin = schoolMin; it.bring = []; it.recur = {dow, from, until};
+      return it;
+    }).filter(x => x && x.title);
+    if (!items.length) note.textContent = useImg ? "수업을 찾지 못했어요. 시간표 전체가 보이는 스크린샷인지 확인해 주세요." : "수업을 찾지 못했어요. ‘월 9:00-10:30 과목명’처럼 적어 주세요.";
+    else {
+      state.pending.unshift(...items); save(); renderAll();
+      note.textContent = `수업 ${items.length}개를 확인 대기에 올렸어요. 위 ‘확인 대기’에서 확인하고 등록하세요.`;
+      setEtaPick(null); $("#etaText").value = "";
+    }
+  } catch (e) {
+    note.className = "note err";
+    note.textContent = e?.code === "images_unavailable" ? "이 화면에서는 사진을 Claude에 보낼 수 없어요. 아래 칸에 시간표를 글로 적어 주세요." : errCopy(e?.code);
+  } finally { $("#etaBtn").disabled = !aiReady; }
+};
+
+/* ---------- 비서 ---------- */
+let turns = [], chatCtl = null;
+function contextText(){
+  const lines = [];
+  for (let i = 0; i < 30; i++) {
+    const key = ymd(addDays(today0(), i));
+    for (const ev of dayList(key, state.events)) {
+      const dm = departMin(ev, key);
+      lines.push(`${key}(${DOW[parseYmd(key).getDay()]}) ${ev.start || "종일"}${ev.end ? "~" + ev.end : ""} ${ev.title}${ev.location ? " @" + ev.location : ""}${dm != null ? ` [출발 ${hhmm(dm)}]` : ""}${ev.bring?.length ? ` [챙길 것: ${ev.bring.join(", ")}]` : ""} [${SRC[ev.source] || "기타"}]${ev.detail ? ` — ${ev.detail}` : ""}`);
+    }
+  }
+  const todos = state.todos.filter(t => !t.done).map(t => `- ${t.text}${t.due ? ` (기한 ${t.due})` : ""}`);
+  return `일정 (오늘부터 30일):\n${lines.join("\n") || "(없음)"}\n\n남은 할 일:\n${todos.join("\n") || "(없음)"}`;
+}
+function renderChat(liveText){
+  const box = $("#chat");
+  box.innerHTML = turns.map(t => `<div class="msg ${t.role === "user" ? "me" : "ai"}">${esc(t.content)}</div>`).join("")
+    + (liveText != null ? `<div class="msg ai${liveText ? "" : " thinking"}">${esc(liveText || "생각하는 중…")}</div>` : "");
+  $("#suggest").hidden = turns.length > 0 || liveText != null;
+  box.lastElementChild?.scrollIntoView({block: "nearest"});
+}
+async function ask(q){
+  if (!q || !aiReady || chatCtl) return;
+  const t = new Date();
+  const rules = `너는 이 사용자의 개인 일정 비서다. 아래 일정과 할 일만 근거로 답한다. 목록에 없는 일정은 모른다고 말한다. 한국어로 짧고 분명하게, 시간은 24시간제로 쓴다.
+오늘: ${ymd(t)} (${DOW[t.getDay()]}요일), 지금 ${pad(t.getHours())}:${pad(t.getMinutes())}
+집 주소: ${state.settings.home || "(모름)"} · 출발 여유 시간 ${buffer()}분
+${contextText()}
+${toolsOK ? "새 약속을 잡자는 요청이면 propose_event 도구로 제안하고(사용자가 확인 후 등록), 할 일을 적어 달라면 add_todo 도구를 쓴다. 겹치는 일정이 있으면 먼저 알린다. 약속에 챙길 것이 빠져 보이면 짚어 준다." : "새 일정 등록은 사용자가 '추가' 탭에서 직접 한다고 안내한다."}`;
+  turns.push({role: "user", content: q});
+  turns = turns.slice(-12);
+  $("#chatIn").value = "";
+  renderChat("");
+  chatCtl = new AbortController();
+  $("#chatSend").disabled = true; $("#chatStop").hidden = false; $("#chatNote").className = "note"; $("#chatNote").textContent = "";
+  const opts = {signal: chatCtl.signal, onText: ({text}) => renderChat(text)};
+  if (toolsOK) {
+    opts.tools = [{
+      name: "propose_event",
+      description: "새 일정을 '확인 대기'에 올린다. 등록은 사용자가 직접 한다. 성공하면 '대기함에 올림'을 돌려준다.",
+      inputSchema: {type: "object", properties: {
+        title: {type: "string"}, date: {type: "string", description: "YYYY-MM-DD"},
+        start: {type: "string", description: "HH:MM"}, end: {type: "string", description: "HH:MM"},
+        location: {type: "string"}, travel_min: {type: "integer", description: "집에서 대중교통 대략 분"},
+        detail: {type: "string", description: "무슨 일정인지 1~2문장 설명"},
+        bring: {type: "array", items: {type: "string"}}}, required: ["title", "date"]},
+      execute(input){
+        const it = cleanItem(input, "assistant");
+        if (!it.title || !it.date) throw new Error("title과 YYYY-MM-DD 형식의 date가 필요하다");
+        state.pending.unshift(it); save(); renderPending(); renderBanners();
+        return "대기함에 올림";
+      }
+    }, {
+      name: "add_todo",
+      description: "사용자의 할 일 목록에 항목을 추가한다. 성공하면 '추가함'을 돌려준다.",
+      inputSchema: {type: "object", properties: {text: {type: "string"}, due: {type: "string", description: "YYYY-MM-DD 또는 생략"}, suggestion: {type: "string"}}, required: ["text"]},
+      execute(input){
+        const td = cleanTodo(input, "assistant");
+        if (!td) throw new Error("text가 필요하다");
+        state.todos.push(td); save(); renderDay();
+        return "추가함";
+      }
+    }];
+  } else opts.cache = false;
+  try {
+    const {text, truncated} = await sampleFn([{role: "user", content: rules}, ...turns], opts);
+    turns.push({role: "assistant", content: text});
+    if (truncated) $("#chatNote").textContent = "답이 길어서 중간에 끊겼어요.";
+  } catch (e) {
+    if (e?.text) turns.push({role: "assistant", content: e.text});
+    if (e?.code !== "cancelled") { $("#chatNote").className = "note err"; $("#chatNote").textContent = errCopy(e?.code); }
+  } finally {
+    chatCtl = null; $("#chatSend").disabled = !aiReady; $("#chatStop").hidden = true;
+    renderChat(); renderAll();
+  }
+}
+$("#chatSend").onclick = () => ask($("#chatIn").value.trim());
+$("#chatStop").onclick = () => chatCtl?.abort();
+$("#chatClear").onclick = () => { if (chatCtl) return; turns = []; $("#chatNote").textContent = ""; renderChat(); };
+$("#suggest").addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b) ask(b.dataset.q); });
+$("#chatIn").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) ask($("#chatIn").value.trim()); });
+
+/* ---------- Google 캘린더 연동 ---------- */
+const GCAL = "Google Calendar";
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Seoul"; } catch (e) { return "Asia/Seoul"; } })();
+const nextDay = key => ymd(addDays(parseYmd(key), 1));
+const firstOcc = r => { let d = parseYmd(r.from); for (let i = 0; i < 7 && d.getDay() !== r.dow; i++) d = addDays(d, 1); return ymd(d); };
+const compact = key => key.replace(/-/g, "");
+/* 캘린더에 보낼 내용. 같은 내용이면 다시 보내지 않으려고 문자열로도 쓴다 */
+function gcalBody(ev){
+  const day = ev.recur ? firstOcc(ev.recur) : ev.date;
+  const b = {summary: ev.title, timeZone: TZ, notificationLevel: "NONE"};
+  if (ev.start) {
+    const [s, e] = span(ev);
+    b.startTime = `${day}T${hhmm(s)}:00`;
+    b.endTime = e >= 1440 ? `${nextDay(day)}T00:00:00` : `${day}T${hhmm(e)}:00`;
+  } else {
+    b.allDay = true; b.startTime = `${day}T00:00:00`; b.endTime = `${nextDay(day)}T00:00:00`;
+  }
+  if (ev.location) b.location = ev.location;
+  const desc = [ev.detail, ev.bring?.length ? `챙길 것: ${ev.bring.join(", ")}` : "", ev.note ? `메모: ${ev.note}` : "", "— 일정모아에서 보냄"].filter(Boolean);
+  b.description = desc.join("\n");
+  const dm = departMin(ev, day);
+  if (dm != null) {
+    const lead = mins(ev.start) - dm;
+    b.overrideReminders = [{method: "popup", minutes: lead}, {method: "popup", minutes: lead + 10}];
+    b.description = `🚶 ${hhmm(dm)} 출발 (이동 ${ev.travelMin}분 + 여유 ${buffer()}분)\n` + b.description;
+  } else b.useDefaultReminders = true;
+  if (ev.recur) {
+    b.recurrenceData = [`RRULE:FREQ=WEEKLY;UNTIL=${compact(ev.recur.until)}T235959Z`];
+    for (const k of ev.recur.skip || []) if (ev.start) b.recurrenceData.push(`EXDATE;TZID=${TZ}:${compact(k)}T${ev.start.replace(":", "")}00`);
+  }
+  return b;
+}
+const gcalSig = ev => JSON.stringify(gcalBody(ev));
+/* 캘린더에 보낼 대상: 아직 안 끝난 일정 */
+const gcalWanted = ev => ev.recur ? ev.recur.until >= ymd(today0()) : !!ev.date && ev.date >= ymd(today0());
+const needsSync = ev => !ev.example && gcalWanted(ev) && (!ev.gcal || ev.gcal.sig !== gcalSig(ev));
+function eventIdOf(res){
+  const pl = res?.payload;
+  const cand = [pl?.id, pl?.eventId, pl?.event?.id, pl?.event?.eventId];
+  for (const c of res?.content || []) {
+    if (c?.type === "text" && typeof c.text === "string") {
+      try { const j = JSON.parse(c.text); cand.push(j?.id, j?.eventId, j?.event?.id); } catch (e) {}
+    }
+  }
+  return cand.find(x => typeof x === "string" && x) || null;
+}
+const gcalErrCopy = code => ({
+  server_not_connected: "Google Calendar 커넥터가 없어요. claude.ai 설정 → 커넥터에서 연결해 주세요.",
+  needs_reauth: "Google 캘린더 연결이 만료됐어요. claude.ai 설정 → 커넥터에서 다시 연결해 주세요.",
+  not_in_manifest: "캘린더 쓰기를 허용하지 않았어요. 다시 눌러 허용해 주세요.",
+  approval_required: "캘린더 쓰기에 승인이 필요해요. 다시 눌러 허용해 주세요.",
+  not_granted: "이 화면에서는 캘린더에 쓸 수 없어요. claude.ai 안에서 열어 주세요.",
+  capability_disabled: "이 화면에서는 캘린더에 쓸 수 없어요. claude.ai 안에서 열어 주세요.",
+  server_unavailable: "Google 캘린더가 잠시 응답하지 않아요. 조금 뒤 ‘지금 전체 보내기’를 눌러 주세요.",
+  blocked_by_policy: "정책 때문에 캘린더 쓰기가 막혀 있어요.",
+  tool_error: "Google 캘린더가 요청을 처리하지 못했어요.",
+}[code] || "캘린더에 반영하다 문제가 생겼어요. ‘지금 전체 보내기’로 다시 시도해 주세요.");
+function renderGcal(){
+  $("#gcalOn").checked = !!state.settings.gcal;
+  $("#gcalAll").disabled = !mcpApi || gcalBusy;
+  const n = state.events.filter(needsSync).length + state.gcalTrash.length;
+  $("#gcalCount").textContent = state.settings.gcal ? (n ? `반영할 것 ${n}건` : "모두 반영됨") : "";
+  if (!mcpApi) $("#gcalNote").textContent = "이 화면에서는 캘린더에 연결할 수 없어요. claude.ai 안에서 열어 주세요.";
+}
+let gcalBusy = false, gcalAgain = false;
+async function gcalSync(){
+  if (!state.settings.gcal || !mcpApi) return;
+  if (gcalBusy) { gcalAgain = true; return; }
+  gcalBusy = true; renderGcal();
+  const note = $("#gcalNote"); note.className = "note";
+  let done = 0;
+  try {
+    while (state.gcalTrash.length) {
+      const id = state.gcalTrash[0];
+      try { await mcpApi.callTool(GCAL, "delete_event", {eventId: id, notificationLevel: "NONE"}, {cache: false}); }
+      catch (e) { if (e?.code !== "tool_error") throw e; }   // 캘린더에서 이미 지운 일정이면 넘어간다
+      state.gcalTrash.shift(); save(); done++;
+    }
+    for (const ev of state.events.filter(needsSync)) {
+      note.textContent = `캘린더에 반영하는 중… (${done + 1})`;
+      if (ev.gcal?.id) {
+        try { await mcpApi.callTool(GCAL, "delete_event", {eventId: ev.gcal.id, notificationLevel: "NONE"}, {cache: false}); }
+        catch (e) { if (e?.code !== "tool_error") throw e; }
+        ev.gcal = null; save();
+      }
+      const body = gcalBody(ev);
+      const res = await mcpApi.callTool(GCAL, "create_event", body, {cache: false});
+      const id = eventIdOf(res);
+      ev.gcal = {id, sig: JSON.stringify(body)}; save(); done++;
+      if (!id) { note.className = "note err"; note.textContent = "캘린더에 넣었지만 일정 번호를 받지 못했어요. 이 일정은 나중에 고쳐도 캘린더에 자동으로 안 바뀌어요."; }
+    }
+    if (note.className === "note") note.textContent = done ? `캘린더에 ${done}건 반영했어요.` : "캘린더와 맞춰져 있어요.";
+  } catch (e) {
+    note.className = "note err"; note.textContent = gcalErrCopy(e?.code);
+  } finally {
+    gcalBusy = false; renderGcal();
+    if (gcalAgain) { gcalAgain = false; gcalSync(); }
+  }
+}
+$("#gcalOn").addEventListener("change", e => {
+  state.settings.gcal = e.target.checked; save(); renderGcal();
+  if (e.target.checked) gcalSync();
+  else $("#gcalNote").textContent = "자동 반영을 껐어요. 이미 캘린더에 들어간 일정은 그대로 있어요.";
+});
+$("#gcalAll").onclick = () => { if (!state.settings.gcal) { state.settings.gcal = true; save(); } gcalSync(); };
+
+/* ---------- 설정·백업 ---------- */
+$("#homeAddr").addEventListener("change", e => { state.settings.home = e.target.value.trim(); save(); renderAll(); });
+$("#bufMin").addEventListener("change", e => { const v = normMin(e.target.value); state.settings.buffer = v ?? 20; e.target.value = buffer(); save(); renderAll(); });
+$("#backupBtn").onclick = () => {
+  const data = JSON.stringify({events: state.events, todos: state.todos, settings: state.settings});
+  const fallback = () => { $("#restoreText").value = data; $("#restoreText").select(); $("#backupNote").textContent = "자동 복사가 막혀서 아래 칸에 넣었어요. 직접 복사하세요."; };
+  try { navigator.clipboard.writeText(data).then(() => { $("#backupNote").textContent = "복사했어요. 메모앱 등에 붙여두세요."; }, fallback); } catch (e) { fallback(); }
+};
+let restoreArmed = false, wipeArmed = false;
+$("#restoreBtn").onclick = () => {
+  let parsed;
+  try { parsed = JSON.parse($("#restoreText").value); } catch (e) { $("#dataNote").textContent = "백업 형식이 아니에요."; return; }
+  if (!Array.isArray(parsed?.events)) { $("#dataNote").textContent = "백업 형식이 아니에요."; return; }
+  if (!restoreArmed) { restoreArmed = true; $("#restoreBtn").textContent = "한 번 더 누르면 덮어쓰기"; return; }
+  state.events = parsed.events.filter(x => x && x.id && x.title);
+  state.todos = Array.isArray(parsed.todos) ? parsed.todos.filter(x => x && x.id && x.text) : [];
+  if (parsed.settings) state.settings = Object.assign({home: "", buffer: 20}, parsed.settings);
+  save(); fillSettings(); renderAll();
+  restoreArmed = false; $("#restoreBtn").textContent = "백업으로 덮어쓰기"; $("#dataNote").textContent = `일정 ${state.events.length}개, 할 일 ${state.todos.length}개를 불러왔어요.`;
+};
+$("#wipeBtn").onclick = () => {
+  if (!wipeArmed) { wipeArmed = true; $("#wipeBtn").textContent = "한 번 더 누르면 전부 삭제"; return; }
+  state = {events: [], pending: [], todos: [], mailSeen: [], lastMail: null, settings: {home: "", buffer: 20}, gcalTrash: []};
+  save(); fillSettings(); renderAll(); renderMailLast();
+  wipeArmed = false; $("#wipeBtn").textContent = "모든 데이터 지우기"; $("#dataNote").textContent = "모두 지웠어요.";
+};
+function fillSettings(){ $("#homeAddr").value = state.settings.home || ""; $("#bufMin").value = buffer(); }
+
+/* ---------- 탭 ---------- */
+function showTab(name){
+  for (const n of ["cal", "add", "chat", "set"]) {
+    $("#tab-" + n).hidden = n !== name;
+    $("#t-" + n).setAttribute("aria-selected", String(n === name));
+  }
+  try { sessionStorage.setItem("ilmoa.tab", name); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+document.querySelector("nav.tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+
+function renderAll(){
+  const t = today0();
+  $("#todayLabel").textContent = `${t.getMonth()+1}월 ${t.getDate()}일 ${DOW[t.getDay()]}요일`;
+  renderCal(); renderPending();
+}
+load(); fillSettings();
+if (state.settings.schoolMin != null) $("#etaTravel").value = state.settings.schoolMin;
+renderAll(); renderChat(); renderMailLast(); updateAI();
+setInterval(() => { if (document.visibilityState === "visible") { renderBanners(); if (selKey === ymd(today0())) renderDay(); } }, 60000);
+try { const t = sessionStorage.getItem("ilmoa.tab"); if (t) showTab(t); } catch (e) {}
+})();
+</script>
+
+</body></html>

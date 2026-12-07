@@ -1,0 +1,3 @@
+node_modules
+/functions/lib/
+*-debug.log

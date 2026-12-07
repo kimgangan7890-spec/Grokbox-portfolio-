@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일정모아 - 이벤트 만들기</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+  <header class="top"><a href="/">일정모아</a></header>
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <form id="create-form" class="card" novalidate>
+    <h1>이벤트 만들기</h1>
+    <label for="title">제목</label>
+    <input type="text" id="title" maxlength="100" placeholder="예: 팀 회식" required>
+    <label>후보 날짜</label>
+    <div id="dates"></div>
+    <button type="button" id="add-date" class="secondary">+ 날짜 추가</button>
+    <button type="submit" id="submit" class="block">이벤트 만들기</button>
+  </form>
+
+  <section id="result" class="card hidden">
+    <h2>이벤트가 만들어졌어요!</h2>
+    <p class="muted">참여 링크를 친구들에게 공유하세요.</p>
+    <div class="link-row">
+      <input type="text" id="share-url" readonly aria-label="참여 링크">
+      <button type="button" id="copy">복사</button>
+    </div>
+    <p id="copy-msg" class="hint"></p>
+    <a id="go-event" class="btn block">참여하러 가기</a>
+    <a id="go-results" class="btn secondary block">결과 보기</a>
+  </section>
+</div>
+<script src="/app.js"></script>
+<script>
+(function () {
+  const MAX = 31;
+  const datesBox = document.getElementById('dates');
+
+  function addRow() {
+    if (datesBox.children.length >= MAX) {
+      showError('날짜는 최대 ' + MAX + '개까지 추가할 수 있습니다.');
+      return;
+    }
+    const row = el('div', undefined, 'date-row');
+    const input = document.createElement('input');
+    input.type = 'date';
+    input.setAttribute('aria-label', '후보 날짜');
+    const del = el('button', '삭제', 'danger');
+    del.type = 'button';
+    del.addEventListener('click', function () {
+      if (datesBox.children.length > 1) row.remove();
+      else input.value = '';
+    });
+    row.append(input, del);
+    datesBox.appendChild(row);
+  }
+  addRow();
+  document.getElementById('add-date').addEventListener('click', function () {
+    clearError();
+    addRow();
+  });
+
+  document.getElementById('create-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    clearError();
+    const title = document.getElementById('title').value.trim();
+    const values = Array.from(datesBox.querySelectorAll('input')).map(function (i) { return i.value; }).filter(Boolean);
+    const dates = Array.from(new Set(values)).sort();
+    if (!title) return showError('제목을 입력하세요.');
+    if (title.length > 100) return showError('제목은 100자 이하여야 합니다.');
+    if (dates.length < 1) return showError('날짜를 1개 이상 선택하세요.');
+    const btn = document.getElementById('submit');
+    btn.disabled = true;
+    try {
+      const ev = await api('/api/events', { method: 'POST', body: { title: title, dates: dates } });
+      document.getElementById('share-url').value = location.origin + ev.shareUrl;
+      document.getElementById('go-event').href = ev.shareUrl;
+      document.getElementById('go-results').href = ev.shareUrl + '/results';
+      document.getElementById('create-form').classList.add('hidden');
+      document.getElementById('result').classList.remove('hidden');
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('copy').addEventListener('click', async function () {
+    const input = document.getElementById('share-url');
+    const msg = document.getElementById('copy-msg');
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch (e) {
+      input.select();
+      try { document.execCommand('copy'); } catch (e2) {
+        msg.textContent = '복사에 실패했습니다. 직접 복사해 주세요.';
+        return;
+      }
+    }
+    msg.textContent = '링크를 복사했어요!';
+  });
+})();
+</script>
+</body>
+</html>

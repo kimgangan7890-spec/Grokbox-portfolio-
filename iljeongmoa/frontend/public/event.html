@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일정모아 - 참여</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="container">
+  <header class="top"><a href="/">일정모아</a></header>
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <form id="form" class="card hidden" novalidate>
+    <h1 id="title"></h1>
+    <label for="name">이름</label>
+    <input type="text" id="name" maxlength="30" placeholder="이름" required>
+    <label>가능한 날짜를 선택하세요</label>
+    <div id="dates" class="check-list"></div>
+    <p class="hint">같은 이름으로 다시 제출하면 기존 응답이 덮어써집니다.</p>
+    <button type="submit" id="submit" class="block">제출</button>
+    <a id="results-link" class="btn secondary block">결과 보기</a>
+  </form>
+</div>
+<script src="/app.js"></script>
+<script>
+(async function () {
+  const id = getEventId();
+  if (!id) return showError('잘못된 링크입니다.');
+  const form = document.getElementById('form');
+  const box = document.getElementById('dates');
+  const resultsUrl = '/e/' + encodeURIComponent(id) + '/results';
+  document.getElementById('results-link').href = resultsUrl;
+  try {
+    const ev = await api('/api/events/' + encodeURIComponent(id));
+    document.title = ev.title + ' - 일정모아';
+    document.getElementById('title').textContent = ev.title;
+    ev.dates.forEach(function (d) {
+      const lab = el('label', undefined, 'check-item');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = d;
+      lab.append(cb, el('span', fmtDate(d)));
+      box.appendChild(lab);
+    });
+    form.classList.remove('hidden');
+  } catch (err) {
+    return showError(err.message);
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    clearError();
+    const name = document.getElementById('name').value.trim();
+    if (!name) return showError('이름을 입력하세요.');
+    if (name.length > 30) return showError('이름은 30자 이하여야 합니다.');
+    const dates = Array.from(box.querySelectorAll('input:checked')).map(function (i) { return i.value; });
+    const btn = document.getElementById('submit');
+    btn.disabled = true;
+    try {
+      await api('/api/events/' + encodeURIComponent(id) + '/responses', { method: 'POST', body: { name: name, dates: dates } });
+      location.href = resultsUrl;
+    } catch (err) {
+      showError(err.message);
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

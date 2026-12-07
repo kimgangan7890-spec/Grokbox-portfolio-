@@ -1,0 +1,113 @@
+{
+  "note": "손으로 적은 기대값. 웹 코드 출력으로 만들지 않았다. 기준: PRD_v2 5.3 수용 기준(15:00 일정, 이동 35분, 여유 20분 → L=14:05 KST=05:05Z, T=06:00Z). 시각 ms는 date -u 로 확인(2027-03-04T00:00Z=1804118400000).",
+  "plans": {
+    "p1": {
+      "schema": "ilmoa.alarmplan", "version": 1, "tz": "Asia/Seoul",
+      "generatedAt": "2027-03-04T00:00:00.000Z", "validUntil": "2027-03-11T00:00:00.000Z", "snapshotVersion": "2027-03-04T00:00:00.000Z",
+      "occurrences": [
+        { "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": true, "title": "자료구조" },
+        { "eventId": "m1", "date": "2027-03-04", "occurrenceId": "m1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": false }
+      ],
+      "items": [
+        { "key": "[\"e1\",\"e1@2027-03-04\",\"ongoingStart\",1]", "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": true, "title": "자료구조", "kind": "ongoingStart", "fireAt": "2027-03-04T04:05:00.000Z" },
+        { "key": "[\"e1\",\"e1@2027-03-04\",\"go\",1]", "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": true, "title": "자료구조", "kind": "go", "fireAt": "2027-03-04T05:05:00.000Z" },
+        { "key": "[\"e1\",\"e1@2027-03-04\",\"over\",1]", "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": true, "title": "자료구조", "kind": "over", "fireAt": "2027-03-04T05:10:00.000Z" },
+        { "key": "[\"m1\",\"m1@2027-03-04\",\"go\",1]", "eventId": "m1", "date": "2027-03-04", "occurrenceId": "m1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": false, "kind": "go", "fireAt": "2027-03-04T05:05:00.000Z" },
+        { "key": "[\"e1\",\"e1@2027-03-04\",\"ongoingEnd\",1]", "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "startAt": "2027-03-04T06:00:00.000Z", "accepted": true, "title": "자료구조", "kind": "ongoingEnd", "fireAt": "2027-03-04T06:00:00.000Z" },
+        { "key": "[\"widget\",\"2027-03-04T00:00:00.000Z\",\"widget:1804204800000\",1]", "eventId": "widget", "occurrenceId": "widget", "calcVersion": 1, "snapshotVersion": "2027-03-04T00:00:00.000Z", "kind": "widget", "fireAt": "2027-03-05T00:00:00.000Z", "reason": "expiry" }
+      ]
+    }
+  },
+  "histories": {
+    "empty": { "schema": "ilmoa.delivery", "version": 1, "occurrences": {} },
+    "goSent": { "schema": "ilmoa.delivery", "version": 1, "occurrences": { "e1@2027-03-04": { "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "sentCount": 1, "sentKinds": ["go"], "sentAt": ["2027-03-04T05:05:00.000Z"], "deliveryState": "submitted" } } },
+    "twoSent": { "schema": "ilmoa.delivery", "version": 1, "occurrences": { "e1@2027-03-04": { "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "sentCount": 2, "sentKinds": ["go", "over"], "sentAt": ["2027-03-04T05:05:00.000Z", "2027-03-04T05:10:00.000Z"], "deliveryState": "unknown" } } },
+    "goSentOldVersion": { "schema": "ilmoa.delivery", "version": 1, "occurrences": { "e1@2027-03-04": { "occurrenceId": "e1@2027-03-04", "calcVersion": 0, "sentCount": 1, "sentKinds": ["go"], "sentAt": ["2027-03-04T04:00:00.000Z"], "deliveryState": "unknown" } } },
+    "broken": { "schema": "ilmoa.delivery", "version": 1, "occurrences": { "e1@2027-03-04": { "occurrenceId": "e1@2027-03-04", "calcVersion": 1, "sentCount": -1, "sentKinds": [] } } }
+  },
+  "decisions": [
+    { "name": "go 정시 허용", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-04T05:05:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "allow" },
+    { "name": "go 1초 전 early", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-04T05:04:59.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "early" },
+    { "name": "go 뒤 over 허용(2번째)", "plan": "p1", "item": 2, "history": "goSent", "records": [], "now": "2027-03-04T05:10:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "allow" },
+    { "name": "go 중복 전달", "plan": "p1", "item": 1, "history": "goSent", "records": [], "now": "2027-03-04T05:05:30.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "duplicate" },
+    { "name": "2회 뒤 0회", "plan": "p1", "item": 2, "history": "twoSent", "records": [], "now": "2027-03-04T05:10:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "budget" },
+    { "name": "재계산 뒤 남은 예산 보류(DQ-75)", "plan": "p1", "item": 2, "history": "goSentOldVersion", "records": [], "now": "2027-03-04T05:10:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "recalculated" },
+    { "name": "출발했어요 뒤 over 없음", "plan": "p1", "item": 2, "history": "goSent", "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "departedAt": "2027-03-04T05:06:10.000Z" }], "now": "2027-03-04T05:10:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "stopped" },
+    { "name": "도착 뒤 없음", "plan": "p1", "item": 1, "history": "empty", "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "arrivedAt": "2027-03-04T05:00:00.000Z" }], "now": "2027-03-04T05:05:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "stopped" },
+    { "name": "T 이후 늦은 전달 0회", "plan": "p1", "item": 2, "history": "goSent", "records": [], "now": "2027-03-04T06:00:30.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "started" },
+    { "name": "T 정각 0회", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-04T06:00:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "started" },
+    { "name": "시간대 바뀜", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-04T05:05:00.000Z", "permission": true, "tz": "UTC", "expected": "invalid-plan" },
+    { "name": "판 생성 전 시각(기기 시각 되돌림)", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-03T23:59:59.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "invalid-plan" },
+    { "name": "권한 없음", "plan": "p1", "item": 1, "history": "empty", "records": [], "now": "2027-03-04T05:05:00.000Z", "permission": false, "tz": "Asia/Seoul", "expected": "permission" },
+    { "name": "확인 안 한 모임 일정", "plan": "p1", "item": 3, "history": "empty", "records": [], "now": "2027-03-04T05:05:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "unconfirmed" },
+    { "name": "깨진 이력은 소리 없음", "plan": "p1", "item": 1, "history": "broken", "records": [], "now": "2027-03-04T05:05:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "history-invalid" },
+    { "name": "무음 항목", "plan": "p1", "item": 0, "history": "empty", "records": [], "now": "2027-03-04T04:05:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "silent" },
+    { "name": "위젯 항목", "plan": "p1", "item": 5, "history": "empty", "records": [], "now": "2027-03-05T00:00:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "silent" },
+    { "name": "옛 판 항목(calcVersion 0) 폐기", "plan": "p1", "item": { "key": "[\"e1\",\"e1@2027-03-04\",\"go\",0]", "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "calcVersion": 0, "startAt": "2027-03-04T06:00:00.000Z", "kind": "go", "fireAt": "2027-03-04T04:30:00.000Z" }, "history": "empty", "records": [], "now": "2027-03-04T04:30:00.000Z", "permission": true, "tz": "Asia/Seoul", "expected": "obsolete" }
+  ],
+  "reschedules": [
+    { "name": "재부팅 05:06, go 발송됨", "plan": "p1", "history": "goSent", "records": [], "now": "2027-03-04T05:06:00.000Z", "tz": "Asia/Seoul", "expected": ["over", "ongoingEnd", "widget"] },
+    { "name": "재부팅 05:06, 2회 발송됨", "plan": "p1", "history": "twoSent", "records": [], "now": "2027-03-04T05:06:00.000Z", "tz": "Asia/Seoul", "expected": ["ongoingEnd", "widget"] },
+    { "name": "재부팅 04:00, 이력 없음", "plan": "p1", "history": "empty", "records": [], "now": "2027-03-04T04:00:00.000Z", "tz": "Asia/Seoul", "expected": ["ongoingStart", "go", "over", "ongoingEnd", "widget"] },
+    { "name": "출발 기록 뒤", "plan": "p1", "history": "goSent", "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "departedAt": "2027-03-04T05:06:10.000Z" }], "now": "2027-03-04T05:07:00.000Z", "tz": "Asia/Seoul", "expected": ["ongoingEnd", "widget"] },
+    { "name": "시간대 변경 뒤에는 앱이 다시 계산할 때까지 없음", "plan": "p1", "history": "empty", "records": [], "now": "2027-03-04T04:00:00.000Z", "tz": "Europe/London", "expected": [] }
+  ],
+  "models": {
+    "idle": { "status": "normal", "stage": "idle", "header": "", "message": "15:00 자료구조", "footer": "", "countdownAt": null, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": false }] },
+    "ahead": { "status": "normal", "stage": "ahead", "header": "15:00 자료구조", "message": "", "footer": "14:05 출발 · 직접 입력", "countdownAt": 1804136700000, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": true }] },
+    "ready": { "status": "normal", "stage": "ready", "header": "15:00 자료구조", "message": "곧 나갈 준비 · 14:05 출발", "footer": "14:05 출발 · 직접 입력", "countdownAt": 1804136700000, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": true }] },
+    "go": { "status": "normal", "stage": "go", "header": "15:00 자료구조", "message": "지금 나가요 · 15:00 자료구조", "footer": "14:05 출발 · 직접 입력", "countdownAt": null, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": true }] },
+    "over": { "status": "normal", "stage": "over", "header": "15:00 자료구조", "message": "출발 시각에서 1분 지났어요 · 지금 출발하면 14:41 도착", "footer": "14:05 출발 · 직접 입력", "countdownAt": null, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": true }] },
+    "soon": { "status": "normal", "stage": "soon", "header": "15:00 자료구조", "message": "10분 뒤 시작", "footer": "14:05 출발 · 직접 입력", "countdownAt": null, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": true }] },
+    "moving": { "status": "normal", "stage": "moving", "header": "15:00 자료구조", "message": "이동 중 · 15:00 시작", "footer": "14:05 출발 · 직접 입력", "countdownAt": null, "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "startLabel": "15:00",
+      "actions": [{ "id": "directions", "label": "길찾기", "visible": false, "enabled": false }, { "id": "depart", "label": "출발했어요", "visible": false, "enabled": false }] },
+    "none": { "status": "normal", "stage": "none", "header": "", "message": "출발할 일정 없음", "footer": "", "countdownAt": null, "date": null, "occurrenceId": null, "startLabel": "", "actions": [] },
+    "missing": { "status": "missing", "stage": "none", "header": "", "message": "설정 필요 — 눌러서 일정모아 열기", "footer": "", "countdownAt": null, "date": null, "occurrenceId": null, "startLabel": "", "actions": [] },
+    "expired": { "status": "expired", "stage": "none", "header": "", "message": "앱을 열어 주세요", "footer": "", "countdownAt": null, "date": null, "occurrenceId": null, "startLabel": "", "actions": [] },
+    "broken": { "status": "broken", "stage": "none", "header": "", "message": "앱을 열어 주세요", "footer": "", "countdownAt": null, "date": null, "occurrenceId": null, "startLabel": "", "actions": [] }
+  },
+  "snapshot": {
+    "schema": "ilmoa.snapshot", "version": 2, "generatedAt": "2027-03-04T00:00:00.000Z", "tz": "Asia/Seoul", "validUntil": "2027-03-05T00:00:00.000Z", "privacy": "title",
+    "days": [{ "date": "2027-03-04", "segments": [] }, { "date": "2027-03-05", "segments": [] }],
+    "upcoming": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "title": "자료구조", "start": 900, "end": 960, "allDay": false, "travelMin": 35, "bufferMin": 20, "prepMin": 0, "leaveAt": 845, "prepAt": null, "travelQuality": "manual", "tight": false }],
+    "meeting": null, "counts": { "todoOpen": 0 }
+  },
+  "compiledFrames": [
+    { "at": 1804118400000, "model": "idle" },
+    { "at": 1804133100000, "model": "ahead" },
+    { "at": 1804136100000, "model": "ready" },
+    { "at": 1804136700000, "model": "go" },
+    { "at": 1804136760000, "model": "over" },
+    { "at": 1804139400000, "model": "soon" },
+    { "at": 1804140000000, "model": "none" },
+    { "at": 1804204800000, "model": "expired" }
+  ],
+  "widgetReads": [
+    { "name": "생성 직후 09:00 KST 다음 일정 한 줄", "now": 1804118400000, "records": [], "expected": "idle" },
+    { "name": "13:30 KST ahead", "now": 1804134600000, "records": [], "expected": "ahead" },
+    { "name": "13:55 KST ready(L−10, 준비 없음)", "now": 1804136100000, "records": [], "expected": "ready" },
+    { "name": "14:05 KST go", "now": 1804136700000, "records": [], "expected": "go" },
+    { "name": "14:06 KST over", "now": 1804136760000, "records": [], "expected": "over" },
+    { "name": "14:07 출발했어요 뒤 이동 중", "now": 1804136820000, "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "departedAt": "2027-03-04T05:06:10.000Z" }], "expected": "moving" },
+    { "name": "도착 뒤 출발할 일정 없음", "now": 1804136820000, "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "arrivedAt": "2027-03-04T05:06:30.000Z" }], "expected": "none" },
+    { "name": "다음 일정 한 줄에는 출발 기록을 덧씌우지 않음", "now": 1804118400000, "records": [{ "eventId": "e1", "date": "2027-03-04", "occurrenceId": "e1@2027-03-04", "departedAt": "2027-03-04T00:00:00.000Z" }], "expected": "idle" },
+    { "name": "14:50 KST soon", "now": 1804139400000, "records": [], "expected": "soon" },
+    { "name": "T 이후", "now": 1804140000000, "records": [], "expected": "none" },
+    { "name": "validUntil 정각 만료", "now": 1804204800000, "records": [], "expected": "expired" },
+    { "name": "스냅샷 없음", "now": 1804134600000, "records": [], "snapshot": null, "expected": "missing" },
+    { "name": "시간대 다름", "now": 1804134600000, "records": [], "tz": "UTC", "expected": "expired" },
+    { "name": "위젯 파일이 옛 스냅샷 판", "now": 1804134600000, "records": [], "compiledVersion": "2027-03-03T00:00:00.000Z", "expected": "broken" },
+    { "name": "위젯 파일 없음", "now": 1804134600000, "records": [], "compiled": null, "expected": "broken" }
+  ],
+  "notices": [
+    { "items": [{ "kind": "go", "title": "자료구조" }], "lines": ["지금 나가요 · 자료구조"], "title": "지금 나가요 · 자료구조" },
+    { "items": [{ "kind": "over" }], "lines": ["출발 시각에서 5분 지났어요"], "title": "출발 시각에서 5분 지났어요" },
+    { "items": [{ "kind": "go", "title": "자" }, { "kind": "go" }], "lines": ["지금 나가요 · 자", "지금 나가요"], "title": "출발 알림 2개" }
+  ]
+}
